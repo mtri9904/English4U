@@ -17,7 +17,7 @@ namespace EnglishLearningApp.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.3")
+                .HasAnnotation("ProductVersion", "9.0.2")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -226,6 +226,10 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                         .HasColumnName("createdAt")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("NVARCHAR(36)")
+                        .HasColumnName("createdBy");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("description");
@@ -233,6 +237,12 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                     b.Property<int?>("Duration")
                         .HasColumnType("int")
                         .HasColumnName("duration");
+
+                    b.Property<bool>("IsCustom")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("isCustom");
 
                     b.Property<bool>("IsPublished")
                         .ValueGeneratedOnAdd()
@@ -257,6 +267,8 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("CreatedBy");
 
                     b.ToTable("exams", (string)null);
                 });
@@ -407,9 +419,15 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                         .HasColumnType("nvarchar(255)")
                         .HasColumnName("title");
 
+                    b.Property<string>("UserId")
+                        .HasColumnType("NVARCHAR(36)")
+                        .HasColumnName("userId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("flashcard_decks", (string)null);
                 });
@@ -655,6 +673,10 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("createdAt")
                         .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("Explanation")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("explanation");
 
                     b.Property<string>("ImageUrl")
                         .HasMaxLength(500)
@@ -1035,6 +1057,51 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                     b.ToTable("user_subscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("EnglishLearningApp.Domain.Entities.UserUpload", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NVARCHAR(36)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("createdAt")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("fileName");
+
+                    b.Property<string>("FileType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("fileType");
+
+                    b.Property<string>("FileUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("fileUrl");
+
+                    b.Property<string>("ProcessStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("processStatus");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR(36)")
+                        .HasColumnName("userId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("user_uploads", (string)null);
+                });
+
             modelBuilder.Entity("EnglishLearningApp.Domain.Entities.Course", b =>
                 {
                     b.HasOne("EnglishLearningApp.Domain.Entities.User", "Creator")
@@ -1101,7 +1168,14 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("EnglishLearningApp.Domain.Entities.User", "Creator")
+                        .WithMany("CreatedExams")
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Course");
+
+                    b.Navigation("Creator");
                 });
 
             modelBuilder.Entity("EnglishLearningApp.Domain.Entities.ExamQuestion", b =>
@@ -1156,7 +1230,14 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("EnglishLearningApp.Domain.Entities.User", "User")
+                        .WithMany("FlashcardDecks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("Course");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("EnglishLearningApp.Domain.Entities.LearningProgress", b =>
@@ -1327,6 +1408,17 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("EnglishLearningApp.Domain.Entities.UserUpload", b =>
+                {
+                    b.HasOne("EnglishLearningApp.Domain.Entities.User", "User")
+                        .WithMany("UserUploads")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("EnglishLearningApp.Domain.Entities.Achievement", b =>
                 {
                     b.Navigation("UserAchievements");
@@ -1406,9 +1498,13 @@ namespace EnglishLearningApp.Infrastructure.Migrations
 
                     b.Navigation("CreatedCourses");
 
+                    b.Navigation("CreatedExams");
+
                     b.Navigation("DailyStreak");
 
                     b.Navigation("ExamSessions");
+
+                    b.Navigation("FlashcardDecks");
 
                     b.Navigation("LearningProgresses");
 
@@ -1423,6 +1519,8 @@ namespace EnglishLearningApp.Infrastructure.Migrations
                     b.Navigation("UserFlashcardProgresses");
 
                     b.Navigation("UserSubscriptions");
+
+                    b.Navigation("UserUploads");
                 });
 #pragma warning restore 612, 618
         }
