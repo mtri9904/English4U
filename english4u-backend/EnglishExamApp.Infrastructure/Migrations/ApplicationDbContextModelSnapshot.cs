@@ -543,6 +543,9 @@ namespace EnglishExamApp.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("listeningPartId");
 
+                    b.Property<string>("OptionLabelType")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid?>("PassageId")
                         .HasMaxLength(36)
                         .HasColumnType("uniqueidentifier")
