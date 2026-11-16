@@ -19,6 +19,7 @@ import { StudentManagementPage, ProfilePage, ClientProfilePage } from '@/feature
 import { AttemptManagementPage } from '@/features/attempts';
 import { NotificationManagementPage } from '@/features/notifications';
 import { FeedbackManagementPage } from '@/features/feedbacks';
+import { ActivityLogPage } from '@/features/activity-logs';
 import { ProgressPage } from '@/features/gamification';
 import {
     ExamManagementPage,
@@ -187,6 +188,10 @@ export const appRouter = createBrowserRouter([
             {
                 path: 'ai-settings',
                 element: <AiSettingsPage />,
+            },
+            {
+                path: 'activity-logs',
+                element: <ActivityLogPage />,
             },
             {
                 path: '*',

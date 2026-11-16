@@ -45,3 +45,10 @@ AiScoringService/venv/
 *.db-shm
 *.db-wal
 
+# Agent skills
+.agents/
+**/.agents/
+skills-lock.json
+**/skills-lock.json
+
+

@@ -40,6 +40,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<FlashcardItem> FlashcardItems => Set<FlashcardItem>();
     public DbSet<UserFeedback> Feedbacks => Set<UserFeedback>();
     public DbSet<FeedbackActivityLog> FeedbackActivityLogs => Set<FeedbackActivityLog>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -524,6 +525,27 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.ToTable("FeedbackActivityLogs");
             entity.HasKey(e => e.Id);
             entity.HasOne(e => e.Feedback).WithMany(f => f.ActivityLogs).HasForeignKey(e => e.FeedbackId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.ToTable("AuditLogs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UserName).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.UserEmail).HasMaxLength(255);
+            entity.Property(e => e.UserRole).HasMaxLength(50);
+            entity.Property(e => e.Subsystem).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Action).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.TargetId).HasMaxLength(100);
+            entity.Property(e => e.TargetName).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ChangedProperties).HasMaxLength(255);
+            entity.Property(e => e.Description).HasMaxLength(2000).IsRequired();
+            entity.Property(e => e.ChangesCount).HasDefaultValue(1);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql(defaultDateSql);
+            entity.HasIndex(e => e.CreatedAt);
+            entity.HasIndex(e => e.Subsystem);
+            entity.HasIndex(e => e.Action);
+            entity.HasIndex(e => e.UserId);
         });
     }
 }

@@ -14,7 +14,8 @@ namespace EnglishExamApp.API.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminNotificationController(
     IApplicationDbContext context,
-    IRealtimeEventDispatcher realtimeDispatcher) : ControllerBase
+    IRealtimeEventDispatcher realtimeDispatcher,
+    IAuditLogService auditLogService) : ControllerBase
 {
     public sealed record NotificationPagedRequest(
         int PageNumber = 1,
@@ -239,6 +240,17 @@ public class AdminNotificationController(
         await context.SaveChangesAsync(cancellationToken);
         await PublishNotificationChangedAsync(cancellationToken);
 
+        _ = auditLogService.LogActionAsync(
+            "Thông báo",
+            "Phát sóng",
+            normalizedTitle,
+            $"Quản trị viên phát sóng thông báo '{normalizedTitle}' tới {userIds.Count} người dùng",
+            userRole: "Admin",
+            changedProperties: "Title, Message, TargetRole",
+            changesCount: 3,
+            cancellationToken: cancellationToken
+        );
+
         return TypedResults.Ok(new { message = "Broadcast notification created successfully.", createdCount = userIds.Count });
     }
 
@@ -266,6 +278,19 @@ public class AdminNotificationController(
 
         await context.SaveChangesAsync(cancellationToken);
         await PublishNotificationChangedAsync(cancellationToken);
+
+        _ = auditLogService.LogActionAsync(
+            "Thông báo",
+            "Cập nhật",
+            normalizedTitle,
+            $"Quản trị viên cập nhật thông báo '{normalizedTitle}'",
+            userRole: "Admin",
+            targetId: id.ToString()[..8],
+            changedProperties: "Title, Message",
+            changesCount: 2,
+            cancellationToken: cancellationToken
+        );
+
         return TypedResults.Ok(new { message = "Notification updated successfully.", updatedCount = batchNotifications.Count });
     }
 
@@ -278,9 +303,22 @@ public class AdminNotificationController(
             return TypedResults.NotFound(new { message = "Notification batch not found." });
         }
 
+        var firstTitle = batchNotifications[0].Title;
         context.Notifications.RemoveRange(batchNotifications);
         await context.SaveChangesAsync(cancellationToken);
         await PublishNotificationChangedAsync(cancellationToken);
+
+        _ = auditLogService.LogActionAsync(
+            "Thông báo",
+            "Xóa",
+            firstTitle,
+            $"Quản trị viên xóa thông báo '{firstTitle}'",
+            userRole: "Admin",
+            targetId: id.ToString()[..8],
+            changesCount: 1,
+            cancellationToken: cancellationToken
+        );
+
         return TypedResults.Ok(new { message = "Notification deleted successfully.", deletedCount = batchNotifications.Count });
     }
 

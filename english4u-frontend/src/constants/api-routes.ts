@@ -105,6 +105,12 @@ export const ApiRouters = {
         AI_FEATURES_CONFIG: '/admin/ai/features-config',
     },
 
+    AUDIT_LOG: {
+        ADMIN_BASE: 'admin/audit-logs',
+        ADMIN_STATS: 'admin/audit-logs/stats',
+        ADMIN_BY_ID: (id: string | number) => `admin/audit-logs/${id}`,
+    },
+
     COPILOT: {
         CHAT: '/copilot/chat',
         HINT: '/copilot/hint',

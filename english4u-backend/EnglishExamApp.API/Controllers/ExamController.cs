@@ -22,7 +22,8 @@ public class ExamController(
     IPdfGenerationProgressTracker pdfGenerationProgressTracker,
     IRealtimeEventDispatcher realtimeDispatcher,
     ILogger<ExamController> logger,
-    ICurrentUserService currentUser) : ControllerBase
+    ICurrentUserService currentUser,
+    IAuditLogService auditLogService) : ControllerBase
 {
     private const long MaxSpeakingPromptAudioBytes = 30 * 1024 * 1024;
 
@@ -76,6 +77,19 @@ public class ExamController(
         {
             examId = await examService.CreateExamAsync(dto, createdBy, cancellationToken);
             await PublishExamChangedAsync(cancellationToken);
+
+            _ = auditLogService.LogActionAsync(
+                "Đề thi",
+                "Tạo mới",
+                dto.Title,
+                $"Quản trị viên tạo mới đề thi '{dto.Title}' ({dto.ExamType})",
+                userId: createdBy,
+                userRole: "Admin",
+                targetId: examId.ToString()[..8],
+                changedProperties: "Title, Description, DurationMinutes, ExamType",
+                changesCount: 4,
+                cancellationToken: cancellationToken
+            );
         }
         catch (InvalidOperationException ex)
         {
@@ -418,6 +432,19 @@ public class ExamController(
         if (updated)
         {
             await PublishExamChangedAsync(cancellationToken);
+            _ = currentUser.TryGetUserId(out var uid);
+            _ = auditLogService.LogActionAsync(
+                "Đề thi",
+                "Cập nhật",
+                dto.Title,
+                $"Quản trị viên cập nhật nội dung đề thi '{dto.Title}'",
+                userId: uid != Guid.Empty ? uid : null,
+                userRole: "Admin",
+                targetId: examId.ToString()[..8],
+                changedProperties: "Title, DurationMinutes, Sections",
+                changesCount: 3,
+                cancellationToken: cancellationToken
+            );
         }
         return updated
             ? TypedResults.Ok(new { message = "Exam updated successfully." })
@@ -431,6 +458,17 @@ public class ExamController(
         if (deleted)
         {
             await PublishExamChangedAsync(cancellationToken);
+            _ = currentUser.TryGetUserId(out var uid);
+            _ = auditLogService.LogActionAsync(
+                "Đề thi",
+                "Xóa",
+                $"Đề thi #{examId.ToString()[..8]}",
+                $"Quản trị viên xóa đề thi #{examId.ToString()[..8]} khỏi hệ thống",
+                userId: uid != Guid.Empty ? uid : null,
+                userRole: "Admin",
+                targetId: examId.ToString()[..8],
+                cancellationToken: cancellationToken
+            );
         }
 
         return deleted
@@ -450,6 +488,20 @@ public class ExamController(
             if (updated)
             {
                 await PublishExamChangedAsync(cancellationToken);
+                var action = request.IsPublished ? "Xuất bản" : "Hạ xuất bản";
+                _ = currentUser.TryGetUserId(out var uid);
+                _ = auditLogService.LogActionAsync(
+                    "Đề thi",
+                    action,
+                    $"Đề thi #{examId.ToString()[..8]}",
+                    $"Quản trị viên {action.ToLower()} đề thi #{examId.ToString()[..8]}",
+                    userId: uid != Guid.Empty ? uid : null,
+                    userRole: "Admin",
+                    targetId: examId.ToString()[..8],
+                    changedProperties: "IsPublished",
+                    changesCount: 1,
+                    cancellationToken: cancellationToken
+                );
             }
             
             return updated

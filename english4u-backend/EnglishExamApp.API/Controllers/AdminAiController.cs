@@ -10,7 +10,8 @@ namespace EnglishExamApp.API.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminAiController(
     IGeminiCatalogService geminiCatalogService,
-    IAiModelConfigService aiModelConfigService) : ControllerBase
+    IAiModelConfigService aiModelConfigService,
+    IAuditLogService auditLogService) : ControllerBase
 {
     [HttpGet("gemini-models")]
     public async Task<IResult> GetGeminiModels(
@@ -34,6 +35,18 @@ public class AdminAiController(
         CancellationToken cancellationToken)
     {
         var updated = await aiModelConfigService.UpdateConfigurationsAsync(updateDto, cancellationToken);
+
+        _ = auditLogService.LogActionAsync(
+            "Cấu hình AI",
+            "Cập nhật",
+            "Cấu hình mô hình AI",
+            "Quản trị viên cập nhật cấu hình mô hình Gemini và tính năng AI",
+            userRole: "Admin",
+            changedProperties: "FeaturesMapping",
+            changesCount: 1,
+            cancellationToken: cancellationToken
+        );
+
         return TypedResults.Ok(updated);
     }
 }

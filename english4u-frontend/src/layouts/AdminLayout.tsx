@@ -16,6 +16,7 @@ import {
     RobotOutlined,
     LockOutlined,
     WarningOutlined,
+    HistoryOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useUserProfileQuery, studentService as userApi } from '@/features/students';
@@ -326,6 +327,11 @@ export const AdminLayout: React.FC = () => {
             key: '/admin/ai-settings',
             icon: <RobotOutlined />,
             label: 'Cấu hình AI & Quota',
+        },
+        {
+            key: '/admin/activity-logs',
+            icon: <HistoryOutlined />,
+            label: 'Nhật ký hoạt động',
         }
     ];
 
@@ -374,7 +380,6 @@ export const AdminLayout: React.FC = () => {
                 transition: 'margin-left 0.2s cubic-bezier(0.2, 0, 0, 1)',
                 minHeight: '100vh',
                 minWidth: 0,
-                overflowX: 'hidden',
             }}>
                 <Header style={{
                     padding: '0 24px',
@@ -383,6 +388,7 @@ export const AdminLayout: React.FC = () => {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     borderBottom: '1px solid #f0f0f0',
+                    boxShadow: '0 1px 4px 0 rgba(0, 0, 0, 0.05)',
                     position: 'sticky',
                     top: 0,
                     zIndex: 1000,

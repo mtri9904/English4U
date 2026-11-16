@@ -37,6 +37,7 @@ export const ROUTE_PATHS = {
     ADMIN_NOTIFICATIONS: '/admin/notifications',
     ADMIN_FEEDBACKS: '/admin/feedbacks',
     ADMIN_AI_SETTINGS: '/admin/ai-settings',
+    ADMIN_ACTIVITY_LOGS: '/admin/activity-logs',
 
     // Client Learning Application Portal
     APP_ROOT: '/app',

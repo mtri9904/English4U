@@ -41,6 +41,7 @@ public interface IApplicationDbContext
     DbSet<FlashcardItem> FlashcardItems { get; }
     DbSet<UserFeedback> Feedbacks { get; }
     DbSet<FeedbackActivityLog> FeedbackActivityLogs { get; }
+    DbSet<AuditLog> AuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

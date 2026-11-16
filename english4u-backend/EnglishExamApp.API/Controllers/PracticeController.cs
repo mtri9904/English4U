@@ -1,6 +1,7 @@
 using EnglishExamApp.Application.DTOs.Exams;
 using EnglishExamApp.API.Authentication;
 using EnglishExamApp.Application.DTOs.ExamExecution;
+using EnglishExamApp.Application.Interfaces;
 using EnglishExamApp.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
