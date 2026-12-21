@@ -1,13 +1,9 @@
-import { LandingHeader } from '../components/LandingHeader'
-import { LandingFooter } from '../components/LandingFooter'
 import { Rocket, Target, ShieldCheck, Star } from 'lucide-react'
 
 export function AboutPage() {
     return (
         <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }}>
-            <LandingHeader />
-
-            <main style={{ paddingTop: '120px' }}>
+            <div style={{ paddingTop: '120px' }}>
                 <section className="container-app" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '64px', alignItems: 'center', padding: '40px 24px 80px' }}>
                     <div>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 16px', background: '#eff6ff', borderRadius: '100px', marginBottom: '24px' }}>
@@ -168,9 +164,7 @@ export function AboutPage() {
                         </div>
                     </div>
                 </section>
-            </main>
-
-            <LandingFooter />
+            </div>
         </div>
     )
 }

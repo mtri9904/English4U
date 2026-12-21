@@ -1,14 +1,10 @@
-import { LandingHeader } from '../components/LandingHeader'
-import { LandingFooter } from '../components/LandingFooter'
 import { MapPin, Phone, Mail, Send } from 'lucide-react'
 import { CONTACT_FAQ_LIST } from '../constants/home.constants'
 
 export function ContactPage() {
     return (
         <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }}>
-            <LandingHeader />
-
-            <main style={{ paddingTop: '120px', paddingBottom: '80px' }}>
+            <div style={{ paddingTop: '120px', paddingBottom: '80px' }}>
                 <div className="container-app">
                     <div style={{ textAlign: 'center', marginBottom: '64px' }}>
                         <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.5rem', fontWeight: 800, color: 'var(--color-text-primary)', marginBottom: '16px' }}>
@@ -128,9 +124,7 @@ export function ContactPage() {
                     </div>
 
                 </div>
-            </main>
-
-            <LandingFooter />
+            </div>
         </div>
     )
 }

@@ -1,13 +1,9 @@
-import { LandingHeader } from '../components/LandingHeader'
-import { LandingFooter } from '../components/LandingFooter'
 import { FileCheck, ShieldAlert, Award, UserCheck, HelpCircle, Scale } from 'lucide-react'
 
 export function TermsOfServicePage() {
     return (
         <div style={{ minHeight: '100vh', background: 'var(--color-bg, #f8fafc)', color: '#1e293b' }}>
-            <LandingHeader />
-
-            <main style={{ paddingTop: '120px', paddingBottom: '90px' }}>
+            <div style={{ paddingTop: '120px', paddingBottom: '90px' }}>
                 <div className="container-app" style={{ maxWidth: '960px', margin: '0 auto', padding: '0 24px' }}>
                     {/* Header */}
                     <div style={{ textAlign: 'center', marginBottom: '40px' }}>
@@ -151,9 +147,7 @@ export function TermsOfServicePage() {
                         </section>
                     </div>
                 </div>
-            </main>
-
-            <LandingFooter />
+            </div>
         </div>
     )
 }
