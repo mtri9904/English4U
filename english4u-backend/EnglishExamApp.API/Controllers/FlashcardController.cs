@@ -8,24 +8,17 @@ namespace EnglishExamApp.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class FlashcardController(
-    IFlashcardService flashcardService,
-    IApplicationDbContext context) : ControllerBase
+    IFlashcardService flashcardService) : ControllerBase
 {
-    private Guid GetCurrentUserId()
+    private bool TryGetCurrentUserId(out Guid userId)
     {
         var claim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                  ?? User.FindFirst("sub")?.Value
                  ?? User.FindFirst("id")?.Value;
 
-        if (Guid.TryParse(claim, out var uid))
-        {
-            return uid;
-        }
-
-        // Fallback for non-authenticated testing: use first student/admin
-        var user = context.Users.FirstOrDefault();
-        return user?.Id ?? Guid.Empty;
+        return Guid.TryParse(claim, out userId) && userId != Guid.Empty;
     }
 
     #region Decks
@@ -33,7 +26,7 @@ public class FlashcardController(
     [HttpGet("decks")]
     public async Task<IActionResult> GetDecks(CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var decks = await flashcardService.GetDecksAsync(userId, cancellationToken);
         return Ok(decks);
     }
@@ -41,7 +34,7 @@ public class FlashcardController(
     [HttpGet("decks/{id:guid}")]
     public async Task<IActionResult> GetDeckById(Guid id, CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var deck = await flashcardService.GetDeckByIdAsync(id, userId, cancellationToken);
         if (deck == null) return NotFound(new { message = "Không tìm thấy bộ thẻ." });
         return Ok(deck);
@@ -50,12 +43,12 @@ public class FlashcardController(
     [HttpPost("decks")]
     public async Task<IActionResult> CreateDeck([FromBody] CreateDeckRequest request, CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         if (string.IsNullOrWhiteSpace(request.Title))
         {
             return BadRequest(new { message = "Tiêu đề bộ thẻ không được để trống." });
         }
 
-        var userId = GetCurrentUserId();
         var deck = await flashcardService.CreateDeckAsync(userId, request, cancellationToken);
         return CreatedAtAction(nameof(GetDeckById), new { id = deck.Id }, deck);
     }
@@ -63,12 +56,12 @@ public class FlashcardController(
     [HttpPut("decks/{id:guid}")]
     public async Task<IActionResult> UpdateDeck(Guid id, [FromBody] UpdateDeckRequest request, CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         if (string.IsNullOrWhiteSpace(request.Title))
         {
             return BadRequest(new { message = "Tiêu đề bộ thẻ không được để trống." });
         }
 
-        var userId = GetCurrentUserId();
         var deck = await flashcardService.UpdateDeckAsync(id, userId, request, cancellationToken);
         if (deck == null) return NotFound(new { message = "Không tìm thấy bộ thẻ hoặc bạn không có quyền sửa." });
         return Ok(deck);
@@ -77,7 +70,7 @@ public class FlashcardController(
     [HttpDelete("decks/{id:guid}")]
     public async Task<IActionResult> DeleteDeck(Guid id, CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var success = await flashcardService.DeleteDeckAsync(id, userId, cancellationToken);
         if (!success) return NotFound(new { message = "Không tìm thấy bộ thẻ hoặc bạn không có quyền xóa." });
         return Ok(new { message = "Xóa bộ thẻ thành công." });
@@ -90,7 +83,7 @@ public class FlashcardController(
     [HttpGet("decks/{deckId:guid}/cards")]
     public async Task<IActionResult> GetCardsInDeck(Guid deckId, CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var cards = await flashcardService.GetCardsInDeckAsync(deckId, userId, cancellationToken);
         return Ok(cards);
     }
@@ -98,7 +91,7 @@ public class FlashcardController(
     [HttpGet("decks/{deckId:guid}/study")]
     public async Task<IActionResult> GetStudyCards(Guid deckId, [FromQuery] bool dueOnly = false, CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var cards = await flashcardService.GetStudyCardsAsync(deckId, userId, dueOnly, cancellationToken);
         return Ok(cards);
     }
@@ -106,12 +99,12 @@ public class FlashcardController(
     [HttpPost("items")]
     public async Task<IActionResult> CreateCard([FromBody] CreateFlashcardItemRequest request, CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         if (string.IsNullOrWhiteSpace(request.Word) || string.IsNullOrWhiteSpace(request.MeaningVi))
         {
             return BadRequest(new { message = "Từ vựng và nghĩa tiếng Việt là bắt buộc." });
         }
 
-        var userId = GetCurrentUserId();
         var card = await flashcardService.CreateCardAsync(userId, request, cancellationToken);
         return Ok(card);
     }
@@ -119,12 +112,12 @@ public class FlashcardController(
     [HttpPut("items/{id:guid}")]
     public async Task<IActionResult> UpdateCard(Guid id, [FromBody] UpdateFlashcardItemRequest request, CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         if (string.IsNullOrWhiteSpace(request.Word) || string.IsNullOrWhiteSpace(request.MeaningVi))
         {
             return BadRequest(new { message = "Từ vựng và nghĩa tiếng Việt là bắt buộc." });
         }
 
-        var userId = GetCurrentUserId();
         var card = await flashcardService.UpdateCardAsync(id, userId, request, cancellationToken);
         if (card == null) return NotFound(new { message = "Không tìm thấy thẻ hoặc bạn không có quyền sửa." });
         return Ok(card);
@@ -133,7 +126,7 @@ public class FlashcardController(
     [HttpDelete("items/{id:guid}")]
     public async Task<IActionResult> DeleteCard(Guid id, CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         var success = await flashcardService.DeleteCardAsync(id, userId, cancellationToken);
         if (!success) return NotFound(new { message = "Không tìm thấy thẻ hoặc bạn không có quyền xóa." });
         return Ok(new { message = "Xóa thẻ thành công." });
@@ -142,12 +135,12 @@ public class FlashcardController(
     [HttpPost("items/{id:guid}/review")]
     public async Task<IActionResult> ReviewCard(Guid id, [FromBody] ReviewCardRequest request, CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
         if (request.Rating < 1 || request.Rating > 4)
         {
             return BadRequest(new { message = "Đánh giá phải từ 1 (Again) đến 4 (Easy)." });
         }
 
-        var userId = GetCurrentUserId();
         var card = await flashcardService.ReviewCardAsync(id, userId, request.Rating, cancellationToken);
         if (card == null) return NotFound(new { message = "Không tìm thấy thẻ." });
         return Ok(card);

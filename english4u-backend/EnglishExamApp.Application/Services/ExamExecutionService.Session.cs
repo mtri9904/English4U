@@ -18,6 +18,8 @@ public sealed partial class ExamExecutionService
         bool forceNewAttempt = false,
         CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-start:{userId}:{examId}", cancellationToken);
+
         var exam = await context.Exams
             .AsNoTracking()
             .Where(item => item.Id == examId && item.IsPublished)
@@ -38,15 +40,19 @@ public sealed partial class ExamExecutionService
             .OrderByDescending(item => item.StartedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (existingSession is not null && NormalizeSessionStatus(existingSession.Status) == "InProgress" && !forceNewAttempt)
+        if (existingSession is not null && NormalizeSessionStatus(existingSession.Status) == "InProgress")
         {
-            return new PracticeSessionStartDto(
-                existingSession.Id,
-                existingSession.ExamId,
-                NormalizeSkillType(exam.SkillType),
-                "InProgress",
-                existingSession.TimeRemaining,
-                true);
+            var isDuplicateBurstClick = (DateTime.UtcNow - existingSession.StartedAt).TotalSeconds < 5;
+            if (!forceNewAttempt || isDuplicateBurstClick)
+            {
+                return new PracticeSessionStartDto(
+                    existingSession.Id,
+                    existingSession.ExamId,
+                    NormalizeSkillType(exam.SkillType),
+                    "InProgress",
+                    existingSession.TimeRemaining,
+                    !forceNewAttempt);
+            }
         }
 
         if (forceNewAttempt)

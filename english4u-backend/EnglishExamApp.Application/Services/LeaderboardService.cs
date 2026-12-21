@@ -1,6 +1,7 @@
-using System.Collections.Concurrent;
 using EnglishExamApp.Application.DTOs.Leaderboard;
 using EnglishExamApp.Application.Interfaces;
+using EnglishExamApp.Application.Utilities;
+using EnglishExamApp.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -10,8 +11,6 @@ public class LeaderboardService(
     IApplicationDbContext context,
     ILogger<LeaderboardService> logger) : ILeaderboardService
 {
-    // In-memory store for claimed quests per user per week: "userId_weekNumber_questId"
-    private static readonly ConcurrentDictionary<string, DateTime> ClaimedQuests = new();
 
     private sealed record LeaderboardUserEntry(
         Guid Id,
@@ -434,7 +433,7 @@ public class LeaderboardService(
 
     public async Task<List<WeeklyQuestDto>> GetWeeklyQuestsAsync(Guid currentUserId, CancellationToken cancellationToken = default)
     {
-        var weekNumber = GetCurrentIsoWeek();
+        var weekKey = GetCurrentIsoWeekKey();
         var (weekStart, weekEnd) = GetPeriodRange("week");
 
         var user = await context.Users
@@ -442,6 +441,15 @@ public class LeaderboardService(
             .FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken);
 
         var streak = user?.DailyStreakCount ?? 0;
+
+        var claimedQuestIds = currentUserId != Guid.Empty
+            ? (await context.QuestClaims
+                .AsNoTracking()
+                .Where(c => c.UserId == currentUserId && c.WeekKey == weekKey)
+                .Select(c => c.QuestId)
+                .ToListAsync(cancellationToken))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var weeklySessions = await context.ExamSessions
             .AsNoTracking()
@@ -486,8 +494,7 @@ public class LeaderboardService(
                 progressLabel: $"{Math.Min(completedReading, 2)}/2 bài",
                 reward: 50,
                 actionUrl: "/app/practice",
-                currentUserId: currentUserId,
-                weekNumber: weekNumber,
+                isClaimed: claimedQuestIds.Contains("quest_reading_2"),
                 daysRemaining: daysRemaining
             ),
             CreateQuest(
@@ -501,8 +508,7 @@ public class LeaderboardService(
                 progressLabel: $"{Math.Min(streak, 5)}/5 ngày",
                 reward: 80,
                 actionUrl: "/app/practice",
-                currentUserId: currentUserId,
-                weekNumber: weekNumber,
+                isClaimed: claimedQuestIds.Contains("quest_streak_5"),
                 daysRemaining: daysRemaining
             ),
             CreateQuest(
@@ -516,8 +522,7 @@ public class LeaderboardService(
                 progressLabel: $"{Math.Min(weeklyAnswersCount, 30)}/30 câu",
                 reward: 60,
                 actionUrl: "/app/dictation",
-                currentUserId: currentUserId,
-                weekNumber: weekNumber,
+                isClaimed: claimedQuestIds.Contains("quest_dictation_30"),
                 daysRemaining: daysRemaining
             ),
             CreateQuest(
@@ -531,8 +536,7 @@ public class LeaderboardService(
                 progressLabel: $"{Math.Min(userFlashcardCount, 40)}/40 từ",
                 reward: 40,
                 actionUrl: "/app/flashcards",
-                currentUserId: currentUserId,
-                weekNumber: weekNumber,
+                isClaimed: claimedQuestIds.Contains("quest_flashcard_40"),
                 daysRemaining: daysRemaining
             ),
             CreateQuest(
@@ -546,8 +550,7 @@ public class LeaderboardService(
                 progressLabel: hasHighBand ? "1/1 hoàn thành" : "0/1 hoàn thành",
                 reward: 100,
                 actionUrl: "/app/practice",
-                currentUserId: currentUserId,
-                weekNumber: weekNumber,
+                isClaimed: claimedQuestIds.Contains("quest_band_65"),
                 daysRemaining: daysRemaining
             )
         };
@@ -560,28 +563,48 @@ public class LeaderboardService(
         string questId,
         CancellationToken cancellationToken = default)
     {
-        var weekNumber = GetCurrentIsoWeek();
-        var claimKey = $"{currentUserId}_{weekNumber}_{questId}";
-
-        if (ClaimedQuests.ContainsKey(claimKey))
+        var normalizedQuestId = (questId ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(normalizedQuestId))
         {
             return new ClaimQuestRewardResponseDto
             {
                 Success = false,
-                QuestId = questId,
+                QuestId = string.Empty,
+                Message = "Mã nhiệm vụ không hợp lệ."
+            };
+        }
+
+        var weekKey = GetCurrentIsoWeekKey();
+
+        using var _ = await KeyedConcurrencyLock.AcquireAsync(
+            $"quest-claim:{currentUserId}:{weekKey}:{normalizedQuestId}",
+            cancellationToken);
+
+        var alreadyClaimed = await context.QuestClaims
+            .AsNoTracking()
+            .AnyAsync(
+                c => c.UserId == currentUserId && c.WeekKey == weekKey && c.QuestId == normalizedQuestId,
+                cancellationToken);
+
+        if (alreadyClaimed)
+        {
+            return new ClaimQuestRewardResponseDto
+            {
+                Success = false,
+                QuestId = normalizedQuestId,
                 Message = "Bạn đã nhận phần thưởng cho nhiệm vụ này trong tuần rồi!"
             };
         }
 
         var quests = await GetWeeklyQuestsAsync(currentUserId, cancellationToken);
-        var quest = quests.FirstOrDefault(q => q.Id.Equals(questId, StringComparison.OrdinalIgnoreCase));
+        var quest = quests.FirstOrDefault(q => q.Id.Equals(normalizedQuestId, StringComparison.OrdinalIgnoreCase));
 
         if (quest == null)
         {
             return new ClaimQuestRewardResponseDto
             {
                 Success = false,
-                QuestId = questId,
+                QuestId = normalizedQuestId,
                 Message = "Nhiệm vụ không tồn tại."
             };
         }
@@ -591,32 +614,74 @@ public class LeaderboardService(
             return new ClaimQuestRewardResponseDto
             {
                 Success = false,
-                QuestId = questId,
+                QuestId = normalizedQuestId,
                 Message = "Nhiệm vụ chưa hoàn thành. Hãy tiếp tục cố gắng nhé!"
             };
         }
 
-        // Add real XP directly to user in database
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken);
-        var newTotalXp = quest.XpReward;
-
-        if (user != null)
+        if (quest.IsClaimed)
         {
-            user.ExperiencePoints += quest.XpReward;
-            user.UpdatedAt = DateTime.UtcNow;
-            await context.SaveChangesAsync(cancellationToken);
-            newTotalXp = user.ExperiencePoints;
+            return new ClaimQuestRewardResponseDto
+            {
+                Success = false,
+                QuestId = normalizedQuestId,
+                Message = "Bạn đã nhận phần thưởng cho nhiệm vụ này trong tuần rồi!"
+            };
         }
 
-        ClaimedQuests.TryAdd(claimKey, DateTime.UtcNow);
-        logger.LogInformation("User {UserId} claimed quest {QuestId} (+{Xp} XP)", currentUserId, questId, quest.XpReward);
+        var user = await context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken);
+        if (user == null)
+        {
+            return new ClaimQuestRewardResponseDto
+            {
+                Success = false,
+                QuestId = normalizedQuestId,
+                Message = "Không tìm thấy người dùng."
+            };
+        }
+
+        var claim = new QuestClaim
+        {
+            Id = Guid.NewGuid(),
+            UserId = currentUserId,
+            WeekKey = weekKey,
+            QuestId = quest.Id.ToLowerInvariant(),
+            XpAwarded = quest.XpReward,
+            ClaimedAt = DateTime.UtcNow
+        };
+
+        context.QuestClaims.Add(claim);
+        user.ExperiencePoints += quest.XpReward;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            if (context is DbContext dbContext)
+            {
+                dbContext.Entry(claim).State = EntityState.Detached;
+                await dbContext.Entry(user).ReloadAsync(cancellationToken);
+            }
+
+            return new ClaimQuestRewardResponseDto
+            {
+                Success = false,
+                QuestId = normalizedQuestId,
+                Message = "Bạn đã nhận phần thưởng cho nhiệm vụ này trong tuần rồi!"
+            };
+        }
+
+        logger.LogInformation("User {UserId} claimed quest {QuestId} (+{Xp} XP) for week {WeekKey}", currentUserId, quest.Id, quest.XpReward, weekKey);
 
         return new ClaimQuestRewardResponseDto
         {
             Success = true,
-            QuestId = questId,
+            QuestId = quest.Id,
             XpEarned = quest.XpReward,
-            TotalXp = newTotalXp,
+            TotalXp = user.ExperiencePoints,
             Message = $"Tuyệt vời! Bạn nhận được +{quest.XpReward} XP cho thử thách '{quest.Title}'."
         };
     }
@@ -954,7 +1019,7 @@ public class LeaderboardService(
         };
     }
 
-    private WeeklyQuestDto CreateQuest(
+    private static WeeklyQuestDto CreateQuest(
         string id,
         string title,
         string description,
@@ -965,13 +1030,10 @@ public class LeaderboardService(
         string progressLabel,
         int reward,
         string actionUrl,
-        Guid currentUserId,
-        int weekNumber,
+        bool isClaimed,
         int daysRemaining)
     {
         var isCompleted = current >= target;
-        var claimKey = $"{currentUserId}_{weekNumber}_{id}";
-        var isClaimed = ClaimedQuests.ContainsKey(claimKey);
 
         return new WeeklyQuestDto
         {
@@ -1002,10 +1064,10 @@ public class LeaderboardService(
         };
     }
 
-    private static int GetCurrentIsoWeek()
+    private static int GetCurrentIsoWeekKey()
     {
         var d = DateTime.UtcNow;
-        return System.Globalization.ISOWeek.GetWeekOfYear(d);
+        return (System.Globalization.ISOWeek.GetYear(d) * 100) + System.Globalization.ISOWeek.GetWeekOfYear(d);
     }
 
     private static string GetUserTopBadge(int streak, double? avgBand, double studyHours)

@@ -4,3 +4,15 @@
 **/bin
 **/obj
 **/scratch_debug
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/*service-account*.json
+**/*service-account*.b64
+**/google-service-account.*
+**/credentials*.json
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.pfx

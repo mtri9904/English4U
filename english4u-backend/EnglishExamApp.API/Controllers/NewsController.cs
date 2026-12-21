@@ -7,7 +7,6 @@ namespace EnglishExamApp.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[AllowAnonymous]
 public class NewsController : ControllerBase
 {
     private readonly INewsService _newsService;
@@ -21,6 +20,7 @@ public class NewsController : ControllerBase
     /// Fetch news list by category (travel, culture, lifestyle, business, science, technology, all)
     /// </summary>
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetNews(
         [FromQuery] string category = "all",
         [FromQuery] int page = 1,
@@ -35,6 +35,7 @@ public class NewsController : ControllerBase
     /// Fetch full article detail including full HTML content and all illustration images
     /// </summary>
     [HttpGet("article")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetArticleDetail([FromQuery] string id)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -55,6 +56,7 @@ public class NewsController : ControllerBase
     /// Check daily request quota status for The Guardian API
     /// </summary>
     [HttpGet("quota")]
+    [AllowAnonymous]
     public IActionResult GetQuota()
     {
         var quota = _newsService.GetQuotaStatus();
@@ -65,6 +67,7 @@ public class NewsController : ControllerBase
     /// Translate news paragraph into natural Vietnamese (Gemma 4 AI + 7-day Cache)
     /// </summary>
     [HttpPost("translate")]
+    [Authorize]
     public async Task<IActionResult> TranslateParagraph(
         [FromBody] EnglishExamApp.Application.DTOs.News.NewsTranslateRequestDto request,
         System.Threading.CancellationToken cancellationToken)
@@ -82,6 +85,7 @@ public class NewsController : ControllerBase
     /// Lookup academic dictionary and Vietnamese definition (Phonetic, Audio, Definition)
     /// </summary>
     [HttpGet("dictionary")]
+    [Authorize]
     public async Task<IActionResult> LookupWord(
         [FromQuery] string word,
         [FromQuery] string? context = null,

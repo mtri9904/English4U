@@ -4,6 +4,7 @@ using EnglishExamApp.Application.DTOs.Exams;
 using EnglishExamApp.Application.Interfaces;
 using EnglishExamApp.Application.Realtime;
 using EnglishExamApp.Application.Services;
+using EnglishExamApp.Application.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -231,6 +232,18 @@ public class ExamController(
         {
             return TypedResults.Unauthorized();
         }
+
+        if (!KeyedConcurrencyLock.TryAcquire($"exam-gen:{createdBy}", out var generationLock))
+        {
+            var runningJob = pdfGenerationProgressTracker.GetActiveJobByUserId(createdBy);
+            return TypedResults.Conflict(new
+            {
+                message = "Bạn đang có một tiến trình tạo đề đang diễn ra. Vui lòng đợi hoàn tất hoặc hủy tiến trình trước khi bắt đầu tạo đề mới.",
+                activeJob = runningJob
+            });
+        }
+
+        using var _ = generationLock;
 
         var existingActiveJob = pdfGenerationProgressTracker.GetActiveJobByUserId(createdBy);
         if (existingActiveJob is not null)
@@ -529,6 +542,28 @@ public class ExamController(
             return TypedResults.Unauthorized();
         }
 
+        if (!KeyedConcurrencyLock.TryAcquire($"exam-gen:{createdBy}", out var generationLock))
+        {
+            var runningJob = pdfGenerationProgressTracker.GetActiveJobByUserId(createdBy);
+            return TypedResults.Conflict(new
+            {
+                message = "Bạn đang có một tiến trình tạo đề bằng AI đang diễn ra. Vui lòng đợi hoàn tất hoặc hủy tiến trình trước khi tạo đề mới.",
+                activeJob = runningJob
+            });
+        }
+
+        using var _ = generationLock;
+
+        var existingActiveJob = pdfGenerationProgressTracker.GetActiveJobByUserId(createdBy);
+        if (existingActiveJob is not null)
+        {
+            return TypedResults.Conflict(new
+            {
+                message = $"Bạn đang có một tiến trình tạo đề đang diễn ra ({existingActiveJob.ProgressPercent}%). Vui lòng đợi hoàn tất hoặc hủy tiến trình trước khi bắt đầu tạo đề mới.",
+                activeJob = existingActiveJob
+            });
+        }
+
         if (string.IsNullOrWhiteSpace(inputMode))
         {
             return TypedResults.BadRequest(new { message = "inputMode is required." });
@@ -539,9 +574,12 @@ public class ExamController(
             return TypedResults.BadRequest(new { message = "File is required for document mode." });
         }
 
+        var uploadId = Guid.NewGuid();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        pdfGenerationProgressTracker.RegisterCancellationTokenSource(uploadId, clientRequestId, cts);
+
         try
         {
-            var uploadId = Guid.NewGuid();
             var fileName = file?.FileName;
 
             if (!string.IsNullOrWhiteSpace(clientRequestId))
@@ -580,7 +618,7 @@ public class ExamController(
                 createdBy,
                 clientRequestId,
                 uploadId,
-                cancellationToken);
+                cts.Token);
 
             await PublishExamChangedAsync(cancellationToken);
             return TypedResults.Created(
@@ -609,6 +647,10 @@ public class ExamController(
                 title: "Failed to generate exam using AI.",
                 detail: ex.Message,
                 statusCode: StatusCodes.Status500InternalServerError);
+        }
+        finally
+        {
+            pdfGenerationProgressTracker.UnregisterCancellationTokenSource(uploadId, clientRequestId);
         }
     }
 

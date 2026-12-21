@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.IdentityModel.Tokens.Jwt;
 using EnglishExamApp.API.Authentication;
+using EnglishExamApp.API.Middleware;
 using EnglishExamApp.API.Realtime;
 using EnglishExamApp.Application.Interfaces;
 using EnglishExamApp.Application.Services;
@@ -237,6 +238,7 @@ app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<IdempotencyMiddleware>();
 
 app.MapControllers();
 app.MapGet("/", () => Results.Ok("EnglishExamApp API is running."));

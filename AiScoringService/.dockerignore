@@ -4,6 +4,15 @@
 **/.pytest_cache
 **/.ruff_cache
 **/*.pyc
+**/.env
+**/.env.*
+!**/.env.example
+**/*service-account*.json
+**/*service-account*.b64
+**/google-service-account.*
+**/credentials*.json
+**/*.pem
+**/*.key
 evaluation/audio/*
 !evaluation/audio/.gitkeep
 evaluation/segments/*

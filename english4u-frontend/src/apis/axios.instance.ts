@@ -57,24 +57,131 @@ const processPendingRequests = (token: string) => {
     pendingRequests = [];
 };
 
+// Shared POST Idempotency-Key burst deduplication
+const IDEMPOTENCY_BURST_WINDOW_MS = 5000;
+const IDEMPOTENCY_EXCLUDED_PATHS = ['/auth/'];
+
+interface IdempotencyEntry {
+    key: string;
+    inFlight: boolean;
+    expiresAt: number;
+}
+
+const postIdempotencyStore = new Map<string, IdempotencyEntry>();
+
+const generateIdempotencyKey = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+};
+
+const serializePayloadForFingerprint = (data: unknown): string => {
+    if (data == null) return '';
+    if (typeof data === 'string') return data;
+    if (typeof FormData !== 'undefined' && data instanceof FormData) {
+        const parts: string[] = [];
+        data.forEach((value, key) => {
+            if (typeof File !== 'undefined' && value instanceof File) {
+                parts.push(`${key}=file:${value.name}:${value.size}:${value.lastModified}`);
+            } else {
+                parts.push(`${key}=${String(value)}`);
+            }
+        });
+        return parts.join('&');
+    }
+    try {
+        return JSON.stringify(data);
+    } catch {
+        return String(data);
+    }
+};
+
+const buildPostFingerprint = (url?: string, params?: unknown, data?: unknown): string => {
+    const normalizedUrl = (url ?? '').toLowerCase();
+    const serializedParams = params ? serializePayloadForFingerprint(params) : '';
+    const serializedData = serializePayloadForFingerprint(data);
+    return `${normalizedUrl}|${serializedParams}|${serializedData}`;
+};
+
+const isIdempotencyExcluded = (url?: string): boolean => {
+    const normalizedUrl = (url ?? '').toLowerCase();
+    return IDEMPOTENCY_EXCLUDED_PATHS.some((prefix) => normalizedUrl.includes(prefix));
+};
+
+const pruneExpiredIdempotencyEntries = (now: number) => {
+    if (postIdempotencyStore.size <= 50) return;
+    postIdempotencyStore.forEach((entry, fingerprint) => {
+        if (!entry.inFlight && entry.expiresAt <= now) {
+            postIdempotencyStore.delete(fingerprint);
+        }
+    });
+};
+
 axiosInstance.interceptors.request.use(
     (config) => {
         const token = localStorage.getItem('token');
         if (config.headers && token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+
+        if (
+            config.method?.toLowerCase() === 'post' &&
+            config.headers &&
+            !isIdempotencyExcluded(config.url) &&
+            !config.headers['Idempotency-Key'] &&
+            !config.headers['idempotency-key']
+        ) {
+            const now = Date.now();
+            pruneExpiredIdempotencyEntries(now);
+
+            const fingerprint = buildPostFingerprint(config.url, config.params, config.data);
+            const existing = postIdempotencyStore.get(fingerprint);
+
+            let key: string;
+            if (existing && (existing.inFlight || existing.expiresAt > now)) {
+                key = existing.key;
+                existing.inFlight = true;
+                existing.expiresAt = now + IDEMPOTENCY_BURST_WINDOW_MS;
+            } else {
+                key = generateIdempotencyKey();
+                postIdempotencyStore.set(fingerprint, {
+                    key,
+                    inFlight: true,
+                    expiresAt: now + IDEMPOTENCY_BURST_WINDOW_MS,
+                });
+            }
+
+            config.headers['Idempotency-Key'] = key;
+            (config as typeof config & { _idempotencyFingerprint?: string })._idempotencyFingerprint = fingerprint;
+        }
+
         return config;
     },
     (error) => Promise.reject(error)
 );
 
 axiosInstance.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        const fingerprint = (response.config as typeof response.config & { _idempotencyFingerprint?: string })?._idempotencyFingerprint;
+        if (fingerprint) {
+            const entry = postIdempotencyStore.get(fingerprint);
+            if (entry) {
+                entry.inFlight = false;
+                entry.expiresAt = Date.now() + IDEMPOTENCY_BURST_WINDOW_MS;
+            }
+        }
+        return response;
+    },
     async (error) => {
         const originalRequest = error.config;
 
         // Skip if status is not 401 or if this is the refresh request itself
         if (error.response?.status !== 401 || originalRequest._isRetry) {
+            const fingerprint = (originalRequest as { _idempotencyFingerprint?: string } | undefined)?._idempotencyFingerprint;
+            if (fingerprint) {
+                postIdempotencyStore.delete(fingerprint);
+            }
             return Promise.reject(error);
         }
 

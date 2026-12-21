@@ -41,6 +41,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<UserFeedback> Feedbacks => Set<UserFeedback>();
     public DbSet<FeedbackActivityLog> FeedbackActivityLogs => Set<FeedbackActivityLog>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<QuestClaim> QuestClaims => Set<QuestClaim>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -380,6 +381,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id").HasMaxLength(36);
             entity.Property(e => e.SessionId).HasColumnName("sessionId").HasMaxLength(36);
+            entity.HasIndex(e => e.SessionId).IsUnique();
             entity.Property(e => e.TotalBandScore).HasColumnName("totalBandScore");
             entity.Property(e => e.ReadingScore).HasColumnName("readingScore");
             entity.Property(e => e.ListeningScore).HasColumnName("listeningScore");
@@ -546,6 +548,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(e => e.Subsystem);
             entity.HasIndex(e => e.Action);
             entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<QuestClaim>(entity =>
+        {
+            entity.ToTable("quest_claims");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").HasMaxLength(36);
+            entity.Property(e => e.UserId).HasColumnName("userId").HasMaxLength(36).IsRequired();
+            entity.Property(e => e.WeekKey).HasColumnName("weekKey").IsRequired();
+            entity.Property(e => e.QuestId).HasColumnName("questId").HasMaxLength(100).IsRequired();
+            entity.Property(e => e.XpAwarded).HasColumnName("xpAwarded").HasDefaultValue(0);
+            entity.Property(e => e.ClaimedAt).HasColumnName("claimedAt").HasDefaultValueSql(defaultDateSql);
+            entity.HasIndex(e => new { e.UserId, e.WeekKey, e.QuestId }).IsUnique();
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

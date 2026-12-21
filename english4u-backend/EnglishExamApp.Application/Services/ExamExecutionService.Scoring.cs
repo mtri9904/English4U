@@ -14,6 +14,8 @@ public sealed partial class ExamExecutionService
 {
     public async Task<PracticeSessionResultDto> SubmitReadingListeningAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
+
         var session = await context.ExamSessions
             .AsSplitQuery()
             .Include(item => item.Exam)
@@ -41,6 +43,8 @@ public sealed partial class ExamExecutionService
 
     public async Task<PracticeSessionResultDto> SubmitWritingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
+
         var session = await context.ExamSessions
             .Include(item => item.UserAnswers)
             .FirstOrDefaultAsync(item => item.Id == sessionId && item.UserId == userId, cancellationToken)
@@ -103,6 +107,8 @@ public sealed partial class ExamExecutionService
 
     public async Task<PracticeSessionResultDto> SubmitSpeakingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
+
         var session = await context.ExamSessions
             .Include(item => item.UserAnswers)
                 .ThenInclude(answer => answer.UserAudioRecords)
@@ -154,6 +160,8 @@ public sealed partial class ExamExecutionService
 
     public async Task<PracticeSessionResultDto> RescoreSpeakingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
+
         var session = await context.ExamSessions
             .FirstOrDefaultAsync(item => item.Id == sessionId && item.UserId == userId, cancellationToken)
             ?? throw new InvalidOperationException("Session not found.");

@@ -176,6 +176,26 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS ""IX_AuditLogs_CreatedAt"" ON ""AuditLogs"" (""CreatedAt"");
                 CREATE INDEX IF NOT EXISTS ""IX_AuditLogs_Subsystem"" ON ""AuditLogs"" (""Subsystem"");
                 CREATE INDEX IF NOT EXISTS ""IX_AuditLogs_Action"" ON ""AuditLogs"" (""Action"");
+
+                CREATE TABLE IF NOT EXISTS ""quest_claims"" (
+                    ""id"" TEXT PRIMARY KEY,
+                    ""userId"" TEXT NOT NULL,
+                    ""weekKey"" INTEGER NOT NULL,
+                    ""questId"" TEXT NOT NULL,
+                    ""xpAwarded"" INTEGER NOT NULL DEFAULT 0,
+                    ""claimedAt"" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (""userId"") REFERENCES ""users"" (""id"") ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS ""UX_quest_claims_user_week_quest"" ON ""quest_claims"" (""userId"", ""weekKey"", ""questId"");
+
+                DELETE FROM ""scoring_results""
+                WHERE ""id"" NOT IN (
+                    SELECT ""id"" FROM (
+                        SELECT ""id"", ROW_NUMBER() OVER (PARTITION BY ""sessionId"" ORDER BY ""scoredAt"" DESC, ""id"" DESC) AS rn
+                        FROM ""scoring_results""
+                    ) WHERE rn = 1
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS ""UX_scoring_results_sessionId"" ON ""scoring_results"" (""sessionId"");
                 ");
             }
             catch (Exception ex)
@@ -239,7 +259,51 @@ public static class DatabaseInitializer
                     INDEX IX_AuditLogs_Subsystem (Subsystem),
                     INDEX IX_AuditLogs_Action (Action)
                 );
+
+                CREATE TABLE IF NOT EXISTS quest_claims (
+                    id CHAR(36) PRIMARY KEY,
+                    userId CHAR(36) NOT NULL,
+                    weekKey INT NOT NULL,
+                    questId VARCHAR(100) NOT NULL,
+                    xpAwarded INT NOT NULL DEFAULT 0,
+                    claimedAt DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6),
+                    UNIQUE KEY UX_quest_claims_user_week_quest (userId, weekKey, questId)
+                );
                 ");
+
+                try
+                {
+                    await context.Database.ExecuteSqlRawAsync(@"
+                    DELETE sr1 FROM scoring_results sr1
+                    INNER JOIN scoring_results sr2
+                        ON sr1.sessionId = sr2.sessionId
+                        AND (sr1.scoredAt < sr2.scoredAt OR (sr1.scoredAt = sr2.scoredAt AND sr1.id < sr2.id));
+                    ");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(ex, "[*] ScoringResults duplicate cleanup skipped or already clean.");
+                }
+
+                try
+                {
+                    var checkIdx = await context.Database.SqlQueryRaw<long>(@"
+                        SELECT COUNT(*) AS Value
+                        FROM INFORMATION_SCHEMA.STATISTICS
+                        WHERE TABLE_SCHEMA = DATABASE()
+                          AND TABLE_NAME = 'scoring_results'
+                          AND INDEX_NAME = 'UX_scoring_results_sessionId'").FirstOrDefaultAsync();
+
+                    if (checkIdx == 0)
+                    {
+                        await context.Database.ExecuteSqlRawAsync(
+                            "CREATE UNIQUE INDEX UX_scoring_results_sessionId ON scoring_results (sessionId);");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "[!] Could not ensure UX_scoring_results_sessionId on MySQL database.");
+                }
             }
             catch (Exception ex)
             {

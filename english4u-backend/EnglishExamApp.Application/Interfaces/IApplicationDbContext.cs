@@ -42,6 +42,7 @@ public interface IApplicationDbContext
     DbSet<UserFeedback> Feedbacks { get; }
     DbSet<FeedbackActivityLog> FeedbackActivityLogs { get; }
     DbSet<AuditLog> AuditLogs { get; }
+    DbSet<QuestClaim> QuestClaims { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

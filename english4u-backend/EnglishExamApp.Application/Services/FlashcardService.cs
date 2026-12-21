@@ -76,11 +76,37 @@ public class FlashcardService(
 
     public async Task<FlashcardDeckDto> CreateDeckAsync(Guid userId, CreateDeckRequest request, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"flashcard-deck-create:{userId}", cancellationToken);
+
+        var normalizedTitle = request.Title.Trim();
+        var recentCutoff = DateTime.UtcNow.AddSeconds(-5);
+        var recentDuplicate = await context.FlashcardDecks
+            .AsNoTracking()
+            .Where(d => d.UserId == userId && d.Title == normalizedTitle && d.CreatedAt >= recentCutoff)
+            .OrderByDescending(d => d.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (recentDuplicate is not null)
+        {
+            return new FlashcardDeckDto(
+                recentDuplicate.Id,
+                recentDuplicate.UserId,
+                recentDuplicate.Title,
+                recentDuplicate.Description,
+                recentDuplicate.Color,
+                recentDuplicate.Icon,
+                recentDuplicate.IsPublic,
+                0,
+                0,
+                recentDuplicate.CreatedAt,
+                recentDuplicate.UpdatedAt);
+        }
+
         var deck = new FlashcardDeck
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            Title = request.Title.Trim(),
+            Title = normalizedTitle,
             Description = request.Description?.Trim(),
             Color = string.IsNullOrWhiteSpace(request.Color) ? "#2563eb" : request.Color.Trim(),
             Icon = string.IsNullOrWhiteSpace(request.Icon) ? "Book" : request.Icon.Trim(),
@@ -186,6 +212,21 @@ public class FlashcardService(
 
     public async Task<FlashcardItemDto> CreateCardAsync(Guid userId, CreateFlashcardItemRequest request, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"flashcard-card-create:{userId}:{request.DeckId}", cancellationToken);
+
+        var normalizedWord = request.Word.Trim();
+        var recentCutoff = DateTime.UtcNow.AddSeconds(-5);
+        var recentDuplicate = await context.FlashcardItems
+            .AsNoTracking()
+            .Where(i => i.UserId == userId && i.DeckId == request.DeckId && i.Word == normalizedWord && i.CreatedAt >= recentCutoff)
+            .OrderByDescending(i => i.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (recentDuplicate is not null)
+        {
+            return MapToDto(recentDuplicate);
+        }
+
         // Auto-generate fast photo image URL if not provided (Solution 1: Wikimedia Commons / Unsplash 0.1s)
         var imageUrl = request.ImageUrl;
         if (string.IsNullOrWhiteSpace(imageUrl))
@@ -272,8 +313,15 @@ public class FlashcardService(
 
     public async Task<FlashcardItemDto?> ReviewCardAsync(Guid cardId, Guid userId, int rating, CancellationToken cancellationToken = default)
     {
+        using var _ = await KeyedConcurrencyLock.AcquireAsync($"flashcard-review:{userId}:{cardId}", cancellationToken);
+
         var item = await context.FlashcardItems.FirstOrDefaultAsync(i => i.Id == cardId && (i.UserId == userId || i.Deck.IsPublic), cancellationToken);
         if (item == null) return null;
+
+        if (item.LastReviewedAt.HasValue && (DateTime.UtcNow - item.LastReviewedAt.Value).TotalSeconds < 2)
+        {
+            return MapToDto(item);
+        }
 
         // Rating: 1 = Hard/Again, 2 = Medium/Good, 3 = Easy, 4 = Easy (Legacy)
         var reps = item.Repetitions;

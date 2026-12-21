@@ -48,11 +48,20 @@ errorlog/
 # Secrets and configuration
 appsettings.json
 appsettings.Development.json
+appsettings.Local.json
 appsettings.Release.json
 !appsettings.Example.json
+*service-account*.json
+*service-account*.b64
+google-service-account.*
+credentials*.json
 *.pfx
+*.pem
+*.key
 *.publishsettings
 .env
+.env.*
+!.env.example
 
 # Rider
 .idea/
