@@ -81,13 +81,15 @@ export const createAiCatalogColumns = (features: AiFeatureConfigDto[]): ColumnsT
         width: 200,
         render: (_, record: GeminiModelDto) => {
             const assigned = record.activeFeatures || [];
-            if (assigned.length === 0) return <Text type="secondary">-</Text>;
+            const backups = record.fallbackFeatures ?? [];
+            if (!assigned.length && !backups.length) return <Text type="secondary">-</Text>;
             return (
                 <Space size={[4, 6]} wrap>
-                    {assigned.map((key: string) => {
+                    {[...assigned, ...backups].map((key: string) => {
                         const feat = features.find((f: AiFeatureConfigDto) => f.key === key);
                         return (
-                            <Tag key={key} color="blue" icon={getFeatureIcon(key)}>
+                            <Tag key={key} color={backups.includes(key) ? 'default' : 'blue'} icon={getFeatureIcon(key)}>
+                                {backups.includes(key) && 'Dự phòng · '}
                                 {feat ? feat.name.split('(')[0].trim() : key}
                             </Tag>
                         );

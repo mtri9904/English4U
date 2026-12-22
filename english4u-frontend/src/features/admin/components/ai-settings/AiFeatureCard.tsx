@@ -18,6 +18,13 @@ import type { AiFeatureConfigDto, GeminiModelDto } from '../../types/aiSettings.
 
 const { Text, Paragraph } = Typography;
 
+const reviewStatuses: Record<string, string> = {
+    ok: 'Hợp lệ',
+    timeout: 'Hết thời gian chờ',
+    invalid: 'Sai dữ liệu',
+    error: 'Lỗi yêu cầu',
+};
+
 export interface ModelSelectOption {
     value: string;
     label: React.ReactNode;
@@ -162,6 +169,22 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
             >
                 {feature.description}
             </Paragraph>
+
+            {feature.reviewUsageToday && (
+                <section style={{ marginBottom: 16, fontSize: 13 }}>
+                    <Text strong>Lượt rà soát hôm nay (UTC+7)</Text>
+                    {feature.reviewUsageToday.length === 0 && <div>Chưa có lượt gọi nào hoàn tất.</div>}
+                    {feature.reviewUsageToday.map(row => (
+                        <div key={row.model} style={{ borderTop: '1px solid #e2e8f0', marginTop: 6, paddingTop: 6 }}>
+                            <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{row.model}</div>
+                            <span>{row.succeeded}/{row.attempts} lượt hợp lệ · Lần gần nhất </span>
+                            <Text type={row.lastStatus === 'ok' ? 'success' : 'danger'}>
+                                {reviewStatuses[row.lastStatus] ?? row.lastStatus}
+                            </Text>
+                        </div>
+                    ))}
+                </section>
+            )}
 
             {/* AI Recommendation Pill */}
             <div

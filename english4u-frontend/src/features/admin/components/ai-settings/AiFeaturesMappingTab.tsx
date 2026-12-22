@@ -343,6 +343,7 @@ export const AiFeaturesMappingTab: React.FC<AiFeaturesMappingTabProps> = ({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                     {/* Domain Segmented Control */}
                     <Segmented
+                        style={{ maxWidth: '100%', overflowX: 'auto' }}
                         value={selectedGroup}
                         onChange={(val) => setSelectedGroup(val as string)}
                         options={[
@@ -478,6 +479,8 @@ export const AiFeaturesMappingTab: React.FC<AiFeaturesMappingTabProps> = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
                     padding: '16px 24px',
                     background: 'rgba(255, 255, 255, 0.95)',
                     backdropFilter: 'blur(8px)',
@@ -500,7 +503,7 @@ export const AiFeaturesMappingTab: React.FC<AiFeaturesMappingTabProps> = ({
                     </span>
                 </div>
 
-                <Space size={12}>
+                <Space wrap size={12} style={{ maxWidth: '100%' }}>
                     <Button
                         icon={<UndoOutlined />}
                         onClick={onReset}
@@ -519,7 +522,7 @@ export const AiFeaturesMappingTab: React.FC<AiFeaturesMappingTabProps> = ({
                                 ? 'linear-gradient(135deg, #1677ff 0%, #52c41a 100%)'
                                 : undefined,
                             borderColor: '#1677ff',
-                            padding: '0 24px',
+                            padding: '0 14px',
                             fontWeight: 600,
                             boxShadow: dirtyCount > 0 ? '0 4px 12px rgba(22, 119, 255, 0.3)' : undefined,
                         }}

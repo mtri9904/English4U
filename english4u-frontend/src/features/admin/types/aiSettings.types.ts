@@ -11,6 +11,7 @@ export interface GeminiModelDto {
     isActiveScoring: boolean;
     isActiveCopilot: boolean;
     activeFeatures: string[];
+    fallbackFeatures?: string[];
     supportedGenerationMethods: string[];
 }
 
@@ -44,6 +45,12 @@ export interface AiFeatureConfigDto {
     primaryModel: string;
     fallbackModels: string[];
     defaultPrimaryModel: string;
+    reviewUsageToday?: {
+        model: string;
+        attempts: number;
+        succeeded: number;
+        lastStatus: string;
+    }[] | null;
 }
 
 export interface AiFeaturesConfigurationDto {

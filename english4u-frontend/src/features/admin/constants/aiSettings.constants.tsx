@@ -173,14 +173,23 @@ export const FEATURE_METADATA: Record<string, FeatureMeta> = {
         gradient: 'linear-gradient(135deg, #7cb305 0%, #5b8c00 100%)',
         recommended: 'Khuyên dùng model Flash-Lite / Flash tạo câu ví dụ thực tế, collocation và từ đồng nghĩa',
     },
+    news_translation_review: {
+        groupId: 'content',
+        groupTitle: 'Tạo nội dung & Học liệu',
+        tag: 'Rà soát bản dịch',
+        tagColor: 'geekblue',
+        accentColor: '#1756c9',
+        gradient: 'linear-gradient(135deg, #1756c9, #153c83)',
+        recommended: 'Chọn model hỗ trợ văn bản tiếng Việt và JSON. Thứ tự dự phòng được áp dụng từ nhóm đoạn tiếp theo.',
+    },
     news_translation: {
         groupId: 'content',
         groupTitle: 'Tạo nội dung & Học liệu',
-        tag: 'Dịch báo Guardian',
+        tag: 'Tra từ trong bài báo',
         tagColor: 'volcano',
         accentColor: '#fa541c',
         gradient: 'linear-gradient(135deg, #fa541c 0%, #d4380d 100%)',
-        recommended: 'Khuyên dùng model Flash-Lite dịch tốc độ cao và tiết kiệm hạn ngạch cho số lượng lớn bài báo',
+        recommended: 'Dùng cho nghĩa của từ và ví dụ theo ngữ cảnh trong bài báo.',
     },
 };
 
@@ -192,6 +201,7 @@ export const FEATURE_ICONS: Record<string, React.ReactNode> = {
     writing_visual_extraction: <PictureOutlined style={{ color: '#eb2f96' }} />,
     pdf_native_extraction: <FilePdfOutlined style={{ color: '#f5222d' }} />,
     exam_ai_generation: <AppstoreOutlined style={{ color: '#1890ff' }} />,
+    news_translation_review: <TranslationOutlined style={{ color: '#1756c9' }} />,
     news_translation: <GlobalOutlined style={{ color: '#fa541c' }} />,
     dictation_generation: <CustomerServiceOutlined style={{ color: '#722ed1' }} />,
     flashcard_ai_enrichment: <BookOutlined style={{ color: '#7cb305' }} />,
