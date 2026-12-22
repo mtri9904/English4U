@@ -1,409 +1,107 @@
-import React from 'react';
-import { Drawer, Tag, Space, Divider, Typography, Card, Spin } from 'antd';
-import {
-    UserOutlined,
-    GlobalOutlined,
-    ClockCircleOutlined,
-    AppstoreOutlined,
-    FileTextOutlined,
-    ApartmentOutlined,
-} from '@ant-design/icons';
+import { Alert, Button, Skeleton, Tag, Typography } from 'antd';
+import { HistoryOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { AppDrawer } from '@/components/AppDrawer';
 import type { ActivityLogDetail } from '../types/activityLog.types';
 import { getSubsystemConfig, getActionConfig } from '../constants/activityLog.constants';
 
-const { Text, Paragraph } = Typography;
+function formatJson(value: string) {
+    try {
+        return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+        return value;
+    }
+}
+
+function readObject(raw?: string | null): Record<string, unknown> | null {
+    if (!raw) return null;
+    try {
+        const value = JSON.parse(raw);
+        return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+function ChangeComparison({ log }: { log: ActivityLogDetail }) {
+    const before = readObject(log.oldValuesJson);
+    const after = readObject(log.newValuesJson);
+    const fields = before && after ? Array.from(new Set([...Object.keys(before), ...Object.keys(after)]))
+        .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key])) : [];
+    const raw = <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {[log.oldValuesJson, log.newValuesJson].map((value, i) =>
+            <div key={i} className="min-w-0 rounded-xl border border-slate-200">
+                <h4 className="bg-slate-50 px-4 py-2 font-semibold">{i ? 'Sau thay đổi' : 'Trước thay đổi'}</h4>
+                <pre className="p-4 text-[13px] whitespace-pre-wrap">{value ? formatJson(value) : 'Không ghi nhận'}</pre>
+            </div>)}
+    </div>;
+    if (!fields.length || !before || !after) return <>
+        {log.changedProperties && <p className="mb-3 text-slate-600">{log.changedProperties}</p>}
+        {raw}
+    </>;
+    return <>
+        <div className="my-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+            {fields.map(key => <div key={key}>
+                <h4 className="bg-slate-50 px-4 py-2 font-semibold">{key}</h4>
+                <dl className="grid sm:grid-cols-2">
+                    {[before, after].map((values, index) => <div key={index} className="min-w-0 p-4">
+                        <dt className={'mb-1 text-[13px] font-semibold ' + (index ? 'text-emerald-700' : 'text-slate-600')}>
+                            {index ? 'Sau thay đổi' : 'Trước thay đổi'}
+                        </dt>
+                        <dd className="whitespace-pre-wrap">{Object.prototype.hasOwnProperty.call(values, key)
+                            ? JSON.stringify(values[key], null, 2) : 'Không có trường này'}</dd>
+                    </div>)}
+                </dl>
+            </div>)}
+        </div>
+        <details><summary className="cursor-pointer font-semibold text-[#483b94]">Xem dữ liệu JSON</summary>{raw}</details>
+    </>;
+}
 
 interface ActivityLogDetailDrawerProps {
     open: boolean;
     onClose: () => void;
     logDetail?: ActivityLogDetail | null;
     isLoading?: boolean;
+    onRetry: () => void;
 }
 
-const formatJsonPretty = (rawJson?: string | null): string => {
-    if (!rawJson) return '';
-    try {
-        const parsed = JSON.parse(rawJson);
-        return JSON.stringify(parsed, null, 2);
-    } catch {
-        return rawJson;
-    }
-};
-
-export const ActivityLogDetailDrawer: React.FC<ActivityLogDetailDrawerProps> = ({
-    open,
-    onClose,
-    logDetail,
-    isLoading = false,
-}) => {
-    if (!logDetail) return null;
-
-    const subsystemConfig = getSubsystemConfig(logDetail.subsystem);
-    const actionConfig = getActionConfig(logDetail.action);
-    const formattedCreatedAt = dayjs(logDetail.createdAt).format('DD/MM/YYYY HH:mm:ss');
-
-    const formattedOldJson = formatJsonPretty(logDetail.oldValuesJson);
-    const formattedNewJson = formatJsonPretty(logDetail.newValuesJson);
-
-    return (
-        <Drawer
-            title={
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <ApartmentOutlined style={{ color: '#2563eb', fontSize: '1.2rem' }} />
-                    <div>
-                        <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                            Rà soát chi tiết hoạt động
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 400 }}>
-                            Mã bản ghi: <Text copyable style={{ fontSize: '0.75rem' }}>{logDetail.id}</Text>
-                        </div>
+export function ActivityLogDetailDrawer({ open, onClose, logDetail: log, isLoading, onRetry }: ActivityLogDetailDrawerProps) {
+    return <AppDrawer open={open} onClose={onClose} width={720} viewKey={log?.id}
+        styles={{ header: { background: '#f2f0ff' } }}
+        title={<span className="flex items-center gap-3 text-xl font-bold text-[#101f3d]">
+            <span className="grid size-10 place-items-center rounded-xl bg-[#483b94] text-white"><HistoryOutlined /></span>
+            Chi tiết hoạt động
+        </span>}
+        footer={<Button onClick={onClose}>Đóng</Button>}>
+        {isLoading ? <Skeleton active /> : !log ? <Alert type="error" showIcon message="Không tải được chi tiết hoạt động."
+            action={<Button onClick={onRetry}>Thử lại</Button>} /> :
+            <article className="grid min-w-0 gap-6 text-[#101f3d] [overflow-wrap:anywhere]">
+                <header>
+                    <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
+                        <Tag color="blue">{getActionConfig(log.action).label}</Tag>
+                        {getSubsystemConfig(log.subsystem).label}
+                        <span className="inline-flex items-center gap-2"><ClockCircleOutlined />{dayjs(log.createdAt).format('HH:mm:ss · DD/MM/YYYY')}</span>
                     </div>
+                    <h2 className="text-xl font-bold">{log.targetName || log.action}</h2>
+                    <p className="mt-2 whitespace-pre-wrap text-slate-700">{log.description}</p>
+                </header>
+                <dl className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 [&_dt]:mb-1 [&_dt]:text-[13px] [&_dt]:text-slate-600">
+                    <div><dt>Người thực hiện</dt><dd className="font-semibold">{log.userName || log.userRole || 'Không xác định'}</dd>
+                        <dd>{log.userEmail}</dd></div>
+                    <div><dt>Vai trò</dt><dd>{log.userRole || '—'}</dd></div>
+                    <div><dt>Mã đối tượng</dt><dd>{log.targetId || '—'}</dd></div>
+                    <div><dt>Địa chỉ IP</dt><dd>{log.ipAddress || 'Không ghi nhận'}</dd></div>
+                </dl>
+                <section>
+                    <h3 className="mb-2 text-base font-bold">Dữ liệu thay đổi ({log.changesCount})</h3>
+                    {log.oldValuesJson || log.newValuesJson ?
+                        <ChangeComparison log={log} /> : <p className="text-slate-600">{log.changedProperties || 'Không có dữ liệu trước và sau cho hoạt động này.'}</p>}
+                </section>
+                <div className="border-t border-slate-200 pt-4 text-[13px] text-slate-600">
+                    Mã bản ghi <Typography.Text copyable>{log.id}</Typography.Text>
+                    {log.userAgent && <p className="mt-3">{log.userAgent}</p>}
                 </div>
-            }
-            placement="right"
-            width={720}
-            onClose={onClose}
-            open={open}
-            styles={{ body: { padding: '20px 24px' } }}
-        >
-            {isLoading ? (
-                <div style={{ display: 'grid', placeItems: 'center', minHeight: 300 }}>
-                    <Spin size="large" />
-                </div>
-            ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {/* Header Summary Card */}
-                    <Card
-                        bordered={false}
-                        style={{
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 12,
-                        }}
-                        styles={{ body: { padding: '16px 20px' } }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                            <Space size={8}>
-                                <span
-                                    style={{
-                                        display: 'inline-block',
-                                        padding: '4px 12px',
-                                        borderRadius: 6,
-                                        fontSize: '0.82rem',
-                                        fontWeight: 600,
-                                        color: subsystemConfig.color,
-                                        background: subsystemConfig.bg,
-                                        border: `1px solid ${subsystemConfig.border}`,
-                                    }}
-                                >
-                                    Phân hệ: {subsystemConfig.label}
-                                </span>
-
-                                <span
-                                    style={{
-                                        display: 'inline-block',
-                                        padding: '4px 12px',
-                                        borderRadius: 6,
-                                        fontSize: '0.82rem',
-                                        fontWeight: 600,
-                                        color: actionConfig.color,
-                                        background: actionConfig.bg,
-                                        border: `1px solid ${actionConfig.border}`,
-                                    }}
-                                >
-                                    {actionConfig.label}
-                                </span>
-
-                                <span
-                                    style={{
-                                        display: 'inline-block',
-                                        padding: '3px 10px',
-                                        borderRadius: 6,
-                                        fontSize: '0.78rem',
-                                        fontWeight: 600,
-                                        color: '#0d9488',
-                                        background: '#f0fdfa',
-                                        border: '1px solid #99f6e4',
-                                    }}
-                                >
-                                    {logDetail.changesCount} trường thay đổi
-                                </span>
-                            </Space>
-
-                            <Space size={6} style={{ color: '#64748b', fontSize: '0.82rem' }}>
-                                <ClockCircleOutlined />
-                                <span>{formattedCreatedAt}</span>
-                            </Space>
-                        </div>
-
-                        <Divider style={{ margin: '14px 0' }} />
-
-                        <div style={{ fontSize: '0.9rem', color: '#1e293b', lineHeight: 1.5 }}>
-                            <strong style={{ color: '#0f172a' }}>Mô tả:</strong> {logDetail.description}
-                        </div>
-                    </Card>
-
-                    {/* Metadata Details Card */}
-                    <div
-                        style={{
-                            background: '#ffffff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 12,
-                            padding: '18px 20px',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                        }}
-                    >
-                        <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', marginBottom: 16 }}>
-                            Thông tin đối tượng & tác nhân
-                        </div>
-
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                                gap: '16px 20px',
-                            }}
-                        >
-                            {/* Người thực hiện */}
-                            <div>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Người thực hiện
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <div
-                                        style={{
-                                            width: 34,
-                                            height: 34,
-                                            borderRadius: '50%',
-                                            background: '#eff6ff',
-                                            border: '1px solid #bfdbfe',
-                                            color: '#2563eb',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        <UserOutlined style={{ fontSize: '0.95rem' }} />
-                                    </div>
-                                    <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.875rem', wordBreak: 'break-word' }}>
-                                            {logDetail.userName}
-                                        </div>
-                                        {logDetail.userEmail && (
-                                            <div style={{ fontSize: '0.75rem', color: '#64748b', wordBreak: 'break-all' }}>
-                                                {logDetail.userEmail}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Vai trò */}
-                            <div>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Vai trò
-                                </div>
-                                <div>
-                                    <Tag
-                                        color={logDetail.userRole === 'Admin' ? 'purple' : logDetail.userRole === 'System' ? 'default' : 'blue'}
-                                        style={{ margin: 0, fontWeight: 600, fontSize: '0.8rem', padding: '2px 10px', borderRadius: 6 }}
-                                    >
-                                        {logDetail.userRole || 'Hệ thống'}
-                                    </Tag>
-                                </div>
-                            </div>
-
-                            {/* Tên đối tượng (Span 2) */}
-                            <div style={{ gridColumn: 'span 2' }}>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Tên đối tượng
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, background: '#f8fafc', padding: '10px 12px', borderRadius: 8, border: '1px solid #f1f5f9' }}>
-                                    <AppstoreOutlined style={{ color: '#2563eb', marginTop: 3, flexShrink: 0 }} />
-                                    <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.875rem', wordBreak: 'break-word', lineHeight: 1.5 }}>
-                                        {logDetail.targetName || 'N/A'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Mã đối tượng (ID) */}
-                            <div>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Mã đối tượng (ID)
-                                </div>
-                                <code
-                                    style={{
-                                        fontSize: '0.8rem',
-                                        background: '#f1f5f9',
-                                        padding: '4px 8px',
-                                        borderRadius: 6,
-                                        color: '#334155',
-                                        wordBreak: 'break-all',
-                                        display: 'inline-block',
-                                        border: '1px solid #e2e8f0',
-                                    }}
-                                >
-                                    {logDetail.targetId || 'N/A'}
-                                </code>
-                            </div>
-
-                            {/* Thuộc tính tác động */}
-                            <div>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Thuộc tính tác động
-                                </div>
-                                <span style={{ color: '#2563eb', fontWeight: 600, fontSize: '0.825rem', wordBreak: 'break-word' }}>
-                                    {logDetail.changedProperties || 'Toàn bộ đối tượng'}
-                                </span>
-                            </div>
-
-                            {/* Địa chỉ IP */}
-                            <div>
-                                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                    Địa chỉ IP
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', color: '#334155' }}>
-                                    <GlobalOutlined style={{ color: '#64748b' }} />
-                                    <span>{logDetail.ipAddress || '127.0.0.1'}</span>
-                                </div>
-                            </div>
-
-                            {/* User Agent (Span 2) */}
-                            {logDetail.userAgent && (
-                                <div style={{ gridColumn: 'span 2' }}>
-                                    <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.025em' }}>
-                                        User Agent
-                                    </div>
-                                    <Paragraph
-                                        ellipsis={{ rows: 2, expandable: true, symbol: 'Xem thêm' }}
-                                        style={{
-                                            margin: 0,
-                                            fontSize: '0.775rem',
-                                            color: '#64748b',
-                                            background: '#f8fafc',
-                                            padding: '8px 12px',
-                                            borderRadius: 6,
-                                            border: '1px solid #f1f5f9',
-                                            wordBreak: 'break-all',
-                                        }}
-                                    >
-                                        {logDetail.userAgent}
-                                    </Paragraph>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Diff / JSON Changes Viewer */}
-                    <div>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>
-                            Dữ liệu biến động (Before / After Snapshot)
-                        </div>
-
-                        {formattedOldJson || formattedNewJson ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                                {formattedOldJson && (
-                                    <div
-                                        style={{
-                                            border: '1px solid #fed7aa',
-                                            borderRadius: 10,
-                                            background: '#fffaf5',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
-                                        <div
-                                            style={{
-                                                padding: '8px 14px',
-                                                background: '#ffedd5',
-                                                borderBottom: '1px solid #fed7aa',
-                                                fontWeight: 600,
-                                                fontSize: '0.8rem',
-                                                color: '#c2410c',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 6,
-                                            }}
-                                        >
-                                            <FileTextOutlined /> Dữ liệu trước thay đổi (Old Values)
-                                        </div>
-                                        <pre
-                                            style={{
-                                                margin: 0,
-                                                padding: '12px 14px',
-                                                fontSize: '0.8rem',
-                                                maxHeight: 240,
-                                                overflowY: 'auto',
-                                                fontFamily: 'Consolas, Monaco, "Courier New", monospace',
-                                                color: '#7c2d12',
-                                                whiteSpace: 'pre-wrap',
-                                                wordBreak: 'break-word',
-                                            }}
-                                        >
-                                            {formattedOldJson}
-                                        </pre>
-                                    </div>
-                                )}
-
-                                {formattedNewJson && (
-                                    <div
-                                        style={{
-                                            border: '1px solid #bbf7d0',
-                                            borderRadius: 10,
-                                            background: '#f0fdf4',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
-                                        <div
-                                            style={{
-                                                padding: '8px 14px',
-                                                background: '#dcfce7',
-                                                borderBottom: '1px solid #bbf7d0',
-                                                fontWeight: 600,
-                                                fontSize: '0.8rem',
-                                                color: '#15803d',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 6,
-                                            }}
-                                        >
-                                            <FileTextOutlined /> Dữ liệu sau thay đổi (New Values)
-                                        </div>
-                                        <pre
-                                            style={{
-                                                margin: 0,
-                                                padding: '12px 14px',
-                                                fontSize: '0.8rem',
-                                                maxHeight: 280,
-                                                overflowY: 'auto',
-                                                fontFamily: 'Consolas, Monaco, "Courier New", monospace',
-                                                color: '#14532d',
-                                                whiteSpace: 'pre-wrap',
-                                                wordBreak: 'break-word',
-                                            }}
-                                        >
-                                            {formattedNewJson}
-                                        </pre>
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <Card
-                                style={{
-                                    borderRadius: 8,
-                                    border: '1px dashed #cbd5e1',
-                                    textAlign: 'center',
-                                    padding: '16px',
-                                    color: '#64748b',
-                                }}
-                            >
-                                Không có chi tiết thay đổi dữ liệu dạng JSON cho bản ghi này.
-                            </Card>
-                        )}
-                    </div>
-                </div>
-            )}
-        </Drawer>
-    );
-};
+            </article>}
+    </AppDrawer>;
+}

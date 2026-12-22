@@ -1,13 +1,14 @@
+import { ACTION_CONFIGS, SUBSYSTEM_CONFIGS } from '../constants/activityLog.constants';
 import React from 'react';
-import { Card, Input, Select, DatePicker, Button, Space, Row, Col } from 'antd';
+import { Input, Select, DatePicker, Button, Segmented } from 'antd';
 import {
     SearchOutlined,
-    ReloadOutlined,
     ClearOutlined,
 } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 
 interface ActivityLogFilterBarProps {
+    total?: number;
     search: string;
     onSearchChange: (val: string) => void;
     subsystem?: string;
@@ -17,11 +18,10 @@ interface ActivityLogFilterBarProps {
     dateRange: [Dayjs | null, Dayjs | null] | null;
     onDateRangeChange: (dates: [Dayjs | null, Dayjs | null] | null) => void;
     onReset: () => void;
-    onRefresh: () => void;
-    isRefreshing?: boolean;
 }
 
 export const ActivityLogFilterBar: React.FC<ActivityLogFilterBarProps> = ({
+    total,
     search,
     onSearchChange,
     subsystem,
@@ -31,123 +31,41 @@ export const ActivityLogFilterBar: React.FC<ActivityLogFilterBarProps> = ({
     dateRange,
     onDateRangeChange,
     onReset,
-    onRefresh,
-    isRefreshing = false,
 }) => {
-    return (
-        <Card
-            bordered={false}
-            style={{
-                borderRadius: 12,
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                border: '1px solid #e2e8f0',
-                marginBottom: 16,
-            }}
-            styles={{ body: { padding: '16px' } }}
-        >
-            <Row gutter={[12, 12]} align="middle">
-                <Col xs={24} md={6} lg={6}>
-                    <Input
-                        allowClear
-                        placeholder="Tìm kiếm mô tả, người dùng, đối tượng..."
-                        prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                        value={search}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        style={{ borderRadius: 8 }}
-                    />
-                </Col>
-
-                <Col xs={24} sm={12} md={4} lg={4}>
-                    <Select
-                        allowClear
-                        placeholder="Tất cả phân hệ"
-                        value={subsystem || undefined}
-                        onChange={onSubsystemChange}
-                        style={{ width: '100%' }}
-                        options={[
-                            { label: 'Tất cả phân hệ', value: 'ALL' },
-                            { label: 'Đề thi (Exams)', value: 'Đề thi' },
-                            { label: 'Bài làm thi (Attempts)', value: 'Bài làm thi' },
-                            { label: 'Người dùng & Học viên', value: 'Người dùng' },
-                            { label: 'Thông báo hệ thống', value: 'Thông báo' },
-                            { label: 'Phản hồi & Báo lỗi', value: 'Phản hồi' },
-                            { label: 'Flashcard từ vựng', value: 'Flashcard' },
-                            { label: 'Chép chính tả', value: 'Chép chính tả' },
-                            { label: 'Cấu hình AI & Quota', value: 'Cấu hình AI' },
-                            { label: 'Tin tức The Guardian', value: 'Tin tức' },
-                            { label: 'Tác vụ Hệ thống', value: 'Hệ thống' },
-                        ]}
-                    />
-                </Col>
-
-                <Col xs={24} sm={12} md={4} lg={4}>
-                    <Select
-                        allowClear
-                        placeholder="Tất cả hành động"
-                        value={action || undefined}
-                        onChange={onActionChange}
-                        style={{ width: '100%' }}
-                        options={[
-                            { label: 'Tất cả hành động', value: 'ALL' },
-                            { label: 'Tạo mới', value: 'Tạo mới' },
-                            { label: 'Cập nhật', value: 'Cập nhật' },
-                            { label: 'Xóa', value: 'Xóa' },
-                            { label: 'Xuất bản', value: 'Xuất bản' },
-                            { label: 'Hạ xuất bản', value: 'Hạ xuất bản' },
-                            { label: 'Bắt đầu làm bài', value: 'Bắt đầu làm bài' },
-                            { label: 'Nộp bài', value: 'Nộp bài' },
-                            { label: 'Gửi phản hồi', value: 'Gửi phản hồi' },
-                            { label: 'AI Chấm bài', value: 'AI Chấm bài' },
-                            { label: 'Phát sóng', value: 'Phát sóng' },
-                            { label: 'Đồng bộ', value: 'Đồng bộ' },
-                            { label: 'Đăng nhập', value: 'Đăng nhập' },
-                            { label: 'Đăng ký', value: 'Đăng ký' },
-                        ]}
-                    />
-                </Col>
-
-                <Col xs={24} md={6} lg={6}>
-                    <DatePicker.RangePicker
-                        value={dateRange}
-                        onChange={(dates) => {
-                            if (!dates) {
-                                onDateRangeChange(null);
-                            } else {
-                                onDateRangeChange([dates[0], dates[1]]);
-                            }
-                        }}
-                        format="DD/MM/YYYY"
-                        placeholder={['Từ ngày', 'Đến ngày']}
-                        style={{ width: '100%', borderRadius: 8 }}
-                        maxDate={dayjs()}
-                    />
-                </Col>
-
-                <Col xs={24} md={4} lg={4}>
-                    <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-                        <Button
-                            icon={<ClearOutlined />}
-                            onClick={onReset}
-                            style={{ borderRadius: 8 }}
-                            title="Xóa bộ lọc"
-                        >
-                            Đặt lại
-                        </Button>
-                        <Button
-                            type="primary"
-                            icon={<ReloadOutlined spin={isRefreshing} />}
-                            onClick={onRefresh}
-                            style={{
-                                borderRadius: 8,
-                                background: '#2563eb',
-                            }}
-                            title="Tải lại danh sách"
-                        >
-                            Làm mới
-                        </Button>
-                    </Space>
-                </Col>
-            </Row>
-        </Card>
-    );
+    const [start, end] = dateRange ?? [null, null];
+    const today = dayjs();
+    const period = !start && !end ? 'all' : end?.isSame(today, 'day') && start?.isSame(today, 'day') ? 'today'
+        : end?.isSame(today, 'day') && start?.isSame(today.subtract(6, 'day'), 'day') ? 'week' : 'custom';
+    return <>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-5">
+            <h2 className="text-lg font-bold tracking-tight" aria-live="polite">
+                {total == null ? 'Hoạt động' : total.toLocaleString('vi-VN') + ' hoạt động'}
+            </h2>
+            <Segmented size={period === 'custom' ? 'small' : 'middle'} aria-label="Khoảng thời gian" value={period} options={[
+                { value: 'all', label: 'Tất cả' }, { value: 'today', label: 'Hôm nay' },
+                { value: 'week', label: '7 ngày qua' },
+                ...(period === 'custom' ? [{ value: 'custom', label: 'Tùy chọn' }] : []),
+            ]} onChange={value => {
+                const now = dayjs();
+                if (value !== 'custom') onDateRangeChange(value === 'all' ? null : [value === 'today' ? now : now.subtract(6, 'day'), now]);
+            }} />
+        </div>
+        <div className="interaction-filters">
+            <Input size="large" allowClear prefix={<SearchOutlined />} value={search}
+                aria-label="Tìm nhật ký" placeholder="Tìm mô tả, người dùng, đối tượng" onChange={e => onSearchChange(e.target.value)} />
+            <Select size="large" allowClear aria-label="Phân hệ" placeholder="Tất cả phân hệ" value={subsystem}
+                onChange={onSubsystemChange} options={Object.values(SUBSYSTEM_CONFIGS).map(({ key, label }) => ({ value: key, label }))} />
+            <Select size="large" allowClear aria-label="Hành động" placeholder="Tất cả hành động" value={action}
+                onChange={onActionChange} options={Object.values(ACTION_CONFIGS).map(({ key, label }) => ({ value: key, label }))} />
+            <div className="flex min-w-0 flex-[1_1_330px] flex-wrap items-center gap-2">
+                <div className="grid min-w-0 flex-[1_1_230px] grid-cols-2 gap-2">
+                    <DatePicker size="large" className="text-sm" format="DD/MM/YYYY" aria-label="Từ ngày" placeholder="Từ ngày" value={start}
+                        maxDate={end ?? dayjs()} onChange={date => onDateRangeChange([date, end])} />
+                    <DatePicker size="large" className="text-sm" format="DD/MM/YYYY" aria-label="Đến ngày" placeholder="Đến ngày" value={end}
+                        minDate={start ?? undefined} maxDate={dayjs()} onChange={date => onDateRangeChange([start, date])} />
+                </div>
+                <Button type="text" icon={<ClearOutlined />} onClick={onReset}>Xóa lọc</Button>
+            </div>
+        </div>
+    </>;
 };

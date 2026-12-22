@@ -1,8 +1,5 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { Typography, message } from 'antd';
-import {
-    HistoryOutlined,
-} from '@ant-design/icons';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Alert, Button, message } from 'antd';
 import type { Dayjs } from 'dayjs';
 import {
     useAdminActivityLogsQuery,
@@ -15,7 +12,7 @@ import { ActivityLogTable } from '../components/ActivityLogTable';
 import { ActivityLogDetailDrawer } from '../components/ActivityLogDetailDrawer';
 import type { ActivityLogListItem, ActivityLogPagedRequest } from '../types/activityLog.types';
 
-const { Title, Paragraph } = Typography;
+import '@/layouts/admin-interactions.css';
 
 export const ActivityLogPage: React.FC = () => {
     const [search, setSearch] = useState<string>('');
@@ -30,15 +27,14 @@ export const ActivityLogPage: React.FC = () => {
     const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
     const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
 
-    // Search debounce
-    const handleSearchChange = useCallback((val: string) => {
-        setSearch(val);
+    useEffect(() => {
+        if (search === debouncedSearch) return;
         const timer = setTimeout(() => {
-            setDebouncedSearch(val);
+            setDebouncedSearch(search);
             setPageNumber(1);
         }, 400);
         return () => clearTimeout(timer);
-    }, []);
+    }, [search, debouncedSearch]);
 
     const queryParams: ActivityLogPagedRequest = useMemo(() => ({
         pageNumber,
@@ -52,6 +48,7 @@ export const ActivityLogPage: React.FC = () => {
 
     const {
         data: pagedData,
+        isError: logsFailed,
         isLoading: isLogsLoading,
         isFetching: isLogsFetching,
         refetch: refetchLogs,
@@ -59,12 +56,14 @@ export const ActivityLogPage: React.FC = () => {
 
     const {
         data: statsData,
-        isLoading: isStatsLoading,
+        isError: statsFailed,
+        isFetching: isStatsFetching,
         refetch: refetchStats,
     } = useAdminActivityLogStatsQuery();
 
     const {
         data: selectedDetail,
+        refetch: retryDetail,
         isLoading: isDetailLoading,
     } = useAdminActivityLogDetailQuery(selectedLogId ?? undefined, {
         enabled: !!selectedLogId && isDrawerOpen,
@@ -72,7 +71,7 @@ export const ActivityLogPage: React.FC = () => {
 
     const handleRefresh = async () => {
         try {
-            await Promise.all([refetchLogs(), refetchStats()]);
+            await Promise.all([refetchLogs({ throwOnError: true }), refetchStats({ throwOnError: true })]);
             message.success('Đã làm mới dữ liệu nhật ký hoạt động.');
         } catch {
             message.error('Không thể làm mới dữ liệu.');
@@ -105,65 +104,50 @@ export const ActivityLogPage: React.FC = () => {
     };
 
     return (
-        <div style={{ padding: '4px 0 24px', maxWidth: 1440, margin: '0 auto' }}>
-            {/* Page Header */}
-            <div style={{ marginBottom: 24 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <HistoryOutlined style={{ fontSize: '1.75rem', color: '#2563eb' }} />
-                    <Title level={2} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
-                        Nhật ký hoạt động
-                    </Title>
-                </div>
-                <Paragraph style={{ margin: '6px 0 0', color: '#64748b', fontSize: '0.9rem' }}>
-                    Theo dõi, rà soát toàn bộ lịch sử thao tác của quản trị viên và các tiến trình đồng bộ hệ thống.
-                </Paragraph>
-            </div>
+        <div className="interaction-page">
+            <ActivityLogStatsRow stats={statsData} refreshing={isLogsFetching || isStatsFetching}
+                failed={statsFailed} onRefresh={handleRefresh} />
 
-            {/* KPI Stats Row */}
-            <ActivityLogStatsRow
-                stats={statsData}
-                isLoading={isStatsLoading}
-            />
+            <section className="interaction-panel">
+                <ActivityLogFilterBar
+                    total={logsFailed ? undefined : pagedData?.totalCount}
+                    search={search}
+                    onSearchChange={setSearch}
+                    subsystem={subsystem}
+                    onSubsystemChange={(val) => {
+                        setSubsystem(val);
+                        setPageNumber(1);
+                    }}
+                    action={action}
+                    onActionChange={(val) => {
+                        setAction(val);
+                        setPageNumber(1);
+                    }}
+                    dateRange={dateRange}
+                    onDateRangeChange={(dates) => {
+                        setDateRange(dates);
+                        setPageNumber(1);
+                    }}
+                    onReset={handleReset}
+                />
 
-            {/* Filters */}
-            <ActivityLogFilterBar
-                search={search}
-                onSearchChange={handleSearchChange}
-                subsystem={subsystem}
-                onSubsystemChange={(val) => {
-                    setSubsystem(val);
-                    setPageNumber(1);
-                }}
-                action={action}
-                onActionChange={(val) => {
-                    setAction(val);
-                    setPageNumber(1);
-                }}
-                dateRange={dateRange}
-                onDateRangeChange={(dates) => {
-                    setDateRange(dates);
-                    setPageNumber(1);
-                }}
-                onReset={handleReset}
-                onRefresh={handleRefresh}
-                isRefreshing={isLogsFetching}
-            />
+                {logsFailed ? <Alert type="error" showIcon message="Không tải được nhật ký."
+                    action={<Button onClick={() => refetchLogs()}>Thử lại</Button>} /> :
+                <ActivityLogTable
+                    logs={pagedData?.items ?? []}
+                    totalCount={pagedData?.totalCount ?? 0}
+                    pageNumber={pageNumber}
+                    pageSize={pageSize}
+                    isLoading={isLogsLoading}
+                    onPageChange={handlePageChange}
+                    onViewDetail={handleViewDetail}
+                />}
+            </section>
 
-            {/* Table */}
-            <ActivityLogTable
-                logs={pagedData?.items ?? []}
-                totalCount={pagedData?.totalCount ?? 0}
-                pageNumber={pageNumber}
-                pageSize={pageSize}
-                isLoading={isLogsLoading}
-                onPageChange={handlePageChange}
-                onViewDetail={handleViewDetail}
-            />
-
-            {/* Detail Drawer */}
             <ActivityLogDetailDrawer
                 open={isDrawerOpen}
                 onClose={handleCloseDrawer}
+                onRetry={() => retryDetail()}
                 logDetail={selectedDetail}
                 isLoading={isDetailLoading}
             />

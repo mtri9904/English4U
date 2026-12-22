@@ -88,6 +88,8 @@ export interface ActionConfig {
 }
 
 export const ACTION_CONFIGS: Record<string, ActionConfig> = {
+    'Đăng nhập': { key: 'Đăng nhập', label: 'Đăng nhập', color: '#1756c9', bg: '#eff6ff', border: '#bfdbfe' },
+    'Đăng ký': { key: 'Đăng ký', label: 'Đăng ký', color: '#087969', bg: '#ecfdf5', border: '#a7f3d0' },
     'Tạo mới': {
         key: 'Tạo mới',
         label: 'Tạo mới',
