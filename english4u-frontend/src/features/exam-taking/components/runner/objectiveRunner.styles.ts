@@ -270,5 +270,22 @@ export const objectiveRunnerStyles = `
         padding-inline: 10px;
     }
 }
+
+.runner-header-submit .runner-submit-short { display: none; }
+@container exam-header (max-width: 230px) {
+    .runner-header-submit .runner-submit-full { display: none; }
+    .runner-header-submit .runner-submit-short { display: inline; }
+}
+@container exam-header (max-width: 480px) {
+    .runner-page-toolbar { gap: 6px; }
+    .runner-title-accent, .runner-skill-chip { display: none; }
+    .runner-timer-chip { min-width: 0; padding-inline: 6px; }
+    .runner-page-toolbar .runner-header-submit { padding-inline: 8px; }
+}
+@container exam-header (max-width: 300px) {
+    .runner-title-block, .runner-timer-chip .anticon { display: none; }
+    .runner-header-meta { margin-left: auto; }
+    .runner-page-toolbar .runner-back-button { width: 32px; flex-basis: 32px; }
+}
 `;
 

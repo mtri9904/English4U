@@ -9,7 +9,7 @@
     font-family: var(--font-sans);
 }
 .learner-nav { display: flex; flex-direction: column; height: 100dvh; }
-.learner-brand, .learner-brand a, .learner-nav nav a, .learner-streak, .learner-toolbar, .learner-toolbar button {
+.learner-brand, .learner-brand a, .learner-nav nav a, .learner-streak, .learner-toolbar, .learner-toolbar > button {
     display: flex;
     align-items: center;
 }
@@ -31,7 +31,7 @@
     transition: background .15s, color .15s;
 }
 .learner-nav nav a .anticon { font-size: 19px; }
-.learner-nav nav a:hover, .learner-toolbar button:hover { background: #f1f6fd; color: var(--blue); }
+.learner-nav nav a:hover, .learner-toolbar > button:hover { background: #f1f6fd; color: var(--blue); }
 .learner-nav nav a[aria-current] { background: #e6f0ff; color: #134fbe; font-weight: 680; }
 .learner-streak {
     margin: 12px 14px 20px;
@@ -57,7 +57,7 @@
     border-bottom: 1px solid var(--line);
     gap: 12px;
 }
-.learner-toolbar button {
+.learner-toolbar > button {
     cursor: pointer;
     justify-content: center;
     gap: 9px;
@@ -66,7 +66,7 @@
     color: #40516d;
     border-radius: 9px;
 }
-.learner-toolbar button:first-child { font-size: 19px; margin-left: -10px; }
+.learner-toolbar > button:first-child { font-size: 19px; margin-left: -10px; }
 .learner-toolbar > strong { font-size: 17px; font-weight: 670; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .learner-toolbar .anticon-bell { font-size: 21px; color: #40516d; }
 .learner-report { padding-inline: 10px; font-weight: 550; }
@@ -75,7 +75,9 @@
 .learner-account .anticon-down { font-size: 11px; }
 .learner-toolbar #client-page-header-slot {
     flex: 1; min-width: 0; height: 100%;
-    display: flex; align-items: center; justify-content: flex-end; overflow: hidden;
+    display: flex; align-items: center; justify-content: flex-end;
+    container: exam-header / inline-size;
+    overflow-x: auto;
 }
 :is(.learner-nav, .learner-toolbar, .study-home) :is(a,button):focus-visible { outline: 2px solid #1756c9; outline-offset: 2px; }
 @media (max-width: 1050px) {
@@ -85,7 +87,7 @@
 @media (max-width: 767px) {
     .learner-toolbar { padding-inline: 14px; }
     .learner-toolbar > strong { font-size: 15px; }
-    .learner-toolbar.session button { min-width: 32px; padding: 0; }
+    .learner-toolbar.session > button { min-width: 32px; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
     .learner-workspace.ant-layout { transition: none; }

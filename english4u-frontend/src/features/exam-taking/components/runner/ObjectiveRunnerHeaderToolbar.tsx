@@ -106,7 +106,8 @@ export const ObjectiveRunnerHeaderToolbar: React.FC<ObjectiveRunnerHeaderToolbar
                 </span>
             </div>
             <Button type="primary" className="runner-header-submit" onClick={onSubmit}>
-                Hoàn thành
+                <span className="runner-submit-full">Hoàn thành</span>
+                <span className="runner-submit-short">Nộp</span>
             </Button>
         </div>
     );
