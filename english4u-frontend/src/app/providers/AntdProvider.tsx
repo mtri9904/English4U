@@ -3,6 +3,16 @@ import { App, ConfigProvider, Empty } from 'antd';
 import { StyleProvider } from '@ant-design/cssinjs';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 
+// Static messages, notifications and modals mount outside the application's React tree.
+// Keep their shared icon stylesheet in the same layer as the rest of Ant Design.
+ConfigProvider.config({
+    holderRender: children => (
+        <StyleProvider layer>
+            <ConfigProvider>{children}</ConfigProvider>
+        </StyleProvider>
+    ),
+});
+
 interface AntdProviderProps {
     children: React.ReactNode;
 }

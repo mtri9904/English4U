@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { Lock, Eye, EyeOff, CheckCircle } from 'lucide-react'
-import { message } from 'antd'
+import { App } from 'antd'
 import { useResetPasswordMutation } from '../hooks/useAuthQueries'
 
 export default function ResetPasswordPage() {
+    const { message } = App.useApp()
     const [searchParams] = useSearchParams()
     const navigate = useNavigate()
     const token = searchParams.get('token')
@@ -20,7 +21,7 @@ export default function ResetPasswordPage() {
             message.error('Token reset mật khẩu không tìm thấy.')
             navigate('/login')
         }
-    }, [token, navigate])
+    }, [token, navigate, message])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react'
-import { message } from 'antd'
+import { App } from 'antd'
 import { useForgotPasswordMutation } from '../hooks/useAuthQueries'
 
 export function ForgotForm() {
+    const { message } = App.useApp()
     const [email, setEmail] = useState('')
     const [isSent, setIsSent] = useState(false)
     const forgotMutation = useForgotPasswordMutation()

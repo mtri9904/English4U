@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, User, CheckCircle } from 'lucide-react'
-import { message } from 'antd'
+import { App } from 'antd'
 import { useRegisterMutation } from '../hooks/useAuthQueries'
 import { SocialLogin } from './SocialLogin'
 import { AuthDivider } from './AuthDivider'
 
 export function RegisterForm() {
+    const { message } = App.useApp()
     const [showPassword, setShowPassword] = useState(false)
     const [formData, setFormData] = useState({
         displayName: '',

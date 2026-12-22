@@ -7,7 +7,7 @@ import {
     SyncOutlined,
 } from '@ant-design/icons';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
-import type { UserOverviewDto } from '../types/student.types';
+import type { UserOverviewDto } from '../types/user.types';
 import { getRoleVisual, scoreColor } from '../utils/student.utils';
 
 export const studentRoleOptions = ['Student', 'Admin', 'Teacher', 'ContentCreator'].map((role) => {

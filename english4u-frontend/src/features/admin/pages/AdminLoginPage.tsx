@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Mail, Lock, Loader2, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { message } from 'antd';
+import { App } from 'antd';
 import { GalaxyBackground } from '../components/GalaxyBackground';
 import { useLoginMutation } from '@/features/auth';
 import { GoogleLoginButton } from '@/features/auth/components/GoogleLoginButton';
@@ -10,6 +10,7 @@ import { consumeForcedLogoutReason } from '@/features/auth';
 
 
 export function AdminLoginPage() {
+    const { message } = App.useApp();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +22,7 @@ export function AdminLoginPage() {
         if (forcedLogoutReason) {
             message.warning(forcedLogoutReason);
         }
-    }, []);
+    }, [message]);
 
     const handleLogin = (e: React.FormEvent) => {
         e.preventDefault();

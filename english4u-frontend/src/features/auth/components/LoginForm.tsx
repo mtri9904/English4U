@@ -4,10 +4,11 @@ import { Mail, Lock, Eye, EyeOff, Check, Loader2 } from 'lucide-react'
 import { SocialLogin } from './SocialLogin'
 import { AuthDivider } from './AuthDivider'
 import { useLoginMutation } from '../hooks/useAuthQueries'
-import { message } from 'antd'
+import { App } from 'antd'
 import { consumeForcedLogoutReason } from '../utils/auth.utils'
 
 export function LoginForm() {
+    const { message } = App.useApp()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
@@ -41,7 +42,7 @@ export function LoginForm() {
             message.error('Liên kết kích hoạt đã hết hạn hoặc không hợp lệ. Vui lòng đăng ký lại.')
             window.history.replaceState({}, document.title, window.location.pathname)
         }
-    }, [])
+    }, [message])
 
     const handleLogin = (e: React.FormEvent) => {
         e.preventDefault()

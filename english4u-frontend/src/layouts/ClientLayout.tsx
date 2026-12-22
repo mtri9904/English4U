@@ -1,3 +1,4 @@
+import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Layout, Menu, Avatar, Dropdown, Badge, Button, theme, Typography, Popover, Divider, Empty, Spin } from 'antd';
 import type { MenuProps } from 'antd';
@@ -37,12 +38,11 @@ import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import { FeedbackModal } from '@/features/feedbacks';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 
-const { Sider, Content } = Layout;
+const { Content } = Layout;
 const { Text } = Typography;
 
 export const ClientLayout: React.FC = () => {
-    const [collapsed, setCollapsed] = useState(false);
-    const [isMobile, setIsMobile] = useState(false);
+    const { collapsed, setCollapsed, isMobile } = useSidebar();
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
     const hasUserId = !!localStorage.getItem('userId');
@@ -97,13 +97,6 @@ export const ClientLayout: React.FC = () => {
         const handleOpenFeedback = () => setIsFeedbackModalOpen(true);
         window.addEventListener('english4u:open-feedback', handleOpenFeedback);
         return () => window.removeEventListener('english4u:open-feedback', handleOpenFeedback);
-    }, []);
-
-    useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 768);
-        checkMobile();
-        window.addEventListener('resize', checkMobile);
-        return () => window.removeEventListener('resize', checkMobile);
     }, []);
 
     useEffect(() => {
@@ -359,25 +352,7 @@ export const ClientLayout: React.FC = () => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider
-                trigger={null}
-                collapsible
-                collapsed={collapsed}
-                width={260}
-                collapsedWidth={isMobile ? 0 : 72}
-                theme="light"
-                style={{
-                    borderRight: '1px solid #f0f0f0',
-                    height: '100vh',
-                    position: 'fixed',
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    zIndex: 1001,
-                    overflow: 'visible',
-                    background: '#fff',
-                }}
-            >
+            <ResponsiveSidebar isMobile={isMobile} collapsed={collapsed} setCollapsed={setCollapsed} collapsedWidth={72}>
                 <div style={{
                     height: 64,
                     display: 'flex',
@@ -450,6 +425,7 @@ export const ClientLayout: React.FC = () => {
                         selectedKeys={[location.pathname.startsWith('/app/flashcards') ? '/app/flashcards' : location.pathname]}
                         items={sidebarItems}
                         onClick={({ key }) => {
+                            if (isMobile) setCollapsed(true);
                             if (location.pathname === key) {
                                 void queryClient.invalidateQueries();
                             } else {
@@ -483,16 +459,16 @@ export const ClientLayout: React.FC = () => {
                         {sidebarToggleButton}
                     </div>
                 )}
-            </Sider>
+            </ResponsiveSidebar>
 
             <Layout style={{
-                marginLeft: collapsed ? (isMobile ? 0 : 72) : 260,
+                marginLeft: isMobile ? 0 : collapsed ? 72 : 260,
                 transition: 'margin-left 0.2s',
                 minHeight: '100vh',
             }}>
                 <div style={{
                     height: 64,
-                    padding: '0 24px',
+                    padding: isMobile ? '0 12px' : '0 24px',
                     background: colorBgContainer,
                     display: 'flex',
                     alignItems: 'center',
@@ -521,7 +497,7 @@ export const ClientLayout: React.FC = () => {
                         }}
                     />
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 16, flexShrink: 0 }}>
                         {/* Nút Báo lỗi (Pill button with badge & icon) */}
                         <button
                             type="button"
@@ -624,7 +600,7 @@ export const ClientLayout: React.FC = () => {
                                 >
                                     {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
                                 </Avatar>
-                                <span style={{ fontWeight: 600, fontSize: 13, color: '#334155' }}>
+                                <span hidden={isMobile} style={{ fontWeight: 600, fontSize: 13, color: '#334155' }}>
                                     {profile?.displayName || 'Học viên'}
                                 </span>
                             </div>
@@ -633,8 +609,8 @@ export const ClientLayout: React.FC = () => {
                 </div>
 
                 <Content style={{
-                    margin: isExamRunner ? 0 : 24,
-                    padding: isExamRunner ? 0 : 24,
+                    margin: isExamRunner ? 0 : isMobile ? 8 : 24,
+                    padding: isExamRunner ? 0 : isMobile ? 8 : 24,
                     minHeight: 280,
                     background: colorBgContainer,
                     borderRadius: isExamRunner ? 0 : borderRadiusLG,

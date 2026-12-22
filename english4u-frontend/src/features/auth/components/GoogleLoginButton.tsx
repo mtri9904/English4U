@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { message } from 'antd';
+import { App } from 'antd';
 import { useGoogleLoginMutation } from '../hooks/useAuthQueries';
 
 const GOOGLE_CLIENT_ID = (import.meta as any).env.VITE_GOOGLE_CLIENT_ID || '';
@@ -11,6 +11,7 @@ interface GoogleLoginButtonProps {
 }
 
 export function GoogleLoginButton({ requiredRole, redirectTo = '/' }: GoogleLoginButtonProps) {
+    const { message } = App.useApp();
     const navigate = useNavigate();
     const googleMutation = useGoogleLoginMutation();
     const buttonRef = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export function GoogleLoginButton({ requiredRole, redirectTo = '/' }: GoogleLogi
                 },
             });
         },
-        [googleMutation, requiredRole, redirectTo, navigate],
+        [googleMutation, requiredRole, redirectTo, navigate, message],
     );
 
     useEffect(() => {

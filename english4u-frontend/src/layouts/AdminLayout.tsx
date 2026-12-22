@@ -1,3 +1,4 @@
+import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Layout, Menu, Button, Dropdown, Avatar, theme, MenuProps, message, Badge, Popover, Divider, Empty, Spin } from 'antd';
 import {
@@ -35,10 +36,10 @@ import { useRealtimeSync } from '@/features/realtime/hooks/useRealtimeSync';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 
-const { Header, Sider, Content } = Layout;
+const { Header, Content } = Layout;
 
 export const AdminLayout: React.FC = () => {
-    const [collapsed, setCollapsed] = useState(false);
+    const { collapsed, setCollapsed, isMobile } = useSidebar();
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
@@ -337,25 +338,7 @@ export const AdminLayout: React.FC = () => {
 
     return (
         <Layout hasSider style={{ minHeight: '100vh' }}>
-            <Sider
-                trigger={null}
-                collapsible
-                collapsed={collapsed}
-                width={260}
-                collapsedWidth={80}
-                theme="light"
-                style={{
-                    borderRight: '1px solid #f0f0f0',
-                    height: '100vh',
-                    position: 'fixed',
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    zIndex: 1001,
-                    overflow: 'auto',
-                    background: '#fff',
-                }}
-            >
+            <ResponsiveSidebar isMobile={isMobile} collapsed={collapsed} setCollapsed={setCollapsed} collapsedWidth={80} scrollable>
                 <div style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottom: '1px solid #f0f0f0' }}>
                     <h1 style={{ margin: 0, fontSize: collapsed ? '1.25rem' : '1.5rem', fontWeight: 800, color: '#0ea5e9', transition: 'all 0.3s' }}>
                         {collapsed ? 'E4U' : 'English4U Admin'}
@@ -366,6 +349,7 @@ export const AdminLayout: React.FC = () => {
                     selectedKeys={[location.pathname]}
                     items={menuItems}
                     onClick={({ key }) => {
+                        if (isMobile) setCollapsed(true);
                         if (location.pathname === key) {
                             void queryClient.invalidateQueries();
                         } else {
@@ -374,15 +358,15 @@ export const AdminLayout: React.FC = () => {
                     }}
                     style={{ borderRight: 0, marginTop: '8px' }}
                 />
-            </Sider>
+            </ResponsiveSidebar>
             <Layout style={{
-                marginLeft: collapsed ? 80 : 260,
+                marginLeft: isMobile ? 0 : collapsed ? 80 : 260,
                 transition: 'margin-left 0.2s cubic-bezier(0.2, 0, 0, 1)',
                 minHeight: '100vh',
                 minWidth: 0,
             }}>
                 <Header style={{
-                    padding: '0 24px',
+                    padding: isMobile ? '0 12px' : '0 24px',
                     background: colorBgContainer,
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -438,13 +422,13 @@ export const AdminLayout: React.FC = () => {
                                 >
                                     {profile?.displayName?.charAt(0)?.toUpperCase() || 'A'}
                                 </Avatar>
-                                <span style={{ fontWeight: 600 }}>{profile?.displayName || 'Admin'}</span>
+                                <span hidden={isMobile} style={{ fontWeight: 600 }}>{profile?.displayName || 'Admin'}</span>
                             </div>
                         </Dropdown>
                     </div>
                 </Header>
                 <Content style={{
-                    margin: '24px',
+                    margin: isMobile ? 12 : 24,
                     minHeight: 280,
                     minWidth: 0,
                 }}>
