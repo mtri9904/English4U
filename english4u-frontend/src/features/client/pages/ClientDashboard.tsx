@@ -1,5 +1,6 @@
-import { Skeleton } from 'antd';
-import { ArrowRightOutlined, RightOutlined, ThunderboltOutlined, FileSearchOutlined, FlagOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import { Segmented, Skeleton } from 'antd';
+import { AudioOutlined, ArrowRightOutlined, RightOutlined, ThunderboltOutlined, FileSearchOutlined, FlagOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { PageErrorState } from '@/components';
@@ -10,11 +11,12 @@ import { DashboardHeroBanner } from '../components/dashboard/DashboardHeroBanner
 import { DashboardSummaryStrip } from '../components/dashboard/DashboardSummaryStrip';
 import { DashboardRadarCard } from '../components/dashboard/DashboardRadarCard';
 import { useClientDashboardQuery } from '../hooks/useDashboardQueries';
-import { skillMeta, statusLabelMap } from '../constants/client.constants';
+import { WEEKLY_GOAL, skillMeta, statusLabelMap } from '../constants/client.constants';
 import { getSkillKey } from '../utils/client.utils';
 import '../components/dashboard/dashboard.css';
 
 export function ClientDashboard() {
+    const [filter, setFilter] = useState('all');
     const profile = useUserProfileQuery();
     const dashboard = useClientDashboardQuery();
     if (profile.isLoading || dashboard.isLoading) {
@@ -26,6 +28,8 @@ export function ClientDashboard() {
     }
 
     const { activeSession, weakestSkill, summary, skillRows, radarData, recentActivities, fluencyTrend } = dashboard.data;
+    const goal = summary.weeklyGoal > 0 ? summary.weeklyGoal : WEEKLY_GOAL;
+    const visible = recentActivities.filter(item => filter === 'all' || item.status === filter);
     const latest = recentActivities.find(item => item.status === 'Completed');
     const name = profile.data?.displayName?.trim().split(/\s+/).pop() || 'bạn';
 
@@ -38,6 +42,14 @@ export function ClientDashboard() {
                     <h2>Bài thi gần đây</h2>
                     <Link to="/app/my-exams">Xem tất cả <ArrowRightOutlined /></Link>
                 </div>
+                {recentActivities.length > 0 && (
+                    <Segmented className="study-filter" aria-label="Lọc bài thi gần đây" value={filter} onChange={setFilter}
+                        options={[
+                            { value: 'all', label: 'Tất cả' },
+                            { value: 'InProgress', label: 'Đang làm' },
+                            { value: 'Completed', label: 'Hoàn thành' },
+                        ]} />
+                )}
                 {recentActivities.length === 0 ? (
                     <div className="study-empty">
                         <FileSearchOutlined />
@@ -45,7 +57,12 @@ export function ClientDashboard() {
                         <p>Các bài đang làm và kết quả đã chấm sẽ xuất hiện ở đây.</p>
                         <Link to="/app/practice">Khám phá kho đề <ArrowRightOutlined /></Link>
                     </div>
-                ) : recentActivities.slice(0, 4).map(item => {
+                ) : !visible.length ? (
+                    <div className="study-empty">
+                        <p>{filter === 'InProgress' ? 'Không có bài đang làm trong danh sách gần đây.' : 'Chưa có bài hoàn thành trong danh sách gần đây.'}</p>
+                        <Link to="/app/my-exams">Mở Bài thi của tôi <ArrowRightOutlined /></Link>
+                    </div>
+                ) : visible.slice(0, 4).map(item => {
                     const { color, tint, icon, label } = skillMeta[getSkillKey(item.skillType)];
                     const resume = item.status === 'InProgress';
                     const path = resume ? getSessionRunnerPath(item.sessionId, item.skillType)
@@ -56,7 +73,7 @@ export function ClientDashboard() {
                             <span className="study-title" title={item.examTitle}><span>{item.examTitle}</span>
                                 <small>{label} · {formatDateTimeToMinute(item.completedAt) || item.completedAt}</small>
                             </span>
-                            <strong className={resume ? 'resume' : ''}>
+                            <strong className="study-status" data-status={item.status}>
                                 {item.status === 'Completed' && item.bandScore != null
                                     ? item.bandScore.toFixed(1) + ' điểm'
                                     : item.status === 'Submitted' ? 'Đang chấm' : statusLabelMap[item.status] ?? item.status}
@@ -70,12 +87,20 @@ export function ClientDashboard() {
             <section className="study-block">
                 <div className="study-head">
                     <h2>Tốc độ nói</h2>
-                    <span>Từ/phút</span>
+                    {fluencyTrend.length > 0 && <span>Từ/phút</span>}
                 </div>
                 {fluencyTrend.length === 0 ? (
-                    <div className="study-empty">
-                        <p>Hoàn thành bài Speaking để theo dõi tốc độ nói qua từng lần luyện.</p>
-                        <Link to="/app/practice?skill=SPEAKING">Luyện Speaking <ArrowRightOutlined /></Link>
+                    <div className="study-speaking">
+                        <div>
+                            <strong>Bạn nói bao nhiêu từ mỗi phút?</strong>
+                            <p>Hoàn thành một bài Speaking để xem tốc độ nói và so sánh với những lần luyện sau.</p>
+                            <Link to="/app/practice?skill=SPEAKING">Luyện Speaking <ArrowRightOutlined /></Link>
+                        </div>
+                        <div className="study-sound" aria-hidden="true">
+                            {[12,26,48,32,68,40,22].map((height,i) => <i key={i} style={{ height }} />)}
+                            <AudioOutlined />
+                            {[24,46,74,38,55,24,12].map((height,i) => <i key={i} style={{ height }} />)}
+                        </div>
                     </div>
                 ) : (
                     <ResponsiveContainer width="100%" height={205}>
@@ -89,7 +114,7 @@ export function ClientDashboard() {
                     </ResponsiveContainer>
                 )}
             </section>
-            <section className="study-block">
+            <section className="study-block study-today">
                 <div className="study-head"><h2>Gợi ý hôm nay</h2></div>
                 {latest && (
                     <Link className="study-row" to={'/app/sessions/' + latest.sessionId + '/submit'}>
@@ -100,8 +125,8 @@ export function ClientDashboard() {
                     <ThunderboltOutlined /><span>Ôn từ vựng<small>Chọn bộ flashcard của bạn</small></span><RightOutlined />
                 </Link>
                 <Link className="study-row" to="/app/practice">
-                    <FlagOutlined /><span>{summary.completedThisWeek >= summary.weeklyGoal ? 'Luyện thêm một đề' : 'Tiếp tục luyện thi'}
-                        <small>{summary.completedThisWeek}/{summary.weeklyGoal} bài đã hoàn thành</small></span><RightOutlined />
+                    <FlagOutlined /><span>{summary.completedThisWeek >= goal ? 'Luyện thêm một đề' : 'Tiếp tục luyện thi'}
+                        <small>{summary.completedThisWeek}/{goal} bài đã hoàn thành</small></span><RightOutlined />
                 </Link>
             </section>
         </div>

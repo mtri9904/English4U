@@ -31,10 +31,18 @@ export function DashboardRadarCard({ skillRows, radarData }: Pick<ClientDashboar
                 const { color, tint, label, icon } = skillMeta[key];
                 const row = skillRows.find(item => item.skill.toUpperCase() === key);
                 return (
-                    <Link className="study-row" key={key} to={'/app/practice?skill=' + key}>
+                    <Link className="study-row study-skill" key={key} to={'/app/practice?skill=' + key}>
                         <span className="study-icon" style={{ color, background: tint }}>{icon}</span>
-                        <span>{label}<small>{row?.completed ?? 0} bài hoàn thành</small></span>
-                        <strong>{row?.averageBand?.toFixed(1) ?? '—'}</strong>
+                        <span>
+                            {label}
+                            <small>{row?.completed ? row.completed + ' bài hoàn thành' : 'Chưa hoàn thành bài nào'}</small>
+                            {row?.averageBand != null && <span className="study-meter" aria-hidden="true">
+                                <span style={{ background: color, width: Math.min(100, row.averageBand / 9 * 100) + '%' }} />
+                            </span>}
+                        </span>
+                        {row?.averageBand != null
+                            ? <strong>{row.averageBand.toFixed(1)}<span className="study-scale"> / 9</span></strong>
+                            : <strong className="study-start">Luyện</strong>}
                         <RightOutlined />
                     </Link>
                 );
