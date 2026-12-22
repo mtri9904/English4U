@@ -8,29 +8,22 @@ interface SpeakingExaminerModelProps {
     isPromptPlaying: boolean;
     isRecording: boolean;
     audioLevel: number;
-    modelUrl?: string;
     onAvailabilityChange?: (isAvailable: boolean) => void;
 }
 
 type MorphTargetBinding = {
     dictionary: Record<string, number>;
     influences: number[];
+    mouth: { code: SpeakingVisemeCode; index: number; velocity: number }[];
 };
 
 const DEFAULT_CAMERA_DISTANCE = 1.08;
-const DEFAULT_MODEL_URL = ((import.meta as any).env.VITE_SPEAKING_EXAMINER_MODEL_URL as string | undefined)?.trim()
-    || '/avatars/examiner.glb';
+const MODEL_URL = '/avatars/james.glb';
 
-const VISEME_TARGETS: Record<SpeakingVisemeCode, string[]> = {
-    A: ['viseme_aa', 'jawOpen', 'mouthOpen', 'MouthOpen'],
-    B: ['viseme_PP', 'mouthClose', 'MouthClose'],
-    C: ['viseme_I', 'viseme_CH', 'viseme_E', 'mouthSmileLeft', 'mouthSmileRight'],
-    D: ['viseme_TH', 'viseme_DD', 'viseme_nn'],
-    E: ['viseme_E', 'viseme_RR', 'viseme_I'],
-    F: ['viseme_FF', 'mouthFunnel', 'MouthFunnel'],
-    G: ['viseme_O', 'viseme_U', 'mouthPucker', 'MouthPucker'],
-    H: ['viseme_kk', 'viseme_SS', 'viseme_RR'],
-    X: ['viseme_sil', 'sil', 'Sil', 'neutral', 'Neutral'],
+// James uses the same viseme names on the head and lower teeth.
+const VISEME_TARGETS: Record<Exclude<SpeakingVisemeCode, 'X'>, string> = {
+    A: 'viseme_aa', B: 'viseme_PP', C: 'viseme_I', D: 'viseme_TH',
+    E: 'viseme_E', F: 'viseme_FF', G: 'viseme_O', H: 'viseme_kk',
 };
 
 const isMorphableMesh = (object: THREE.Object3D): object is THREE.Mesh & {
@@ -39,23 +32,6 @@ const isMorphableMesh = (object: THREE.Object3D): object is THREE.Mesh & {
 } => {
     const mesh = object as THREE.Mesh;
     return !!mesh.isMesh && !!mesh.morphTargetDictionary && !!mesh.morphTargetInfluences;
-};
-
-const findMorphIndex = (dictionary: Record<string, number>, names: string[]) => {
-    for (const name of names) {
-        const exactIndex = dictionary[name];
-        if (exactIndex != null) {
-            return exactIndex;
-        }
-
-        const normalizedName = name.toLowerCase();
-        const matchedKey = Object.keys(dictionary).find((key) => key.toLowerCase() === normalizedName);
-        if (matchedKey) {
-            return dictionary[matchedKey];
-        }
-    }
-
-    return null;
 };
 
 const findObjectByNamePattern = (root: THREE.Object3D, patterns: RegExp[]) => {
@@ -85,7 +61,6 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
     isPromptPlaying,
     isRecording,
     audioLevel,
-    modelUrl = DEFAULT_MODEL_URL,
     onAvailabilityChange,
 }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -112,11 +87,19 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
         }
 
         let disposed = false;
+        let visible = false;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let frameId: number | null = null;
         let modelRoot: THREE.Object3D | null = null;
         let faceTargetRef: THREE.Vector3 | null = null;
         let headHeightRef = 0.28;
         const morphBindings: MorphTargetBinding[] = [];
+
+        let head: THREE.Object3D | undefined;
+        const rest = new THREE.Quaternion();
+        const motion = new THREE.Quaternion();
+        const angles = new THREE.Euler();
+        let nod = 0;
 
         const scene = new THREE.Scene();
         scene.background = null;
@@ -124,24 +107,29 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
         const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
         camera.position.set(0, 1.35, 3.2);
 
-        const renderer = new THREE.WebGLRenderer({
-            antialias: true,
-            alpha: true,
-        });
+        let renderer: THREE.WebGLRenderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        } catch {
+            onAvailabilityChange?.(false);
+            return;
+        }
         renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
         renderer.setSize(container.clientWidth || 1, container.clientHeight || 1, false);
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.display = 'block';
         container.appendChild(renderer.domElement);
 
-        const ambientLight = new THREE.HemisphereLight(0xffffff, 0xbfd7ff, 1.8);
+        const ambientLight = new THREE.HemisphereLight(0xffffff, 0xbfd7ff, 1.55);
         scene.add(ambientLight);
 
-        const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+        const keyLight = new THREE.DirectionalLight(0xfff3e9, 2.4);
         keyLight.position.set(2.5, 3.5, 4);
-        scene.add(keyLight);
+        const rim = new THREE.DirectionalLight(0xffe3bc, 2.2);
+        rim.position.set(-2, 3, -3);
+        scene.add(keyLight, rim);
 
         const fillLight = new THREE.DirectionalLight(0x8fb7ff, 1.2);
         fillLight.position.set(-3, 1.4, 2);
@@ -153,7 +141,7 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
             const aspect = width / height;
             const faceTarget = faceTargetRef ?? new THREE.Vector3(0, 0.08, 0);
             const verticalDistance = headHeightRef * 3.2;
-            const horizontalDistance = aspect < 1.55
+            const horizontalDistance = !head && aspect < 1.55
                 ? verticalDistance * (1.55 / Math.max(0.75, aspect))
                 : verticalDistance;
             const cameraDistance = Math.max(DEFAULT_CAMERA_DISTANCE, horizontalDistance);
@@ -195,31 +183,47 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
             updateCameraForContainer();
         };
 
-        const applyLipSync = () => {
-            const { activeViseme: currentViseme, isPromptPlaying: promptPlaying, audioLevel: level } = stateRef.current;
-            const targetNames = promptPlaying ? VISEME_TARGETS[currentViseme] : VISEME_TARGETS.X;
-            const targetWeight = promptPlaying && currentViseme !== 'X'
-                ? Math.min(1, 0.32 + level * 0.85)
-                : 0;
-
-            morphBindings.forEach(({ dictionary, influences }) => {
-                for (let index = 0; index < influences.length; index += 1) {
-                    influences[index] += (0 - influences[index]) * 0.42;
-                }
-
-                const morphIndex = findMorphIndex(dictionary, targetNames);
-                if (morphIndex != null) {
-                    influences[morphIndex] += (targetWeight - (influences[morphIndex] ?? 0)) * 0.68;
-                }
-            });
-        };
-
+        let lastFrame = performance.now();
+        let smile = 0.21;
         const tick = () => {
-            if (disposed) {
-                return;
+            if (disposed) return;
+            const now = performance.now();
+            const dt = Math.min((now - lastFrame) / 1000, 0.05);
+            lastFrame = now;
+            const { activeViseme, isPromptPlaying, isRecording, audioLevel } = stateRef.current;
+            const weight = isPromptPlaying ? THREE.MathUtils.clamp(0.24 + audioLevel * 0.74, 0, 0.92) : 0;
+
+            // Critically damped response: keep the previous lip velocity when a new
+            // sound starts. Adjacent shapes overlap without resetting the jaw.
+            const speed = 29;
+            const decay = Math.exp(-speed * dt);
+            for (const { mouth, influences } of morphBindings) {
+                for (const shape of mouth) {
+                    const target = shape.code === activeViseme ? weight : 0;
+                    const offset = influences[shape.index] - target;
+                    const slope = shape.velocity + speed * offset;
+                    influences[shape.index] = target + (offset + slope * dt) * decay;
+                    shape.velocity = (shape.velocity - speed * slope * dt) * decay;
+                }
             }
 
-            applyLipSync();
+            if (head) {
+                const t = now / 1000;
+                smile = THREE.MathUtils.damp(smile, isPromptPlaying ? 0.05 : 0.21, 10, dt);
+                nod = THREE.MathUtils.damp(nod, isRecording ? 0.07 : isPromptPlaying ? 0.028 : 0.01, 4.5, dt);
+                if (reducedMotion.matches) angles.set(0, 0, 0);
+                else angles.set(nod * Math.sin(t * 3.6), 0.062 * Math.sin(t * 0.94), 0.022 * Math.sin(t));
+                head.quaternion.copy(rest).multiply(motion.setFromEuler(angles));
+                const blink = Math.exp(-Math.pow(((t % 3.85) - 2) / 0.072, 2));
+                for (const {dictionary, influences} of morphBindings) {
+                    for (const name of ['eyeBlinkLeft', 'eyeBlinkRight']) {
+                        if (dictionary[name] != null) influences[dictionary[name]] = blink;
+                    }
+                    for (const name of ['mouthSmileLeft', 'mouthSmileRight']) {
+                        if (dictionary[name] != null) influences[dictionary[name]] = smile;
+                    }
+                }
+            }
 
             renderer.render(scene, camera);
             frameId = window.requestAnimationFrame(tick);
@@ -227,7 +231,7 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
 
         const loader = new GLTFLoader();
         loader.load(
-            modelUrl,
+            MODEL_URL,
             (gltf) => {
                 if (disposed) {
                     return;
@@ -239,7 +243,13 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
                 modelRoot.traverse((object) => {
                     if (isMorphableMesh(object)) {
                         morphTargetNames.push(...Object.keys(object.morphTargetDictionary));
+                        const mouth: MorphTargetBinding['mouth'] = [];
+                        for (const code of Object.keys(VISEME_TARGETS) as (keyof typeof VISEME_TARGETS)[]) {
+                            const index = object.morphTargetDictionary[VISEME_TARGETS[code]];
+                            if (index != null) mouth.push({ code, index, velocity: 0 });
+                        }
                         morphBindings.push({
+                            mouth,
                             dictionary: object.morphTargetDictionary,
                             influences: object.morphTargetInfluences,
                         });
@@ -250,18 +260,28 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
                     console.info('[SpeakingExaminerModel] GLB morph targets:', Array.from(new Set(morphTargetNames)).sort());
                 }
 
+                head = modelRoot.getObjectByName('Head');
+                if (head) rest.copy(head.quaternion);
                 frameModel(modelRoot);
                 scene.add(modelRoot);
                 updateCameraForContainer();
                 onAvailabilityChange?.(true);
-                tick();
+                if (visible) tick();
             },
             undefined,
             () => {
-                onAvailabilityChange?.(false);
+                if (!disposed) onAvailabilityChange?.(false);
             },
         );
 
+        // Keep the loaded model but stop drawing while the viewer is off screen.
+        const visibility = new IntersectionObserver(([entry]) => {
+            if (visible === entry.isIntersecting || disposed) return;
+            visible = entry.isIntersecting;
+            if (visible && modelRoot) tick();
+            else if (frameId != null) window.cancelAnimationFrame(frameId);
+        });
+        visibility.observe(container);
         const resizeObserver = new ResizeObserver(updateCameraForContainer);
         resizeObserver.observe(container);
 
@@ -271,7 +291,7 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
                 window.cancelAnimationFrame(frameId);
             }
             resizeObserver.disconnect();
-            onAvailabilityChange?.(false);
+            visibility.disconnect();
 
             scene.traverse((object) => {
                 const mesh = object as THREE.Mesh;
@@ -281,13 +301,19 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
 
                 mesh.geometry?.dispose();
                 const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-                materials.forEach((material) => material?.dispose());
+                materials.forEach((material) => {
+                    for (const value of Object.values(material)) {
+                        if (value instanceof THREE.Texture) value.dispose();
+                    }
+                    material.dispose();
+                });
+                if (mesh instanceof THREE.SkinnedMesh) mesh.skeleton.dispose();
             });
 
             renderer.dispose();
             renderer.domElement.remove();
         };
-    }, [modelUrl, onAvailabilityChange]);
+    }, [onAvailabilityChange]);
 
     return (
         <div

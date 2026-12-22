@@ -1,63 +1,12 @@
-export interface HomeSkill {
-    id: string;
-    icon: string;
-    title: string;
-    description: string;
-    color: string;
-    bg: string;
-    progress: number;
-    tag: string;
-    features: string[];
-    animated?: boolean;
-}
+import { AudioOutlined, CustomerServiceOutlined, EditOutlined, ReadOutlined } from '@ant-design/icons'
 
-export const HOME_SKILLS: HomeSkill[] = [
-    { 
-        id: 'listening', 
-        icon: '🎧', 
-        title: 'Listening', 
-        description: 'Luyện đề thi IELTS Listening trọn vẹn với audio liền mạch cho toàn bài thi. Giao diện phòng thi thật giúp nâng cao kỹ năng nghe hiểu và điền từ.', 
-        color: '#137dc5', 
-        bg: 'rgba(19,125,197,0.08)', 
-        progress: 78, 
-        tag: 'IELTS Band 7+', 
-        features: ['Audio toàn bài liền mạch', 'Giao diện phòng thi thật', 'Chấm điểm tự động ngay'] 
-    },
-    { 
-        id: 'speaking', 
-        icon: '🎙️', 
-        title: 'Speaking', 
-        description: 'Luyện thi IELTS Speaking trực tiếp cùng 3D Avatar Examiner tương tác thời gian thực. Hệ thống AI phân tích giọng nói và chấm điểm theo 4 tiêu chí chuẩn IELTS.', 
-        color: '#7c3aed', 
-        bg: 'rgba(124,58,237,0.08)', 
-        progress: 65, 
-        tag: '3D Examiner AI', 
-        features: ['3D Avatar tương tác trực quan', 'Chấm 4 tiêu chuẩn IELTS', 'Phân tích lỗi phát âm & ngắt nghỉ'], 
-        animated: true 
-    },
-    { 
-        id: 'reading', 
-        icon: '📖', 
-        title: 'Reading', 
-        description: 'Đọc và trả lời câu hỏi trực tiếp trên giao diện split-screen chia đôi màn hình. Dễ dàng điều hướng và quản lý thời gian giữa 3 passage của đề thi.', 
-        color: '#0891b2', 
-        bg: 'rgba(8,145,178,0.08)', 
-        progress: 82, 
-        tag: '3 Passages', 
-        features: ['Giao diện split-screen tiện lợi', 'Đủ 3 passage chuẩn Academic', 'Chấm điểm và hiển thị đáp án ngay'] 
-    },
-    { 
-        id: 'writing', 
-        icon: '✏️', 
-        title: 'Writing', 
-        description: 'Viết luận và nộp bài để nhận phản hồi chi tiết từ AI Review Copilot. Nhận gợi ý sửa lỗi ngữ pháp, từ vựng và tối ưu cấu trúc bài viết chỉ sau vài giây.', 
-        color: '#c2410c', 
-        bg: 'rgba(194,65,12,0.08)', 
-        progress: 60, 
-        tag: 'AI Copilot Review', 
-        features: ['Chấm 4 tiêu chí IELTS Writing', 'Sửa lỗi ngữ pháp & từ vựng tức thì', 'Gợi ý cấu trúc bài viết nâng cao'] 
-    },
-];
+export const HOME_SKILLS = [
+    { title: 'Listening', icon: CustomerServiceOutlined, color: '#0876bc', description: 'Nghe trọn bài và đối chiếu đáp án để tìm những chi tiết dễ bỏ sót.' },
+    { title: 'Speaking', icon: AudioOutlined, color: '#7042cc', description: 'Trả lời giám khảo 3D và xem nhận xét về phát âm, độ trôi chảy.' },
+    { title: 'Reading', icon: ReadOutlined, color: '#087c69', description: 'Đọc đoạn văn cạnh câu hỏi, đánh dấu ý chính và canh thời gian làm bài.' },
+    { title: 'Writing', icon: EditOutlined, color: '#b45309', description: 'Viết bài và xem gợi ý của AI về cách dùng từ, ngữ pháp và bố cục.' },
+]
+export type HomeSkill = typeof HOME_SKILLS[number]
 
 export type BillingCycle = 'monthly' | 'yearly';
 
@@ -133,8 +82,8 @@ export interface FooterLinkItem {
 export const LANDING_FOOTER_SECTIONS: Record<string, FooterLinkItem[]> = {
     'Sản phẩm': [
         { label: 'Thi thử IELTS', href: '/app/practice' },
-        { label: 'Luyện Nói AI', href: '/app/practice' },
-        { label: 'Luyện Viết AI', href: '/app/practice' },
+        { label: 'Nghe chép chính tả', href: '/app/dictation' },
+        { label: 'Flashcard', href: '/app/flashcards' },
         { label: 'Trang cá nhân', href: '/app/profile' },
     ],
     'Tài nguyên': [

@@ -1,7 +1,5 @@
-Place the Speaking examiner GLB model here:
+# James
 
-- Default path: `/avatars/examiner.glb`
-- Optional override: set `VITE_SPEAKING_EXAMINER_MODEL_URL` to another public URL.
-
-Lip sync works best when the GLB has morph targets with common names such as
-`viseme_aa`, `viseme_PP`, `viseme_FF`, `mouthOpen`, or `jawOpen`.
+The homepage demo and Speaking sessions use /avatars/james.glb.
+Run `node scripts/build-james.mjs` from the frontend directory to regenerate it.
+The original mesh in scripts/examiner.glb is a build input only.

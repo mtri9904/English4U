@@ -12,7 +12,8 @@ export interface NewsItem {
     bodyHtml?: string;
     link: string;
     author?: string;
-    pubDate: string;
+    publishDate?: string;
+    pubDate?: string;
     thumbnail: string;
     mainImageUrl?: string;
     mainImageCaption?: string;
