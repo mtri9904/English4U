@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
 import { useClientProgressQuery } from '@/features/client/hooks/useDashboardQueries';
-import { palette, skillMeta } from '../constants/gamification.constants';
+import { skillMeta } from '@/features/client/constants/client.constants';
 import { getSkillKey, parseDateMs } from '../utils/gamification.utils';
-import { progressStyles } from '../components/progress/progress.styles';
+import '@/layouts/achievements.css';
 import { ProgressStatsOverview } from '../components/progress/ProgressStatsOverview';
 import { ProgressPerformanceChart } from '../components/progress/ProgressPerformanceChart';
 import { ProgressSkillBreakdown } from '../components/progress/ProgressSkillBreakdown';
@@ -29,9 +29,9 @@ export const ClientProgressPage: React.FC = () => {
     };
 
     const activeChartColor = useMemo(() => {
-        if (chartSkill === 'ALL') return palette.indigo;
+        if (chartSkill === 'ALL') return '#1756c9';
         const key = getSkillKey(chartSkill);
-        return skillMeta[key]?.color ?? palette.indigo;
+        return skillMeta[key]?.color ?? '#1756c9';
     }, [chartSkill]);
 
     const chartData = useMemo(() => {
@@ -61,7 +61,7 @@ export const ClientProgressPage: React.FC = () => {
                 avgScore: found?.avgScore ?? null,
                 bestScore: found?.bestScore ?? null,
                 extraMetric: found?.extraMetric ?? null,
-                advice: found?.advice ?? 'Hãy hoàn thành bài thi thử đầu tiên để nhận đánh giá chi tiết từ trợ lý học tập.',
+                advice: found?.advice ?? 'Làm bài đầu tiên để nhận đánh giá.',
             };
         });
     }, [progress?.skillAnalytics]);
@@ -83,8 +83,7 @@ export const ClientProgressPage: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="progress-shell">
-                <style>{progressStyles}</style>
+            <div className="achievements">
                 <PageLoadingState type="skeleton" tip="Đang nạp dữ liệu tiến độ học tập..." rows={8} />
             </div>
         );
@@ -92,8 +91,7 @@ export const ClientProgressPage: React.FC = () => {
 
     if (isError && !progress) {
         return (
-            <div className="progress-shell">
-                <style>{progressStyles}</style>
+            <div className="achievements">
                 <PageErrorState
                     title="Không thể tải dữ liệu tiến độ"
                     subTitle="Đã có lỗi xảy ra khi nạp lịch sử luyện thi hoặc thông tin cá nhân."
@@ -104,23 +102,18 @@ export const ClientProgressPage: React.FC = () => {
     }
 
     return (
-        <div className="progress-shell">
-            <style>{progressStyles}</style>
+        <div className="achievements">
 
-            <ProgressStatsOverview
-                stats={stats}
-                dailyStreakCount={stats.dailyStreakCount}
-                longestStreakCount={stats.longestStreakCount}
-            />
-
-            <ProgressPerformanceChart
-                chartSkill={chartSkill}
-                onChangeChartSkill={setChartSkill}
-                chartData={chartData}
-                activeChartColor={activeChartColor}
-            />
-
-            <ProgressSkillBreakdown skillAnalytics={skillAnalytics} />
+            <ProgressStatsOverview stats={stats} />
+            <div className="achievement-analysis">
+                <ProgressPerformanceChart
+                    chartSkill={chartSkill}
+                    onChangeChartSkill={setChartSkill}
+                    chartData={chartData}
+                    activeChartColor={activeChartColor}
+                />
+                <ProgressSkillBreakdown skillAnalytics={skillAnalytics} />
+            </div>
 
             <ProgressHistoryTable
                 historySkill={historySkill}

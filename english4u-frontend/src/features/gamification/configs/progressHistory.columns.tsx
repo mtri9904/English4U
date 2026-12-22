@@ -69,7 +69,7 @@ export const createProgressHistoryColumns = ({
         dataIndex: 'completedAt',
         key: 'completedAt',
         render: (val: string) => (
-            <span className="text-slate-400">{formatDateTimeToMinute(val)}</span>
+            <span className="text-slate-600">{formatDateTimeToMinute(val)}</span>
         ),
     },
     {
@@ -80,7 +80,7 @@ export const createProgressHistoryColumns = ({
             <Button
                 type="text"
                 icon={<RightOutlined />}
-                className="table-action-btn"
+                aria-label={`Xem kết quả ${record.title}`}
                 onClick={() => onNavigateToSessionSubmit(record.key)}
             />
         ),

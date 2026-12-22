@@ -1,7 +1,7 @@
 import React from 'react';
-import { Select, Typography, Empty } from 'antd';
+import { Select, Empty } from 'antd';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
-import { motion } from 'framer-motion';
+
 import {
     AreaChart,
     Area,
@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { palette } from '../../constants/gamification.constants';
 
-const { Title, Text } = Typography;
+
 
 export interface ChartDataPoint {
     date: string;
@@ -36,18 +36,13 @@ export const ProgressPerformanceChart: React.FC<ProgressPerformanceChartProps> =
     activeChartColor,
 }) => {
     return (
-        <motion.section
-            className="section-panel glass-card"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
-        >
-            <div className="panel-head">
+        <section className="ach-panel">
+            <div className="ach-head">
                 <div>
-                    <Text className="eyebrow">Performance Chart</Text>
-                    <Title level={4} className="panel-title">Xu Hướng Luyện Tập</Title>
+                    <h2>Biến động điểm số</h2>
+                    <p>{chartData.length} lượt gần nhất</p>
                 </div>
-                <Select
+                <Select aria-label="Lọc kỹ năng · Biến động điểm số"
                     value={chartSkill}
                     onChange={onChangeChartSkill}
                     style={{ width: 160 }}
@@ -65,7 +60,7 @@ export const ProgressPerformanceChart: React.FC<ProgressPerformanceChartProps> =
                 <Empty image={APP_EMPTY_IMAGE} imageStyle={{ height: 88 }} description="Không có dữ liệu điểm số cho kỹ năng này." />
             ) : (
                 <div className="chart-wrap">
-                    <ResponsiveContainer width="100%" height={280}>
+                    <ResponsiveContainer width="100%" height={288}>
                         <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <defs>
                                 <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
@@ -73,9 +68,9 @@ export const ProgressPerformanceChart: React.FC<ProgressPerformanceChartProps> =
                                     <stop offset="95%" stopColor={activeChartColor} stopOpacity={0.0} />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.15)" />
-                            <XAxis dataKey="date" tick={{ fill: palette.muted, fontSize: 11 }} axisLine={false} tickLine={false} />
-                            <YAxis domain={[0, 9]} tickCount={10} tick={{ fill: palette.muted, fontSize: 11 }} axisLine={false} tickLine={false} />
+                            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="rgba(148, 163, 184, 0.15)" />
+                            <XAxis dataKey="date" tick={{ fill: palette.muted, fontSize: 12 }} axisLine={false} tickLine={false} />
+                            <YAxis domain={[0, 9]} tickCount={10} tick={{ fill: palette.muted, fontSize: 12 }} axisLine={false} tickLine={false} />
                             <Tooltip
                                 contentStyle={{
                                     background: '#fff',
@@ -89,7 +84,7 @@ export const ProgressPerformanceChart: React.FC<ProgressPerformanceChartProps> =
                                 ]}
                             />
                             <Area
-                                type="monotone"
+                                isAnimationActive={false} type="linear"
                                 dataKey="band"
                                 stroke={activeChartColor}
                                 strokeWidth={3}
@@ -102,7 +97,7 @@ export const ProgressPerformanceChart: React.FC<ProgressPerformanceChartProps> =
                     </ResponsiveContainer>
                 </div>
             )}
-        </motion.section>
+        </section>
     );
 };
 

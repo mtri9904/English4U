@@ -1,387 +1,109 @@
-import React, { useMemo } from 'react';
-import {
-    Button,
-    Empty,
-    Skeleton,
-    Tag,
-    Typography,
-} from 'antd';
-import {
-    CheckCircleOutlined,
-    PlayCircleOutlined,
-    RightOutlined,
-    TrophyOutlined,
-    FireFilled,
-} from '@ant-design/icons';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
-import {
-    CartesianGrid,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { Skeleton } from 'antd';
+import { ArrowRightOutlined, RightOutlined, ThunderboltOutlined, FileSearchOutlined, FlagOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { PageErrorState } from '@/components';
+import { useUserProfileQuery } from '@/features/students';
+import { getSessionRunnerPath } from '@/features/exam-taking';
+import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import { DashboardHeroBanner } from '../components/dashboard/DashboardHeroBanner';
 import { DashboardSummaryStrip } from '../components/dashboard/DashboardSummaryStrip';
 import { DashboardRadarCard } from '../components/dashboard/DashboardRadarCard';
-import { PageErrorState } from '@/components';
-import { dashboardStyles } from '../components/dashboard/dashboard.styles';
-import { useUserProfileQuery } from '@/features/students';
 import { useClientDashboardQuery } from '../hooks/useDashboardQueries';
-import { getSessionRunnerPath } from '@/features/exam-taking';
-import { getStreakDisplayMeta } from '@/features/gamification';
-import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
+import { skillMeta, statusLabelMap } from '../constants/client.constants';
+import { getSkillKey } from '../utils/client.utils';
+import '../components/dashboard/dashboard.css';
 
-const { Title, Text } = Typography;
-
-import {
-    WEEKLY_GOAL,
-    palette,
-    skillMeta,
-    cardMotion,
-} from '../constants/client.constants';
-import {
-    fadeIn,
-    getFirstName,
-    formatMinutes,
-    getSkillKey,
-} from '../utils/client.utils';
-
-export const ClientDashboard: React.FC = () => {
-    const navigate = useNavigate();
-    const { data: profile, isLoading: isProfileLoading, isError: isProfileError, refetch: refetchProfile } = useUserProfileQuery();
-    const { data: dashboard, isLoading: isDashboardLoading, isError: isDashboardError, refetch: refetchDashboard } = useClientDashboardQuery();
-
-    const isLoading = isProfileLoading || isDashboardLoading;
-    const isError = (isProfileError || isDashboardError) && !dashboard;
-
-    const streak = profile?.gamification.dailyStreakCount ?? 0;
-    const longestStreak = profile?.gamification.longestStreakCount ?? 0;
-    const streakMeta = getStreakDisplayMeta(streak);
-    const firstName = getFirstName(profile?.displayName);
-    const recentActivities = dashboard?.recentActivities ?? [];
-    const lastCompletedActivity = recentActivities.find((a) => a.status === 'Completed');
-
-    const activeSession = dashboard?.activeSession ?? null;
-    const summary = dashboard?.summary;
-
-    const weakestSkill = useMemo(() => {
-        if (!dashboard?.weakestSkill) return null;
-        const skillKey = getSkillKey(dashboard.weakestSkill);
-        const row = dashboard.skillRows.find((r) => r.skill === dashboard.weakestSkill);
-        return {
-            skill: dashboard.weakestSkill,
-            label: skillMeta[skillKey]?.label ?? dashboard.weakestSkill,
-            averageBand: row?.averageBand ?? null,
-        };
-    }, [dashboard]);
-
-    const skillRows = useMemo(() => {
-        if (!dashboard) return [];
-        return dashboard.skillRows.map((r) => {
-            const skillKey = getSkillKey(r.skill);
-            return {
-                ...r,
-                ...skillMeta[skillKey],
-            };
-        });
-    }, [dashboard]);
-
-    const radarData = dashboard?.radarData ?? [];
-    const fluencyTrendData = dashboard?.fluencyTrend ?? [];
-    const scoredBands = useMemo(() => {
-        return skillRows
-            .map((r) => r.averageBand)
-            .filter((b): b is number => b != null);
-    }, [skillRows]);
-
-    const completedThisWeek = summary?.completedThisWeek ?? 0;
-    const weeklyGoal = summary?.weeklyGoal ?? WEEKLY_GOAL;
-    const weeklyProgress = summary?.weeklyProgress ?? 0;
-    const totalMinutes = summary?.totalMinutes ?? 0;
-    const completedCount = summary?.completedCount ?? 0;
-    const uniqueExamCount = summary?.uniqueExamCount ?? 0;
-    const bestBand = summary?.bestBand ?? null;
-
-    const plannerTasks = [
-        {
-            title: activeSession ? 'Tiếp tục mock test đang dở' : weakestSkill ? `Làm 1 bài ${weakestSkill.label}` : 'Làm 1 bài Reading',
-            note: activeSession
-                ? `${activeSession.answeredQuestions}/${activeSession.totalQuestions} câu đã trả lời`
-                : weakestSkill
-                    ? `Điểm hiện tại ${weakestSkill.averageBand != null && weakestSkill.averageBand > 0 ? weakestSkill.averageBand.toFixed(1) : '–'}`
-                    : 'Tạo dữ liệu đầu tiên cho dashboard',
-            action: activeSession ? 'Tiếp tục' : 'Bắt đầu',
-            done: false,
-            onClick: () => {
-                if (activeSession) {
-                    navigate(getSessionRunnerPath(activeSession.sessionId, activeSession.skillType));
-                    return;
-                }
-
-                navigate(`/app/practice${weakestSkill ? `?skill=${weakestSkill.skill}` : ''}`);
-            },
-        },
-        {
-            title: 'Xem lại feedback AI gần nhất',
-            note: lastCompletedActivity ? lastCompletedActivity.examTitle : 'Chưa có bài thi hoàn thành',
-            action: 'Xem',
-            done: !lastCompletedActivity,
-            onClick: () => {
-                if (lastCompletedActivity) {
-                    navigate(`/app/sessions/${lastCompletedActivity.sessionId}/submit`);
-                }
-            },
-        },
-        {
-            title: 'Hoàn thành mục tiêu tuần',
-            note: `${completedThisWeek}/${weeklyGoal} bài đã hoàn thành (${weeklyProgress}%)`,
-            action: 'Luyện',
-            done: completedThisWeek >= weeklyGoal,
-            onClick: () => navigate('/app/practice'),
-        },
-    ];
-
-    const summaryItems = [
-        {
-            label: 'Điểm cao nhất',
-            value: bestBand != null && bestBand > 0 ? bestBand.toFixed(1) : '–',
-            detail: `${uniqueExamCount} đề đã luyện`,
-            icon: <TrophyOutlined />,
-            color: palette.green,
-        },
-        {
-            label: 'Daily Streak',
-            value: `${streak} ngày`,
-            detail: streakMeta.description,
-            icon: <FireFilled style={{ fontSize: 16, color: palette.orange }} />,
-            color: palette.orange,
-        },
-        {
-            label: 'Practice Time',
-            value: formatMinutes(totalMinutes),
-            detail: `${completedCount} bài hoàn thành`,
-            icon: <PlayCircleOutlined />,
-            color: palette.cyan,
-        },
-    ];
-
-    if (isLoading) {
-        return (
-            <div className="dashboard-shell">
-                <style>{dashboardStyles}</style>
-                <div className="dashboard-skeleton">
-                    <Skeleton active paragraph={{ rows: 4 }} />
-                    <div className="skeleton-grid">
-                        {Array.from({ length: 6 }, (_, index) => (
-                            <Skeleton.Node key={index} active className="skeleton-node" />
-                        ))}
-                    </div>
-                </div>
-            </div>
-        );
+export function ClientDashboard() {
+    const profile = useUserProfileQuery();
+    const dashboard = useClientDashboardQuery();
+    if (profile.isLoading || dashboard.isLoading) {
+        return <div className="study-home" aria-busy="true"><Skeleton active paragraph={{ rows: 7 }} /></div>;
+    }
+    if (!dashboard.data) {
+        return <PageErrorState title="Không thể tải trang chủ" subTitle="Vui lòng thử tải lại dữ liệu học tập."
+            onRetry={() => { void profile.refetch(); void dashboard.refetch(); }} />;
     }
 
-    if (isError) {
-        return (
-            <div className="dashboard-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(80vh - 120px)' }}>
-                <style>{dashboardStyles}</style>
-                <PageErrorState
-                    title="Không thể tải bảng điều khiển"
-                    subTitle="Đã có lỗi xảy ra khi nạp thông tin học viên. Vui lòng thử lại."
-                    onRetry={() => {
-                        refetchProfile();
-                        refetchDashboard();
-                    }}
-                />
-            </div>
-        );
-    }
+    const { activeSession, weakestSkill, summary, skillRows, radarData, recentActivities, fluencyTrend } = dashboard.data;
+    const latest = recentActivities.find(item => item.status === 'Completed');
+    const name = profile.data?.displayName?.trim().split(/\s+/).pop() || 'bạn';
 
     return (
-        <div className="dashboard-shell">
-            <style>{dashboardStyles}</style>
-
-            <DashboardHeroBanner
-                profile={profile}
-                firstName={firstName}
-                streakMeta={streakMeta}
-                longestStreak={longestStreak}
-                activeSession={activeSession}
-                weakestSkill={weakestSkill}
-                onNavigate={navigate}
-            />
-
-            <DashboardSummaryStrip summaryItems={summaryItems} />
-
-            <section className="bento-grid">
-                <DashboardRadarCard
-                    scoredBands={scoredBands}
-                    radarData={radarData}
-                    skillRows={skillRows}
-                />
-
-                <motion.div className="bento-card bento-planner glass-card" {...fadeIn(0.14)} {...cardMotion}>
-                    <div className="card-head compact">
-                        <div>
-                            <Text className="eyebrow">AI Study Planner</Text>
-                            <Title level={4} className="card-title">Nhiệm vụ hôm nay</Title>
-                        </div>
+        <div className="study-home">
+            <DashboardHeroBanner name={name} activeSession={activeSession} weakestSkill={weakestSkill} />
+            <DashboardSummaryStrip summary={summary} />
+            <section className="study-block">
+                <div className="study-head">
+                    <h2>Bài thi gần đây</h2>
+                    <Link to="/app/my-exams">Xem tất cả <ArrowRightOutlined /></Link>
+                </div>
+                {recentActivities.length === 0 ? (
+                    <div className="study-empty">
+                        <FileSearchOutlined />
+                        <strong>Bạn chưa có bài thi nào</strong>
+                        <p>Các bài đang làm và kết quả đã chấm sẽ xuất hiện ở đây.</p>
+                        <Link to="/app/practice">Khám phá kho đề <ArrowRightOutlined /></Link>
                     </div>
-
-                    <div className="planner-list">
-                        {plannerTasks.map((task, index) => (
-                            <button
-                                key={task.title}
-                                type="button"
-                                className="planner-item"
-                                onClick={task.onClick}
-                                disabled={task.done && task.title !== 'Xem lại feedback AI gần nhất'}
-                            >
-                                <span className={task.done ? 'planner-index done' : 'planner-index'}>
-                                    {task.done ? <CheckCircleOutlined /> : index + 1}
-                                </span>
-                                <span className="planner-copy">
-                                    <strong>{task.title}</strong>
-                                    <small>{task.note}</small>
-                                </span>
-                                <span className="planner-action">{task.action}</span>
-                            </button>
-                        ))}
+                ) : recentActivities.slice(0, 4).map(item => {
+                    const { color, tint, icon, label } = skillMeta[getSkillKey(item.skillType)];
+                    const resume = item.status === 'InProgress';
+                    const path = resume ? getSessionRunnerPath(item.sessionId, item.skillType)
+                        : '/app/sessions/' + item.sessionId + '/submit';
+                    return (
+                        <Link className="study-row study-recent" key={item.sessionId} to={path}>
+                            <span className="study-icon" style={{ color, background: tint }}>{icon}</span>
+                            <span className="study-title" title={item.examTitle}><span>{item.examTitle}</span>
+                                <small>{label} · {formatDateTimeToMinute(item.completedAt) || item.completedAt}</small>
+                            </span>
+                            <strong className={resume ? 'resume' : ''}>
+                                {item.status === 'Completed' && item.bandScore != null
+                                    ? item.bandScore.toFixed(1) + ' điểm'
+                                    : item.status === 'Submitted' ? 'Đang chấm' : statusLabelMap[item.status] ?? item.status}
+                            </strong>
+                            <RightOutlined />
+                        </Link>
+                    );
+                })}
+            </section>
+            <DashboardRadarCard skillRows={skillRows} radarData={radarData} />
+            <section className="study-block">
+                <div className="study-head">
+                    <h2>Tốc độ nói</h2>
+                    <span>Từ/phút</span>
+                </div>
+                {fluencyTrend.length === 0 ? (
+                    <div className="study-empty">
+                        <p>Hoàn thành bài Speaking để theo dõi tốc độ nói qua từng lần luyện.</p>
+                        <Link to="/app/practice?skill=SPEAKING">Luyện Speaking <ArrowRightOutlined /></Link>
                     </div>
-                </motion.div>
-
-                <motion.div className="bento-card bento-fluency glass-card" {...fadeIn(0.18)} {...cardMotion}>
-                    <div className="card-head compact">
-                        <div>
-                            <Text className="eyebrow">Fluency Trend</Text>
-                            <Title level={4} className="card-title">WPM Speaking</Title>
-                        </div>
-                        <Tag className="soft-pill">{fluencyTrendData.length} bài</Tag>
-                    </div>
-
-                    {isLoading ? (
-                        <Skeleton active paragraph={{ rows: 4 }} />
-                    ) : fluencyTrendData.length === 0 ? (
-                        <Empty image={APP_EMPTY_IMAGE} imageStyle={{ height: 80 }} description="Chưa có WPM từ bài Speaking." />
-                    ) : (
-                        <ResponsiveContainer width="100%" height={210}>
-                            <LineChart data={fluencyTrendData}>
-                                <CartesianGrid strokeDasharray="4 4" stroke="rgba(148, 163, 184, 0.2)" />
-                                <XAxis dataKey="label" tick={{ fill: palette.muted, fontSize: 12 }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fill: palette.muted, fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
-                                <Tooltip />
-                                <Line
-                                    type="monotone"
-                                    dataKey="wpm"
-                                    name="WPM"
-                                    stroke={palette.green}
-                                    strokeWidth={3}
-                                    dot={{ r: 4, fill: '#fff', stroke: palette.green, strokeWidth: 2 }}
-                                    activeDot={{ r: 6 }}
-                                    isAnimationActive
-                                    animationDuration={900}
-                                />
-                            </LineChart>
-                        </ResponsiveContainer>
-                    )}
-                </motion.div>
-
-                <motion.div className="bento-card bento-vocab glass-card" {...fadeIn(0.22)} {...cardMotion}>
-                    <Text className="eyebrow">Vocab Reminder</Text>
-                    <Title level={4} className="card-title">Flashcard</Title>
-                    <div className="flashcard-box">
-                        <Text className="flashcard-label">Từ cần ôn</Text>
-                        <div className="flashcard-word">Academic</div>
-                        <Text className="flashcard-note">Card đã để sẵn, sẽ nối dữ liệu từ lỗi vocab sau.</Text>
-                    </div>
-                </motion.div>
-
-                <motion.div className="bento-card bento-recent glass-card" {...fadeIn(0.26)} {...cardMotion}>
-                    <div className="card-head compact">
-                        <div>
-                            <Text className="eyebrow">Recent Mock Tests</Text>
-                            <Title level={4} className="card-title">Bài thi gần đây</Title>
-                        </div>
-                        <Button type="link" onClick={() => navigate('/app/my-exams')}>View all</Button>
-                    </div>
-
-                    {recentActivities.length === 0 ? (
-                        <Empty image={APP_EMPTY_IMAGE} imageStyle={{ height: 80 }} description="Chưa có bài thi gần đây." />
-                    ) : (
-                        <div className="recent-list">
-                            {recentActivities.slice(0, 4).map((item) => {
-                                const skill = getSkillKey(item.skillType);
-                                const tone = skillMeta[skill];
-                                const isInProgress = item.status === 'InProgress';
-
-                                return (
-                                    <button
-                                        key={item.sessionId}
-                                        type="button"
-                                        className="recent-item"
-                                        onClick={() => {
-                                            if (isInProgress) {
-                                                navigate(getSessionRunnerPath(item.sessionId, item.skillType));
-                                                return;
-                                            }
-                                            navigate(`/app/sessions/${item.sessionId}/submit`);
-                                        }}
-                                    >
-                                        <span className="recent-icon" style={{ color: tone?.color, background: tone?.tint }}>
-                                            {tone?.icon}
-                                        </span>
-                                        <span className="recent-copy">
-                                            <strong>{item.examTitle}</strong>
-                                            <small>{formatDateTimeToMinute(item.completedAt) || item.completedAt}</small>
-                                        </span>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifySelf: 'end' }}>
-                                            {item.bandScore != null && item.bandScore > 0 && (
-                                                <span
-                                                    style={{
-                                                        fontWeight: 800,
-                                                        color: palette.indigo,
-                                                        fontSize: 12,
-                                                        background: 'rgba(79, 70, 229, 0.08)',
-                                                        padding: '2px 8px',
-                                                        borderRadius: 6,
-                                                    }}
-                                                >
-                                                    {item.bandScore.toFixed(1)} đ
-                                                </span>
-                                            )}
-                                            {isInProgress ? (
-                                                <Tag color="warning" style={{ borderRadius: 6, fontWeight: 700, margin: 0, padding: '2px 8px' }}>
-                                                    Đang làm
-                                                </Tag>
-                                            ) : item.status === 'Submitted' ? (
-                                                <Tag color="processing" style={{ borderRadius: 6, fontWeight: 600, margin: 0, padding: '2px 8px' }}>
-                                                    Đang chấm
-                                                </Tag>
-                                            ) : item.status === 'Abandoned' ? (
-                                                <Tag style={{ borderRadius: 6, fontWeight: 500, margin: 0, padding: '2px 8px' }}>
-                                                    Đã hủy
-                                                </Tag>
-                                            ) : (
-                                                <Tag color="success" style={{ borderRadius: 6, fontWeight: 600, margin: 0, padding: '2px 8px' }}>
-                                                    Hoàn thành
-                                                </Tag>
-                                            )}
-                                        </div>
-                                        <RightOutlined className="recent-arrow" />
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
-                </motion.div>
-
-
+                ) : (
+                    <ResponsiveContainer width="100%" height={205}>
+                        <LineChart data={fluencyTrend} margin={{ top: 12, right: 18 }}>
+                            <CartesianGrid vertical={false} stroke="#e7edf6" />
+                            <XAxis dataKey="label" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
+                            <YAxis width={36} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
+                            <Tooltip />
+                            <Line dataKey="wpm" name="Từ/phút" stroke="#1756c9" strokeWidth={3} isAnimationActive={false} />
+                        </LineChart>
+                    </ResponsiveContainer>
+                )}
+            </section>
+            <section className="study-block">
+                <div className="study-head"><h2>Gợi ý hôm nay</h2></div>
+                {latest && (
+                    <Link className="study-row" to={'/app/sessions/' + latest.sessionId + '/submit'}>
+                        <FileSearchOutlined /><span>Xem lại nhận xét<small>{latest.examTitle}</small></span><RightOutlined />
+                    </Link>
+                )}
+                <Link className="study-row" to="/app/flashcards">
+                    <ThunderboltOutlined /><span>Ôn từ vựng<small>Chọn bộ flashcard của bạn</small></span><RightOutlined />
+                </Link>
+                <Link className="study-row" to="/app/practice">
+                    <FlagOutlined /><span>{summary.completedThisWeek >= summary.weeklyGoal ? 'Luyện thêm một đề' : 'Tiếp tục luyện thi'}
+                        <small>{summary.completedThisWeek}/{summary.weeklyGoal} bài đã hoàn thành</small></span><RightOutlined />
+                </Link>
             </section>
         </div>
     );
-};
+}

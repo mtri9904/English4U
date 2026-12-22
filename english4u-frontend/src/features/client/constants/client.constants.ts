@@ -1,9 +1,9 @@
 import React from 'react';
 import {
-    BookOutlined,
-    FireOutlined,
+    EditOutlined,
+    AudioOutlined,
     ReadOutlined,
-    SoundOutlined,
+    CustomerServiceOutlined,
 } from '@ant-design/icons';
 
 export const WEEKLY_GOAL = 5;
@@ -44,21 +44,21 @@ export const CLIENT_SKILL_META: Record<ClientSkillKey, {
         shortLabel: 'Nghe',
         color: '#7C3AED',
         tint: '#F5F3FF',
-        icon: React.createElement(SoundOutlined),
+        icon: React.createElement(CustomerServiceOutlined),
     },
     WRITING: {
         label: 'Writing',
         shortLabel: 'Viết',
         color: '#D97706',
         tint: '#FFF7ED',
-        icon: React.createElement(BookOutlined),
+        icon: React.createElement(EditOutlined),
     },
     SPEAKING: {
         label: 'Speaking',
         shortLabel: 'Nói',
         color: '#16A34A',
         tint: '#F0FDF4',
-        icon: React.createElement(FireOutlined),
+        icon: React.createElement(AudioOutlined),
     },
 };
 

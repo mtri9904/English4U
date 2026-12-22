@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Table, Select, Typography, Empty } from 'antd';
-import { motion } from 'framer-motion';
+import { Table, Select, Empty } from 'antd';
+
 import { createTablePagination } from '@/components/AppPagination';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import {
@@ -10,7 +10,7 @@ import {
 
 export type { HistoryTableRecord };
 
-const { Title, Text } = Typography;
+
 
 interface ProgressHistoryTableProps {
     historySkill: string;
@@ -31,20 +31,13 @@ export const ProgressHistoryTable: React.FC<ProgressHistoryTableProps> = ({
     );
 
     return (
-        <motion.section
-            className="section-panel glass-card"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.25 }}
-        >
-            <div className="panel-head">
+        <section className="ach-panel">
+            <div className="ach-head">
                 <div>
-                    <Text className="eyebrow">Practice History</Text>
-                    <Title level={4} className="panel-title">
-                        Chi Tiết Các Lượt Làm Bài
-                    </Title>
+                    <h2>Lịch sử làm bài</h2>
+                    <p>{tableData.length} lượt làm bài</p>
                 </div>
-                <Select
+                <Select aria-label="Lọc kỹ năng · Lịch sử làm bài"
                     value={historySkill}
                     onChange={onChangeHistorySkill}
                     style={{ width: 160 }}
@@ -58,7 +51,7 @@ export const ProgressHistoryTable: React.FC<ProgressHistoryTableProps> = ({
                 />
             </div>
 
-            <Table
+            <Table key={historySkill} scroll={{ x: 820 }}
                 dataSource={tableData}
                 pagination={createTablePagination({ pageSize: 6, showSizeChanger: false, entityLabel: 'lịch sử' })}
                 className="custom-table"
@@ -73,6 +66,6 @@ export const ProgressHistoryTable: React.FC<ProgressHistoryTableProps> = ({
                 }}
                 columns={columns}
             />
-        </motion.section>
+        </section>
     );
 };

@@ -1,9 +1,13 @@
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Layout, Menu, Avatar, Dropdown, Badge, Button, theme, Typography, Popover, Divider, Empty, Spin } from 'antd';
+import { Layout, Tooltip, Avatar, Dropdown, Badge, Button, theme, Popover, Divider, Empty, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import {
     HomeOutlined,
+    BugOutlined,
+    DownOutlined,
+    CloseOutlined,
+    FireFilled,
     ReadOutlined,
     BookOutlined,
     BellOutlined,
@@ -21,7 +25,7 @@ import {
     LockOutlined,
     WarningOutlined,
 } from '@ant-design/icons';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useUserProfileQuery, studentService as userApi } from '@/features/students';
 import { isTokenExpired } from '@/apis/axios.instance';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,16 +39,34 @@ import {
 import { getStreakDisplayMeta } from '@/features/gamification';
 import { useRealtimeSync } from '@/features/realtime/hooks/useRealtimeSync';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
-import { FeedbackModal } from '@/features/feedbacks';
+import { FeedbackDrawer } from '@/features/feedbacks';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 
+import './client-layout.css';
+
 const { Content } = Layout;
-const { Text } = Typography;
+
+const navigation = [
+    { label: 'Học tập', items: [
+        { path: '/app', icon: HomeOutlined, label: 'Trang chủ' },
+        { path: '/app/practice', icon: ReadOutlined, label: 'Luyện thi' },
+        { path: '/app/my-exams', icon: BookOutlined, label: 'Bài thi của tôi' },
+    ] },
+    { label: 'Tự luyện', items: [
+        { path: '/app/dictation', icon: CustomerServiceOutlined, label: 'Chép chính tả' },
+        { path: '/app/flashcards', icon: ThunderboltOutlined, label: 'Flashcard từ vựng' },
+        { path: '/app/news', icon: GlobalOutlined, label: 'Tin tức thế giới' },
+    ] },
+    { label: 'Thành tích', items: [
+        { path: '/app/progress', icon: RiseOutlined, label: 'Tiến trình học' },
+        { path: '/app/leaderboard', icon: TrophyOutlined, label: 'Bảng xếp hạng' },
+    ] },
+];
 
 export const ClientLayout: React.FC = () => {
     const { collapsed, setCollapsed, isMobile } = useSidebar();
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-    const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
+    const [isFeedbackDrawerOpen, setIsFeedbackDrawerOpen] = useState(false);
     const hasUserId = !!localStorage.getItem('userId');
     const hasToken = !!localStorage.getItem('token');
     const navigate = useNavigate();
@@ -94,7 +116,7 @@ export const ClientLayout: React.FC = () => {
     }, [isNotificationOpen, stopRinging]);
 
     useEffect(() => {
-        const handleOpenFeedback = () => setIsFeedbackModalOpen(true);
+        const handleOpenFeedback = () => setIsFeedbackDrawerOpen(true);
         window.addEventListener('english4u:open-feedback', handleOpenFeedback);
         return () => window.removeEventListener('english4u:open-feedback', handleOpenFeedback);
     }, []);
@@ -139,13 +161,14 @@ export const ClientLayout: React.FC = () => {
     };
 
     const notificationPopoverContent = (
-        <div style={{ width: 360, maxWidth: 'calc(100vw - 24px)' }}>
+        <div style={{ width: 360, maxWidth: 'calc(100vw - 56px)', maxHeight: '75dvh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ fontWeight: 700, color: '#0f172a' }}>Thông báo</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Button
                         type="text"
                         size="small"
+                        aria-label="Tải lại thông báo"
                         icon={<ReloadOutlined spin={isNotificationsFetching} />}
                         onClick={() => refetchNotifications()}
                     />
@@ -288,327 +311,89 @@ export const ClientLayout: React.FC = () => {
         }
     ];
 
-    const sidebarItems: MenuProps['items'] = [
-        {
-            key: '/app',
-            icon: <HomeOutlined />,
-            label: 'Trang chủ',
-        },
-        {
-            key: '/app/practice',
-            icon: <ReadOutlined />,
-            label: 'Luyện thi',
-        },
-        {
-            key: '/app/my-exams',
-            icon: <BookOutlined />,
-            label: 'Bài thi của tôi',
-        },
-        {
-            key: '/app/dictation',
-            icon: <CustomerServiceOutlined />,
-            label: 'Chép chính tả',
-        },
-        {
-            key: '/app/flashcards',
-            icon: <ThunderboltOutlined />,
-            label: 'Flashcard Từ vựng',
-        },
-        {
-            key: '/app/progress',
-            icon: <RiseOutlined />,
-            label: 'Tiến trình học',
-        },
-        {
-            key: '/app/leaderboard',
-            icon: <TrophyOutlined />,
-            label: 'Bảng xếp hạng',
-        },
-        {
-            key: '/app/news',
-            icon: <GlobalOutlined />,
-            label: 'Tin tức thế giới',
-        },
-    ];
-
-    const sidebarToggleButton = (
-        <Button
-            type="text"
-            aria-label={collapsed ? 'Mở sidebar' : 'Thu sidebar'}
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            style={{
-                fontSize: 16,
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                color: '#334155',
-                background: '#fff',
-                border: '1px solid #e2e8f0',
-                boxShadow: '0 8px 22px rgba(15, 23, 42, 0.08)',
-            }}
-        />
+    const compact = collapsed && !isMobile;
+    const home = location.pathname.replace(/\/$/, '') === '/app';
+    const fullPage = home || /^\/app\/(progress|leaderboard|dictation|flashcards)\/?$/.test(location.pathname);
+    const session = location.pathname.startsWith('/app/sessions/');
+    const current = navigation.flatMap(group => group.items).find(({ path }) =>
+        location.pathname === path || (path !== '/app' && location.pathname.startsWith(path + '/')) ||
+        (path === '/app/flashcards' && location.pathname.startsWith('/flashcards')) ||
+        (session && path === '/app/my-exams')
     );
+    const title = home ? 'Trang chủ' : current?.label ?? 'Hồ sơ cá nhân';
+    const toggleLabel = collapsed ? 'Mở điều hướng' : 'Thu gọn điều hướng';
 
     return (
-        <Layout style={{ minHeight: '100vh' }}>
+        <Layout className="learner-shell">
             <ResponsiveSidebar isMobile={isMobile} collapsed={collapsed} setCollapsed={setCollapsed} collapsedWidth={72}>
-                <div style={{
-                    height: 64,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 10,
-                    borderBottom: '1px solid #f0f0f0',
-                    padding: '0 16px',
-                    flexShrink: 0,
-                    position: 'relative',
-                }}>
-                    <img
-                        src="/logo/Logo.png"
-                        alt="English4U"
-                        style={{ width: 36, height: 36, objectFit: 'contain' }}
-                    />
-                    {!collapsed && (
-                        <span style={{
-                            fontSize: '1.25rem',
-                            fontWeight: 800,
-                            background: 'linear-gradient(135deg, #137dc5, #7c3aed)',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            whiteSpace: 'nowrap',
-                        }}>
-                            English4U
-                        </span>
-                    )}
-
-                </div>
-
-                <div style={{ height: 'calc(100vh - 136px)', overflowY: 'auto', overflowX: 'hidden', paddingBottom: 16 }}>
-                    {!collapsed && (
-                        <div style={{
-                            margin: '16px 16px 8px',
-                            padding: '14px 16px',
-                            background: streakMeta.background,
-                            border: `1px solid ${streakMeta.borderColor}`,
-                            borderRadius: 14,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 12,
-                            boxShadow: streakMeta.shadow,
-                        }}>
-                            <div style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 10,
-                                background: streakMeta.iconBackground,
-                                color: streakMeta.iconColor,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: streakCount >= 14 ? 19 : 16,
-                                boxShadow: streakCount > 0 ? `0 10px 18px ${streakMeta.accent}33` : undefined,
-                            }}>
-                                {streakMeta.icon}
-                            </div>
-                            <div>
-                                <Text strong style={{ fontSize: 13, display: 'block', lineHeight: 1.3, color: '#0f172a' }}>
-                                    {streakMeta.title}
-                                </Text>
-                                <Text style={{ fontSize: 11, color: '#64748b' }}>{streakMeta.description}</Text>
-                            </div>
-                        </div>
-                    )}
-
-                    <Menu
-                        mode="inline"
-                        selectedKeys={[location.pathname.startsWith('/app/flashcards') ? '/app/flashcards' : location.pathname]}
-                        items={sidebarItems}
-                        onClick={({ key }) => {
-                            if (isMobile) setCollapsed(true);
-                            if (location.pathname === key) {
-                                void queryClient.invalidateQueries();
-                            } else {
-                                navigate(key);
-                            }
-                        }}
-                        style={{
-                            borderRight: 0,
-                            marginTop: 8,
-                            fontWeight: 500,
-                        }}
-                    />
-                </div>
-
-                {(!isMobile || !collapsed) && (
-                    <div
-                        style={{
-                            position: 'absolute',
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            height: 72,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: 0,
-                            borderTop: '1px solid #f1f5f9',
-                            background: 'rgba(255, 255, 255, 0.96)',
-                        }}
-                    >
-                        {sidebarToggleButton}
+                <div className={compact ? 'learner-nav compact' : 'learner-nav'}>
+                    <div className="learner-brand">
+                        <Link to="/app" aria-label="English4U – Trang chủ" onClick={() => { if (isMobile) setCollapsed(true); }}>
+                            <img src="/logo/Logo.png" width="36" height="36" alt="" />
+                            {!compact && <span>English<b>4U</b></span>}
+                        </Link>
+                        {isMobile && <Button type="text" aria-label="Đóng điều hướng" icon={<CloseOutlined />} onClick={() => setCollapsed(true)} />}
                     </div>
-                )}
+                    <nav aria-label="Điều hướng học viên">
+                        {navigation.map(group => (
+                            <div className="learner-group" key={group.label}>
+                                {!compact && <p>{group.label}</p>}
+                                {group.items.map(({ path, label, icon: Icon }) => (
+                                    <Tooltip key={path} placement="right" title={compact ? label : null}>
+                                        <Link to={path} aria-label={label}
+                                            aria-current={current?.path === path || (home && path === '/app') ? 'page' : undefined}
+                                            onClick={() => {
+                                                if (isMobile) setCollapsed(true);
+                                                if (location.pathname === path) void queryClient.invalidateQueries();
+                                            }}>
+                                            <Icon />{!compact && label}
+                                        </Link>
+                                    </Tooltip>
+                                ))}
+                            </div>
+                        ))}
+                    </nav>
+                    <Tooltip placement="right" title={compact ? streakMeta.title : streakMeta.description}>
+                        <Link className="learner-streak" to="/app/progress" aria-label={streakMeta.title}
+                            onClick={() => { if (isMobile) setCollapsed(true); }}>
+                            <FireFilled />
+                            {!compact && <span>Chuỗi học {streakCount} ngày
+                                <small>Kỷ lục {profile?.gamification.longestStreakCount ?? 0} ngày</small>
+                            </span>}
+                        </Link>
+                    </Tooltip>
+                </div>
             </ResponsiveSidebar>
-
-            <Layout style={{
-                marginLeft: isMobile ? 0 : collapsed ? 72 : 260,
-                transition: 'margin-left 0.2s',
-                minHeight: '100vh',
-            }}>
-                <div style={{
-                    height: 64,
-                    padding: isMobile ? '0 12px' : '0 24px',
-                    background: colorBgContainer,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    borderBottom: '1px solid #f0f0f0',
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 1000,
-                }}>
-                    {isMobile && collapsed && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                            {sidebarToggleButton}
-                        </div>
-                    )}
-
-                    <div
-                        id="client-page-header-slot"
-                        style={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'flex-end',
-                            overflow: 'hidden',
-                            height: '100%',
-                        }}
-                    />
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 16, flexShrink: 0 }}>
-                        {/* Nút Báo lỗi (Pill button with badge & icon) */}
-                        <button
-                            type="button"
-                            onClick={() => setIsFeedbackModalOpen(true)}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 8,
-                                padding: '5px 14px 5px 8px',
-                                borderRadius: 9999,
-                                background: '#0f172a',
-                                border: '1px solid #1e293b',
-                                color: '#ffffff',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease',
-                                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.transform = 'translateY(-1px)';
-                                e.currentTarget.style.borderColor = '#f97316';
-                                e.currentTarget.style.boxShadow = '0 4px 14px rgba(249, 115, 22, 0.25)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.transform = 'translateY(0)';
-                                e.currentTarget.style.borderColor = '#1e293b';
-                                e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.15)';
-                            }}
-                            title="Gửi phản hồi & Báo lỗi"
-                        >
-                            <div style={{ position: 'relative', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="3" y="6" width="18" height="14" rx="4" fill="#1e293b" stroke="#f97316" strokeWidth="1.5"/>
-                                    <path d="M7 6V3M17 6V3" stroke="#f97316" strokeWidth="1.5" strokeLinecap="round"/>
-                                    <circle cx="8.5" cy="12.5" r="1.5" fill="#f97316"/>
-                                    <circle cx="15.5" cy="12.5" r="1.5" fill="#f97316"/>
-                                    <path d="M10.5 15.5C11 16 13 16 13.5 15.5" stroke="#f97316" strokeWidth="1.5" strokeLinecap="round"/>
-                                </svg>
-                                <span
-                                    style={{
-                                        position: 'absolute',
-                                        top: -3,
-                                        right: -3,
-                                        width: 13,
-                                        height: 13,
-                                        borderRadius: '50%',
-                                        background: '#f97316',
-                                        color: '#ffffff',
-                                        fontSize: 9,
-                                        fontWeight: 900,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        boxShadow: '0 0 8px rgba(249, 115, 22, 0.8)',
-                                        border: '1.5px solid #0f172a',
-                                    }}
-                                >
-                                    !
-                                </span>
-                            </div>
-                            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.01em', color: '#f8fafc' }}>
-                                Báo lỗi
-                            </span>
-                        </button>
-                        <Popover
-                            trigger="click"
-                            placement="bottomRight"
-                            open={isNotificationOpen}
-                            onOpenChange={setIsNotificationOpen}
-                            content={notificationPopoverContent}
-                        >
-                            <Badge
-                                count={clientNotificationStats?.unread ?? 0}
-                                size="small"
-                                className={isBellRinging ? 'bell-badge-pulse' : ''}
-                            >
-                                <Button
-                                    type="text"
-                                    icon={<BellOutlined className={isBellRinging ? 'bell-ringing-active' : ''} />}
-                                    style={{ fontSize: 16 }}
-                                />
+            <Layout className="learner-workspace" style={{ marginLeft: isMobile ? 0 : collapsed ? 72 : 260 }}>
+                <header className={'learner-toolbar' + (session ? ' session' : '')}>
+                    <button type="button" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+                        {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                    </button>
+                    {!session && <strong>{title}</strong>}
+                    <div id="client-page-header-slot" />
+                    <button type="button" className="learner-report" aria-label="Báo lỗi" onClick={() => setIsFeedbackDrawerOpen(true)}>
+                        <BugOutlined /><span>Báo lỗi</span>
+                    </button>
+                    <Popover trigger="click" placement={isMobile ? 'bottom' : 'bottomRight'} open={isNotificationOpen}
+                        onOpenChange={setIsNotificationOpen} content={notificationPopoverContent}>
+                        <button type="button" aria-label={`Thông báo, ${clientNotificationStats?.unread ?? 0} chưa đọc`}>
+                            <Badge count={clientNotificationStats?.unread ?? 0} size="small"
+                                className={isBellRinging ? 'bell-badge-pulse' : ''}>
+                                <BellOutlined className={isBellRinging ? 'bell-ringing-active' : ''} />
                             </Badge>
-                        </Popover>
-
-                        <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                cursor: 'pointer',
-                                padding: '4px 12px 4px 4px',
-                                borderRadius: 100,
-                                background: '#f8fafc',
-                                border: '1px solid #f0f0f0',
-                                transition: 'all 0.2s',
-                            }}>
-                                <Avatar
-                                    size={32}
-                                    src={profile?.avatarUrl}
-                                    style={{ backgroundColor: '#137dc5' }}
-                                >
-                                    {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                                </Avatar>
-                                <span hidden={isMobile} style={{ fontWeight: 600, fontSize: 13, color: '#334155' }}>
-                                    {profile?.displayName || 'Học viên'}
-                                </span>
-                            </div>
-                        </Dropdown>
-                    </div>
-                </div>
-
-                <Content style={{
+                        </button>
+                    </Popover>
+                    <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
+                        <button className="learner-account" type="button" aria-label="Tài khoản">
+                            <Avatar size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }}>
+                                {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
+                            </Avatar>
+                            <strong>{profile?.displayName || 'Học viên'}</strong>
+                            <DownOutlined />
+                        </button>
+                    </Dropdown>
+                </header>
+                <Content className={fullPage ? 'learner-home' : undefined} style={fullPage ? undefined : {
                     margin: isExamRunner ? 0 : isMobile ? 8 : 24,
                     padding: isExamRunner ? 0 : isMobile ? 8 : 24,
                     minHeight: 280,
@@ -618,9 +403,9 @@ export const ClientLayout: React.FC = () => {
                     <Outlet />
                 </Content>
             </Layout>
-            <FeedbackModal
-                open={isFeedbackModalOpen}
-                onClose={() => setIsFeedbackModalOpen(false)}
+            <FeedbackDrawer
+                open={isFeedbackDrawerOpen}
+                onClose={() => setIsFeedbackDrawerOpen(false)}
             />
         </Layout>
     );

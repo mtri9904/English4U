@@ -1,131 +1,38 @@
-import React from 'react';
-import { Avatar, Button, Space, Tag, Typography } from 'antd';
-import { PlayCircleOutlined, RocketOutlined } from '@ant-design/icons';
-import { motion } from 'framer-motion';
-import { statusLabelMap } from '../../constants/client.constants';
-import { fadeIn } from '../../utils/client.utils';
+import { ArrowRightOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
 import { getSessionRunnerPath } from '@/features/exam-taking';
-import type { PracticeSessionListItemDto } from '@/features/exam-taking';
-import type { ClientDashboardActiveSessionDto } from '../../types/dashboard.types';
+import { skillMeta } from '../../constants/client.constants';
+import type { ClientDashboardDto } from '../../types/dashboard.types';
+import { getSkillKey } from '../../utils/client.utils';
 
-const { Title, Paragraph, Text } = Typography;
-
-export interface WeakestSkillInfo {
-    skill: string;
-    label: string;
-    averageBand: number | null;
+interface Props extends Pick<ClientDashboardDto, 'activeSession' | 'weakestSkill'> {
+    name: string;
 }
 
-export interface StreakDisplayMetaInfo {
-    accent: string;
-    borderColor: string;
-    background: string;
-    iconBackground: string;
-    iconColor: string;
-    icon: React.ReactNode;
-    shortTitle: string;
-}
+export function DashboardHeroBanner({ name, activeSession, weakestSkill }: Props) {
+    const skill = weakestSkill ? getSkillKey(weakestSkill) : null;
+    const path = activeSession
+        ? getSessionRunnerPath(activeSession.sessionId, activeSession.skillType)
+        : skill ? '/app/practice?skill=' + skill : '/app/practice';
 
-export interface DashboardHeroBannerProps {
-    profile?: {
-        avatarUrl?: string | null;
-        displayName?: string | null;
-    } | null;
-    firstName: string;
-    streakMeta: StreakDisplayMetaInfo;
-    longestStreak: number;
-    activeSession: ClientDashboardActiveSessionDto | PracticeSessionListItemDto | null;
-    weakestSkill: WeakestSkillInfo | null;
-    onNavigate: (path: string) => void;
-}
-
-export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
-    profile,
-    firstName,
-    streakMeta,
-    longestStreak,
-    activeSession,
-    weakestSkill,
-    onNavigate,
-}) => {
     return (
-        <motion.section className="dashboard-hero glass-card" {...fadeIn(0)}>
-            <div className="hero-main">
-                <div className="hero-copy">
-                    <Space size={12} align="center" wrap>
-                        <Avatar size={48} src={profile?.avatarUrl} className="hero-avatar">
-                            {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                        </Avatar>
-                        <div>
-                            <Text className="eyebrow">Welcome back, {firstName}</Text>
-                            <Title level={2} className="hero-title">
-                                Giữ nhịp học tập hôm nay
-                            </Title>
-                        </div>
-                    </Space>
-
-                    <div className="hero-tags">
-                        <Tag
-                            className="streak-pill"
-                            style={{
-                                color: streakMeta.accent,
-                                borderColor: streakMeta.borderColor,
-                                background: streakMeta.background,
-                            }}
-                        >
-                            <span
-                                className="streak-pill-icon"
-                                style={{
-                                    background: streakMeta.iconBackground,
-                                    color: streakMeta.iconColor,
-                                }}
-                            >
-                                {streakMeta.icon}
-                            </span>
-                            {streakMeta.shortTitle}
-                        </Tag>
-                        <Tag className="soft-pill">Kỷ lục {longestStreak} ngày</Tag>
-                    </div>
-
-                    <Paragraph className="hero-desc">
-                        Dashboard tập trung vào điểm hiện tại, kỹ năng yếu nhất và nhiệm vụ nên làm tiếp theo.
-                    </Paragraph>
-                </div>
-
-                <div className="hero-action">
-                    <Text className="eyebrow">Today's Focus</Text>
-                    <Title level={4} className="focus-title">
-                        {activeSession
-                            ? activeSession.examTitle
-                            : weakestSkill
-                              ? `Luyện ${weakestSkill.label}`
-                              : 'Bắt đầu bài luyện đầu tiên'}
-                    </Title>
-                    <Text className="focus-note">
-                        {activeSession
-                            ? `${activeSession.answeredQuestions}/${activeSession.totalQuestions} câu - ${statusLabelMap[activeSession.status] ?? activeSession.status}`
-                            : weakestSkill
-                              ? `Điểm trung bình ${weakestSkill.averageBand != null && weakestSkill.averageBand > 0 ? weakestSkill.averageBand.toFixed(1) : '–'}`
-                              : 'Hoàn thành 1 task để duy trì chuỗi học streak.'}
-                    </Text>
-                    <Button
-                        type="primary"
-                        size="large"
-                        icon={activeSession ? <PlayCircleOutlined /> : <RocketOutlined />}
-                        onClick={() => {
-                            if (activeSession) {
-                                onNavigate(getSessionRunnerPath(activeSession.sessionId, activeSession.skillType));
-                                return;
-                            }
-
-                            onNavigate(`/app/practice${weakestSkill ? `?skill=${weakestSkill.skill}` : ''}`);
-                        }}
-                    >
-                        {activeSession ? 'Tiếp tục bài' : 'Luyện ngay'}
-                    </Button>
-                </div>
+        <section className="study-welcome">
+            <img src="/images/summit.svg" alt="" />
+            <div>
+                <h1>Chào <span>{name}!</span></h1>
+                {activeSession ? (
+                    <p><strong>{activeSession.examTitle}</strong><br />
+                        Đã trả lời {activeSession.answeredQuestions}/{activeSession.totalQuestions} câu
+                    </p>
+                ) : (
+                    <p>{skill ? `Hôm nay, hãy luyện thêm ${skillMeta[skill].label} để cải thiện điểm trung bình.`
+                        : 'Chọn một bài luyện IELTS để bắt đầu buổi học hôm nay.'}</p>
+                )}
+                <Link to={path}>
+                    {activeSession ? 'Tiếp tục làm bài' : skill ? 'Luyện ' + skillMeta[skill].label : 'Chọn bài luyện'}
+                    <ArrowRightOutlined />
+                </Link>
             </div>
-        </motion.section>
+        </section>
     );
-};
-
+}

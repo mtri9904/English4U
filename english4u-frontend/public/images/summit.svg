@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 270" fill="none">
+  <circle cx="287" cy="126" r="79" fill="#ffda82"/>
+  <path fill="#fff" opacity=".85" d="M69 100q7-14 26-12 9-20 30-12 26-41 57 0 23-3 30 12 16-2 25 12ZM328 73q7-13 23-12 13-34 44-13 18-6 25 10 17 0 24 15Z"/>
+  <path stroke="#548cd4" stroke-width="2.5" stroke-linecap="round" d="M200 44q8 0 12 6 2-7 10-9m-34 22q5 0 8 4 2-5 7-6"/>
+  <path fill="#9ec7f9" d="m0 270 142-132 49 33 39-51 87 61 95-78 18 13v154Z"/>
+  <path fill="#619ce6" d="m45 270 144-114 115 27 126-53v140Z"/>
+  <path stroke="#183c74" stroke-width="4" d="M287 93V25"/>
+  <path fill="#fa5746" d="M289 24q18-8 36 0t35 1l-11 14 11 14q-18 8-35-1t-36 0Z"/>
+  <path fill="#3171d0" d="m86 270 85-63L287 85l143 169v16Z"/>
+  <path fill="#1a4fa8" d="m287 85 22 77-10 20 62 88h69v-16Z"/>
+  <path fill="#fff" d="m218 158 69-73 59 70-41-17-14 16-23-17-22 23 4-17Z"/>
+  <path fill="#d2e9ff" d="m287 85 59 70-41-17Z"/>
+  <path fill="#174796" d="M0 270q118-81 210-36t220-59v95H0Z"/>
+  <path fill="#113978" d="M54 270q66-5 159-41t217 20v21Z"/>
+  <path fill="#ffd071" d="M185 270q-1-18 81-32t10-23q-55-8-3-22-35 13 16 17 80 11-7 31-62 14-50 29Z"/>
+  <defs><path id="pine" fill="#102f66" d="m0 0-11 26h5l-11 21h8l-14 25h19v12h8V72h19L9 47h8L6 26h5Z"/></defs>
+  <use href="#pine" x="392" y="145"/><use href="#pine" x="423" y="169"/>
+  <use href="#pine" x="124" y="174"/><use href="#pine" x="86" y="198"/>
+</svg>

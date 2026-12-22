@@ -1,43 +1,27 @@
-import React from 'react';
-import { Typography } from 'antd';
-import { motion } from 'framer-motion';
-import { cardMotion } from '../../constants/client.constants';
-import { fadeIn } from '../../utils/client.utils';
+import { ClockCircleOutlined, FileDoneOutlined, TrophyOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import { WEEKLY_GOAL } from '../../constants/client.constants';
+import type { ClientDashboardSummaryDto } from '../../types/dashboard.types';
+import { formatMinutes } from '../../utils/client.utils';
 
-const { Text } = Typography;
-
-export interface DashboardSummaryItem {
-    label: string;
-    value: string | number;
-    detail: string;
-    icon: React.ReactNode;
-    color: string;
-}
-
-export interface DashboardSummaryStripProps {
-    summaryItems: DashboardSummaryItem[];
-}
-
-export const DashboardSummaryStrip: React.FC<DashboardSummaryStripProps> = ({ summaryItems }) => {
+export function DashboardSummaryStrip({ summary }: { summary: ClientDashboardSummaryDto }) {
+    const { completedThisWeek, weeklyGoal, completedCount, totalMinutes, bestBand, uniqueExamCount } = summary;
+    const goal = weeklyGoal > 0 ? weeklyGoal : WEEKLY_GOAL;
     return (
-        <section className="summary-strip">
-            {summaryItems.map((item, index) => (
-                <motion.div
-                    key={item.label}
-                    className="summary-card glass-card"
-                    {...fadeIn(0.04 + index * 0.03)}
-                    {...cardMotion}
-                >
-                    <div className="summary-icon" style={{ color: item.color, background: `${item.color}12` }}>
-                        {item.icon}
-                    </div>
-                    <div>
-                        <Text className="summary-label">{item.label}</Text>
-                        <div className="summary-value">{item.value}</div>
-                        <Text className="summary-detail">{item.detail}</Text>
-                    </div>
-                </motion.div>
-            ))}
+        <section className="study-block study-summary">
+            <div className="study-head">
+                <h2>Mục tiêu tuần</h2>
+                <Link to="/app/progress">Tiến trình</Link>
+            </div>
+            <div className="study-goal">
+                <strong>{completedThisWeek}/{goal} bài</strong>
+                <progress value={Math.min(completedThisWeek, goal)} max={goal} aria-label="Số bài đã hoàn thành tuần này" />
+            </div>
+            <dl>
+                <div><dt><ClockCircleOutlined />Thời gian luyện</dt><dd>{formatMinutes(totalMinutes)}</dd></div>
+                <div><dt><FileDoneOutlined />Bài hoàn thành</dt><dd>{completedCount} bài · {uniqueExamCount} đề</dd></div>
+                <div><dt><TrophyOutlined />Điểm cao nhất</dt><dd>{bestBand != null ? bestBand.toFixed(1) : 'Chưa có'}</dd></div>
+            </dl>
         </section>
     );
-};
+}

@@ -1,8 +1,7 @@
-import React from 'react';
-import { Row, Col, Typography, Tag } from 'antd';
-import { motion } from 'framer-motion';
-
-const { Title, Text } = Typography;
+import { Collapse } from 'antd';
+import { Link } from 'react-router-dom';
+import { ArrowRightOutlined } from '@ant-design/icons';
+import type React from 'react';
 
 export interface SkillAnalyticItem {
     key: string;
@@ -21,58 +20,24 @@ interface ProgressSkillBreakdownProps {
     skillAnalytics: SkillAnalyticItem[];
 }
 
-export const ProgressSkillBreakdown: React.FC<ProgressSkillBreakdownProps> = ({ skillAnalytics }) => {
+export function ProgressSkillBreakdown({ skillAnalytics }: ProgressSkillBreakdownProps) {
     return (
-        <motion.section
-            className="section-panel flex-panel"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.15 }}
-        >
-            <div className="section-title-wrap">
-                <Text className="eyebrow">Skill breakdown</Text>
-                <Title level={3} className="section-main-title">Đánh Giá & Lời Khuyên Theo Kỹ Năng</Title>
-            </div>
-            <Row gutter={[20, 20]}>
-                {skillAnalytics.map((skill) => (
-                    <Col xs={24} md={12} key={skill.key}>
-                        <div className="skill-analysis-card glass-card">
-                            <div className="card-top">
-                                <div className="skill-icon-wrap" style={{ color: skill.color, background: skill.tint }}>
-                                    {skill.icon}
-                                </div>
-                                <div className="skill-info">
-                                    <Title level={4} className="skill-name">{skill.label}</Title>
-                                    <Text className="skill-attempts">{skill.attempts} lần thử</Text>
-                                </div>
-                                <div className="skill-scores">
-                                    <div className="score-item">
-                                        <span className="score-val">{skill.avgScore !== null ? skill.avgScore.toFixed(1) : '-'}</span>
-                                        <span className="score-lbl">TB Band</span>
-                                    </div>
-                                    <div className="score-divider" />
-                                    <div className="score-item">
-                                        <span className="score-val">{skill.bestScore !== null ? skill.bestScore.toFixed(1) : '-'}</span>
-                                        <span className="score-lbl">Tốt nhất</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {skill.extraMetric && (
-                                <div className="skill-extra-metric">
-                                    <Tag color="geekblue" className="metric-tag">{skill.extraMetric}</Tag>
-                                </div>
-                            )}
-
-                            <div className="advice-box">
-                                <div className="advice-header">Trợ lý AI khuyên học:</div>
-                                <div className="advice-text">{skill.advice}</div>
-                            </div>
-                        </div>
-                    </Col>
-                ))}
-            </Row>
-        </motion.section>
+        <section className="ach-panel">
+            <div className="ach-head"><div><h2>Điểm từng kỹ năng</h2><p>Chọn kỹ năng để xem nhận xét</p></div></div>
+            <Collapse ghost accordion expandIconPosition="end" items={skillAnalytics.map(skill => ({
+                key: skill.key,
+                label: <div className="ach-skill">
+                    <span style={{ color: skill.color, background: skill.tint }}>{skill.icon}</span>
+                    <div>{skill.label}<small>{skill.attempts} lượt luyện</small></div>
+                    <strong>{skill.avgScore?.toFixed(1) ?? '—'}</strong>
+                </div>,
+                children: <div className="ach-advice">
+                    <b>Cao nhất {skill.bestScore?.toFixed(1) ?? '—'}</b>
+                    {skill.extraMetric && <p>{skill.extraMetric}</p>}
+                    <p>{skill.advice}</p>
+                    <Link to={'/app/practice?skill=' + skill.key}>Luyện {skill.label} <ArrowRightOutlined /></Link>
+                </div>,
+            }))} />
+        </section>
     );
-};
-
+}
