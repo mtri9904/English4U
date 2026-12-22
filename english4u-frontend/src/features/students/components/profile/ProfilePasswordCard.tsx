@@ -1,10 +1,7 @@
-import React from 'react';
-import { Button, Card, Col, Form, Input, Row, Typography } from 'antd';
-import { LockOutlined } from '@ant-design/icons';
-import { motion } from 'framer-motion';
-import { fadeUp } from '../../utils/student.utils';
-
-const { Title, Text } = Typography;
+import { useState } from 'react';
+import { Button, Col, Form, Input, Row } from 'antd';
+import { LockOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { AppDrawer } from '@/components/AppDrawer';
 
 export interface PasswordFormValues {
     oldPassword: string;
@@ -14,7 +11,7 @@ export interface PasswordFormValues {
 
 export interface ProfilePasswordCardProps {
     isChanging: boolean;
-    onChangePassword: (values: { oldPassword: string; newPassword: string }) => Promise<void>;
+    onChangePassword: (values: { oldPassword: string; newPassword: string }) => Promise<boolean>;
 }
 
 export const ProfilePasswordCard: React.FC<ProfilePasswordCardProps> = ({
@@ -23,27 +20,21 @@ export const ProfilePasswordCard: React.FC<ProfilePasswordCardProps> = ({
 }) => {
     const [form] = Form.useForm<PasswordFormValues>();
 
-    const handleSubmit = async (values: PasswordFormValues) => {
-        await onChangePassword({
-            oldPassword: values.oldPassword,
-            newPassword: values.newPassword,
-        });
-        form.resetFields();
+    const [open, setOpen] = useState(false);
+    const handleSubmit = async ({ oldPassword, newPassword }: PasswordFormValues) => {
+        if (await onChangePassword({ oldPassword, newPassword })) setOpen(false);
     };
 
     return (
-        <motion.div {...fadeUp(0.18)}>
-            <Card
-                bordered={false}
-                style={{ borderRadius: 24 }}
-                styles={{ body: { padding: 28 } }}
-            >
-                <div style={{ marginBottom: 22 }}>
-                    <Title level={4} style={{ margin: 0 }}>Bảo mật tài khoản</Title>
-                    <Text style={{ color: '#64748b' }}>Đổi mật khẩu để bảo vệ tài khoản học tập của bạn.</Text>
-                </div>
-
-                <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        <section className="profile-panel profile-actions">
+            <h2><SafetyCertificateOutlined /> Bảo mật</h2>
+            <Button icon={<LockOutlined />} onClick={() => setOpen(true)}>Đổi mật khẩu</Button>
+            <AppDrawer title="Đổi mật khẩu" open={open} onClose={() => setOpen(false)} destroyOnHidden
+                footer={<>
+                    <Button onClick={() => setOpen(false)}>Hủy</Button>
+                    <Button type="primary" form="profile-password" htmlType="submit" loading={isChanging}>Đổi mật khẩu</Button>
+                </>}>
+                <Form id="profile-password" preserve={false} size="large" form={form} layout="vertical" onFinish={handleSubmit}>
                     <Form.Item
                         name="oldPassword"
                         label="Mật khẩu hiện tại"
@@ -84,16 +75,8 @@ export const ProfilePasswordCard: React.FC<ProfilePasswordCardProps> = ({
                         </Col>
                     </Row>
 
-                    <Button
-                        htmlType="submit"
-                        loading={isChanging}
-                        style={{ height: 42, paddingInline: 22, borderRadius: 12 }}
-                    >
-                        Đổi mật khẩu
-                    </Button>
                 </Form>
-            </Card>
-        </motion.div>
+            </AppDrawer>
+        </section>
     );
 };
-

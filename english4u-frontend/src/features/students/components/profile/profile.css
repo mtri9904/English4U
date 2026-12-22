@@ -1,0 +1,71 @@
+.learner-profile {
+    --ink: #101f3d;
+    --muted: #526681;
+    --blue: #1756c9;
+    --edge: #dfe7f2;
+    max-width: 1280px;
+    margin: auto;
+    padding: clamp(16px, 3cqw, 36px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(315px, 1fr);
+    gap: 22px;
+    color: var(--ink);
+    font: 15px/1.5 var(--font-sans);
+}
+.profile-column { display: flex; flex-direction: column; min-width: 0; gap: 20px; }
+.profile-cover {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: clamp(22px, 3cqw, 36px);
+    background: radial-gradient(circle at 89% 146%, #acd2ff 0 18%, #c5e0ff 18.1% 26%, transparent 26.1%), linear-gradient(105deg,#e7f3ff,#d4e8ff);
+    border-radius: 20px;
+}
+.profile-photo { display: block; position: relative; border-radius: 50%; background: white; padding: 4px; cursor: pointer; }
+.profile-photo .ant-avatar { background: #e7efff; color: var(--blue); }
+.profile-photo > .anticon { position: absolute; right: 0; bottom: 0; background: var(--blue); color: white; border: 3px solid white; border-radius: 50%; padding: 7px; font-size: 16px; }
+.profile-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.profile-cover h1 { margin: 0; font-size: clamp(24px, 3cqw, 36px); font-weight: 780; line-height: 1.2; letter-spacing: -.04em; }
+.profile-cover p { margin: 6px 0 2px; color: #254576; font-weight: 600; }
+.learner-profile small { color: var(--muted); font-size: 13px; font-weight: 450; }
+.profile-panel { background: white; padding: clamp(18px, 2.2cqw, 28px); border-radius: 18px; border: 1px solid var(--edge); }
+.profile-panel h2 { margin: 0; font-size: 20px; font-weight: 730; letter-spacing: -.03em; }
+.profile-panel h2 .anticon { color: var(--blue); margin-right: 6px; }
+.profile-panel form { margin-top: 20px; }
+.profile-panel .ant-form-item { margin-bottom: 20px; }
+.profile-panel .ant-form-item label { font-weight: 600; }
+.profile-panel .ant-input-prefix { margin-inline-end: 9px; }
+.profile-panel .ant-input-affix-wrapper, .profile-panel .ant-select { font-size: 15px; }
+.profile-panel .ant-input[disabled] { color: var(--muted); }
+.profile-actions, .profile-stats > div, .profile-stats dt { display: flex; align-items: center; gap: 10px; }
+.profile-actions, .profile-stats > div { justify-content: space-between; flex-wrap: wrap; }
+.profile-actions .ant-btn { font-weight: 600; }
+.profile-panel a { color: var(--blue); font-size: 14px; font-weight: 600; }
+.profile-stats { margin: 14px 0 18px; padding-bottom: 10px; border-bottom: 1px solid var(--edge); }
+.profile-stats > div { padding: 10px 0; font-size: 14px; }
+.profile-stats dt { color: var(--muted); }
+.profile-stats dt .anticon { font-size: 17px; color: var(--blue); }
+.profile-stats dd { font-weight: 700; margin: 0; }
+.profile-streak { background: #fff6e6; border-color: #ffebc5; }
+.profile-streak h2 .anticon { color: #db5906; }
+.profile-streak p { margin: 10px 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; color: #874308; }
+.profile-streak strong { font-size: 28px; font-weight: 760; }
+.profile-panel .profile-result { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 12px; padding: 16px 0; color: var(--ink); }
+.profile-result + .profile-result { border-top: 1px solid var(--edge); }
+.profile-result > span:first-child { padding: 9px; font-size: 18px; border-radius: 10px; }
+.profile-result strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile-result:hover strong { color: var(--blue); }
+.learner-profile :is(a,button):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+@container (max-width: 870px) {
+    .learner-profile { grid-template-columns: minmax(0,1fr); gap: 16px; }
+}
+@container (max-width: 560px) {
+    .profile-cover { flex-wrap: wrap; gap: 14px; padding: 16px; }
+    .profile-cover .ant-btn { width: 100%; }
+    .profile-cover h1 { font-size: 21px; }
+    .profile-cover p { font-size: 13px; }
+    .profile-panel h2 { font-size: 18px; }
+    .profile-actions .ant-btn { padding-inline: 10px; font-size: 14px; }
+    .profile-panel .profile-result { gap: 7px; }
+}

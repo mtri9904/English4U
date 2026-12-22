@@ -1,4 +1,5 @@
-import { Col, Row, message } from 'antd';
+import '../components/profile/profile.css';
+import { message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
 import {
@@ -13,7 +14,6 @@ import {
     ProfileEditFormCard,
     ProfilePasswordCard,
     ProfileStreakCard,
-    ProfileRecentActivitiesCard,
     type ProfileFormValues,
 } from '../components/profile';
 
@@ -66,8 +66,10 @@ export const ClientProfilePage = () => {
         try {
             await changePasswordMutation.mutateAsync(values);
             message.success('Đổi mật khẩu thành công.');
+            return true;
         } catch (error: any) {
             message.error(error?.response?.data?.message || 'Không thể đổi mật khẩu.');
+            return false;
         }
     };
 
@@ -87,38 +89,16 @@ export const ClientProfilePage = () => {
     }
 
     return (
-        <div style={{ maxWidth: 1240, margin: '0 auto' }}>
-            <ProfileHeroHeader
-                profile={profile}
-                onAvatarUpload={handleAvatarUpload}
-                onNavigate={navigate}
-            />
-
-            <ProfileStatCards profile={profile} />
-
-            <Row gutter={[24, 24]}>
-                <Col xs={24} xl={14}>
-                    <ProfileEditFormCard
-                        profile={profile}
-                        isUpdating={updateProfileMutation.isPending}
-                        onUpdate={handleUpdateProfile}
-                    />
-
-                    <ProfilePasswordCard
-                        isChanging={changePasswordMutation.isPending}
-                        onChangePassword={handleChangePassword}
-                    />
-                </Col>
-
-                <Col xs={24} xl={10}>
-                    <ProfileStreakCard profile={profile} />
-
-                    <ProfileRecentActivitiesCard
-                        profile={profile}
-                        onNavigate={navigate}
-                    />
-                </Col>
-            </Row>
+        <div className="learner-profile">
+            <ProfileHeroHeader profile={profile} onAvatarUpload={handleAvatarUpload} onNavigate={navigate} />
+            <div className="profile-column">
+                <ProfileEditFormCard profile={profile} isUpdating={updateProfileMutation.isPending} onUpdate={handleUpdateProfile} />
+                <ProfilePasswordCard isChanging={changePasswordMutation.isPending} onChangePassword={handleChangePassword} />
+            </div>
+            <aside className="profile-column">
+                <ProfileStatCards profile={profile} />
+                <ProfileStreakCard profile={profile} />
+            </aside>
         </div>
     );
 };
