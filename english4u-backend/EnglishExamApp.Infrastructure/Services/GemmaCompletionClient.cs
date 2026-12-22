@@ -8,6 +8,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace EnglishExamApp.Infrastructure.Services;
 
+internal sealed class CompletionHttpException(int statusCode, string message) : InvalidOperationException(message)
+{
+    public int StatusCode { get; } = statusCode;
+}
+
 public interface IGemmaCompletionClient
 {
     Task<string> CompleteAsync(string prompt, CancellationToken cancellationToken);
@@ -100,7 +105,7 @@ public sealed class GemmaCompletionClient(
             if (!response.IsSuccessStatusCode)
             {
                 var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                throw new InvalidOperationException(
+                throw new CompletionHttpException((int)response.StatusCode,
                     $"LLM API request failed with status {(int)response.StatusCode}: {errorBody}");
             }
 

@@ -64,7 +64,7 @@ public class NewsController : ControllerBase
     }
 
     /// <summary>
-    /// Translate news paragraph into natural Vietnamese (Gemma 4 AI + 7-day Cache)
+    /// Return a stored translation or prioritize the paragraph in the shared worker queue.
     /// </summary>
     [HttpPost("translate")]
     [Authorize]
@@ -72,13 +72,30 @@ public class NewsController : ControllerBase
         [FromBody] EnglishExamApp.Application.DTOs.News.NewsTranslateRequestDto request,
         System.Threading.CancellationToken cancellationToken)
     {
-        if (request == null || string.IsNullOrWhiteSpace(request.Text))
+        if (request == null || string.IsNullOrWhiteSpace(request.Text) ||
+            string.IsNullOrWhiteSpace(request.ArticleId) || request.ParagraphIndex is null or < 1)
         {
             return BadRequest(new { message = "Nội dung cần dịch không được để trống." });
         }
 
         var result = await _newsService.TranslateParagraphAsync(request, cancellationToken);
+        if (result.Status == "pending")
+        {
+            Response.Headers.RetryAfter = "2";
+            return Accepted(result);
+        }
         return Ok(result);
+    }
+
+    [Authorize]
+    [HttpGet("translate/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult TranslationStatus(
+        [FromServices] EnglishExamApp.Infrastructure.Services.NewsTranslationQueue queue,
+        [FromQuery] string articleId, [FromQuery] string version, [FromQuery] int paragraphIndex)
+    {
+        var result = queue.Status(articleId, version, paragraphIndex);
+        return result.Status == "pending" ? Accepted(result) : Ok(result);
     }
 
     /// <summary>

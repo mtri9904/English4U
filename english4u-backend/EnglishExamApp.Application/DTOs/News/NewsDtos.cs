@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace EnglishExamApp.Application.DTOs.News;
 
-public class NewsArticleDto
+public record NewsArticleDto
 {
     public string Id { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
@@ -51,6 +51,8 @@ public class NewsTranslateRequestDto
 
 public class NewsTranslateResponseDto
 {
+    public string Version { get; set; } = string.Empty;
+    public string Status { get; set; } = "pending";
     public string TranslatedText { get; set; } = string.Empty;
     public bool IsCached { get; set; }
     public string ModelUsed { get; set; } = string.Empty;

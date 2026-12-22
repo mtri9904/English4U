@@ -97,6 +97,10 @@ builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
 builder.Services.AddHttpClient<IFlashcardService, FlashcardService>();
 builder.Services.AddHttpClient<IDictationService, DictationService>();
 builder.Services.AddHttpClient<INewsService, TheGuardianNewsService>();
+builder.Services.AddHttpClient("NewsGtx").RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddSingleton<NewsTranslationQueue>();
+builder.Services.AddHostedService<NewsTranslationWorker>();
 builder.Services.AddHostedService<NewsBackgroundSyncService>();
 builder.Services.AddSingleton<ITtsService, EdgeTtsService>();
 builder.Services.AddSingleton<IPdfGenerationProgressTracker, PdfGenerationProgressTracker>();

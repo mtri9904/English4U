@@ -24,6 +24,7 @@ public sealed class IdempotencyMiddleware(
     private static readonly string[] ExcludedPathPrefixes =
     [
         "/api/auth",
+        "/api/news/translate", // the queue coalesces work, but status changes after HTTP 202
         "/ws"
     ];
 

@@ -25,6 +25,9 @@ export const isTokenExpired = (): boolean => {
     }
 };
 
+// Public pages may offer optional tools to users with a refreshable session.
+export const hasSession = () => !isTokenExpired() || Boolean(localStorage.getItem('refreshToken'));
+
 const clearSession = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');

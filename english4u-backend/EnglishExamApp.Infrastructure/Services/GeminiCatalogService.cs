@@ -54,7 +54,19 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
         }
 
         // Apply Server-side filtering
-        var filtered = fullCatalog.Models.AsEnumerable();
+        // Only provider data is cached. Feature assignments can change between requests.
+        var features = _aiModelConfigService?.GetAllConfigurations().Features ?? Array.Empty<AiFeatureConfigDto>();
+        var assigned = fullCatalog.Models.Select(model =>
+        {
+            bool Matches(string id) => string.Equals(NormalizeModelId(id), NormalizeModelId(model.Id), StringComparison.OrdinalIgnoreCase);
+            return model with
+            {
+                ActiveFeatures = features.Where(f => Matches(f.PrimaryModel)).Select(f => f.Key).ToArray(),
+                FallbackFeatures = features.Where(f => !Matches(f.PrimaryModel) && f.FallbackModels.Any(Matches))
+                    .Select(f => f.Key).ToArray()
+            };
+        }).ToList();
+        var filtered = assigned.AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(request?.Category) && !string.Equals(request.Category, "all", StringComparison.OrdinalIgnoreCase))
         {
@@ -63,7 +75,7 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
 
         if (request?.OnlyInUse == true)
         {
-            filtered = filtered.Where(m => m.ActiveFeatures.Count > 0);
+            filtered = filtered.Where(m => m.ActiveFeatures.Count > 0 || m.FallbackFeatures.Count > 0);
         }
 
         if (!string.IsNullOrWhiteSpace(request?.Search))
@@ -92,7 +104,7 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
             TotalItems = totalItems,
             TotalPages = totalPages,
             Models = pagedModels,
-            AllModels = fullCatalog.Models
+            AllModels = assigned
         };
     }
 
@@ -112,9 +124,6 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
         var activeCopilotModel = _aiModelConfigService?.GetModel("reading_copilot")
             ?? _configuration["GeminiCopilot:Model"]?.Trim()
             ?? string.Empty;
-
-        var allFeatures = _aiModelConfigService?.GetAllConfigurations().Features
-            ?? Array.Empty<AiFeatureConfigDto>();
 
         // 1. Fetch available models from Google AI Studio / Generative Language API
         var models = await FetchGenerativeModelsAsync(apiKey, activeScoringModel, activeCopilotModel, cancellationToken);
@@ -136,17 +145,11 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
             var finalTpm = tpm != 0 ? (long?)tpm : m.Tpm;
             var finalRpd = rpd != 0 ? (long?)rpd : m.Rpd;
 
-            var activeFeatures = allFeatures
-                .Where(f => string.Equals(NormalizeModelId(f.PrimaryModel), normalizedId, StringComparison.OrdinalIgnoreCase))
-                .Select(f => f.Key)
-                .ToList();
-
             return m with
             {
                 Rpm = finalRpm,
                 Tpm = finalTpm,
-                Rpd = finalRpd,
-                ActiveFeatures = activeFeatures
+                Rpd = finalRpd
             };
         }).ToList();
 

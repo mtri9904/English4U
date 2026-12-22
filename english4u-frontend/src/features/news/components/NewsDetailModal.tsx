@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { hasSession } from '@/apis/axios.instance';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Modal, Spin, message } from 'antd';
 import { ClockCircleOutlined } from '@ant-design/icons';
 import type { NewsItem } from '../types/news.types';
@@ -85,27 +86,39 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
         handleSaveCard,
     } = useNewsFlashcardQuickAdd();
 
+    const pendingTranslations = useRef(new Map<number, AbortController>());
+    useEffect(() => {
+        const pending = pendingTranslations.current;
+        setTranslatedParagraphs({});
+        setTranslatingParagraphs({});
+        setOpenedParagraphs({});
+        return () => {
+            pending.forEach(controller => controller.abort());
+            pending.clear();
+        };
+    }, [open, displayItem]);
+
     // Fetch full article detail if needed
     useEffect(() => {
+        let active = true;
         if (open && item) {
             setFullArticle(item);
-            setTranslatedParagraphs({});
-            setTranslatingParagraphs({});
-            setOpenedParagraphs({});
+            setIsLoadingFull(false);
 
             if (!item.bodyHtml || item.bodyHtml.length < 300) {
                 setIsLoadingFull(true);
                 fetchArticleDetail(item.id)
                     .then((detail) => {
-                        if (detail) {
+                        if (active && detail) {
                             setFullArticle(detail);
                         }
                     })
                     .finally(() => {
-                        setIsLoadingFull(false);
+                        if (active) setIsLoadingFull(false);
                     });
             }
         }
+        return () => { active = false; };
     }, [open, item]);
 
     // Parse HTML content into structured segments (paragraphs, figures, etc.)
@@ -289,27 +302,38 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                 return;
             }
 
-            if (translatedParagraphs[pId]) {
-                setOpenedParagraphs((prev) => ({ ...prev, [pId]: true }));
+            if (!displayItem || pendingTranslations.current.has(pId)) return;
+            if (!hasSession()) {
+                message.info('Vui lòng đăng nhập để dịch đoạn văn.');
                 return;
             }
 
-            setTranslatingParagraphs((prev) => ({ ...prev, [pId]: true }));
+            const controller = new AbortController();
+            pendingTranslations.current.set(pId, controller);
+            setTranslatingParagraphs(prev => ({ ...prev, [pId]: true }));
             try {
-                const rawResult = await translateParagraph(text, displayItem?.id, pId);
-                const cleanResult = (rawResult || '')
-                    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
-                    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-                    .trim();
-                setTranslatedParagraphs((prev) => ({ ...prev, [pId]: cleanResult }));
-                setOpenedParagraphs((prev) => ({ ...prev, [pId]: true }));
+                const result = await translateParagraph(text, displayItem.id, pId, controller.signal);
+                if (controller.signal.aborted) return;
+                if (result.status === 'pending') {
+                    message.info('Đoạn này vẫn đang chờ dịch. Bạn có thể xem lại sau.');
+                } else if (result.status === 'stale') {
+                    message.info('Vui lòng tải lại bài báo để xem nội dung mới nhất.');
+                } else if (result.status === 'failed' || !result.translatedText) {
+                    message.error('Không thể dịch đoạn này.');
+                } else {
+                    setTranslatedParagraphs(prev => ({ ...prev, [pId]: result.translatedText }));
+                    setOpenedParagraphs(prev => ({ ...prev, [pId]: true }));
+                }
             } catch {
-                message.error('Không thể dịch đoạn văn này. Vui lòng thử lại.');
+                if (!controller.signal.aborted) message.error('Không thể dịch đoạn văn này. Vui lòng thử lại.');
             } finally {
-                setTranslatingParagraphs((prev) => ({ ...prev, [pId]: false }));
+                if (pendingTranslations.current.get(pId) === controller) {
+                    pendingTranslations.current.delete(pId);
+                    setTranslatingParagraphs(prev => ({ ...prev, [pId]: false }));
+                }
             }
         },
-        [displayItem?.id, openedParagraphs, translatedParagraphs]
+        [displayItem, openedParagraphs]
     );
 
     const handleCopySummary = useCallback(() => {
@@ -321,6 +345,10 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
 
     const handleOpenFlashcardFromLookup = useCallback(
         (word: string, context: string) => {
+            if (!hasSession()) {
+                message.info('Vui lòng đăng nhập để lưu flashcard.');
+                return;
+            }
             closeWordLookup();
             handleOpenFlashcardModal(word, context);
         },
@@ -359,7 +387,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                 {/* Header tags and Font size controls */}
                 <NewsDetailHeader
                     categoryMeta={categoryMeta}
-                    pubDate={displayItem?.pubDate}
+                    pubDate={displayItem?.publishDate ?? displayItem?.pubDate}
                     readingTime={displayItem?.readingTime}
                     fontSizeLevel={fontSizeLevel}
                     onFontSizeChange={setFontSizeLevel}

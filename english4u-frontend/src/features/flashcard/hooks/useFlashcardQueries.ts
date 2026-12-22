@@ -30,10 +30,11 @@ export const flashcardKeys = {
 
 // ----------------- Queries -----------------
 
-export const useFlashcardDecksQuery = () =>
+export const useFlashcardDecksQuery = (enabled = true) =>
     useQuery({
         queryKey: flashcardQueryKeys.decks(),
         queryFn: flashcardService.getDecks,
+        enabled,
     });
 
 export const useFlashcardDeckDetailQuery = (deckId: string) =>

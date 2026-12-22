@@ -11,7 +11,7 @@ namespace EnglishExamApp.Infrastructure.Services;
 /// <summary>
 /// Background service that automatically:
 /// 1. Warms up on startup by pre-fetching articles across all 7 news categories.
-/// 2. Periodically refreshes latest articles into RAM cache every 25 minutes.
+/// 2. Periodically refreshes latest articles into SQLite every 25 minutes.
 /// 3. Safely utilizes the 500 requests/day quota with zero user latency.
 /// </summary>
 public class NewsBackgroundSyncService : BackgroundService
@@ -104,7 +104,7 @@ public class NewsBackgroundSyncService : BackgroundService
             {
                 _logger.LogInformation("Background syncing category '{Category}'...", category);
                 var result = await newsService.GetNewsListAsync(category, page: 1, pageSize: 100, search: null, forceRefresh: true);
-                _logger.LogInformation("Category '{Category}' synced: {Count} articles in memory cache. Quota used: {Used}/{Limit}.",
+                _logger.LogInformation("Category '{Category}' synced: {Count} articles in local storage. Quota used: {Used}/{Limit}.",
                     category, result.Items.Count, result.DailyQuotaUsed, quota.SafeDailyLimit);
             }
             catch (Exception ex)

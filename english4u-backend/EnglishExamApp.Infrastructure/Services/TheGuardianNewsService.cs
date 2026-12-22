@@ -22,6 +22,7 @@ public class TheGuardianNewsService : INewsService
     private readonly IMemoryCache _cache;
     private readonly IConfiguration _configuration;
     private readonly ILogger<TheGuardianNewsService> _logger;
+    private readonly NewsTranslationQueue _translations;
     private readonly IGemmaCompletionClient _gemmaClient;
     private readonly IAiModelConfigService? _aiModelConfigService;
 
@@ -32,8 +33,6 @@ public class TheGuardianNewsService : INewsService
 
     private const int MaxSafeDailyLimit = 480;
     private const int MaxOfficialLimit = 500;
-    private const int ListCacheDurationMinutes = 25;
-    private const int ArticleCacheDurationHours = 24;
 
     private static readonly Dictionary<string, (string Section, string Label)> CategoryMap = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -52,6 +51,7 @@ public class TheGuardianNewsService : INewsService
         IConfiguration configuration,
         ILogger<TheGuardianNewsService> logger,
         IGemmaCompletionClient gemmaClient,
+        NewsTranslationQueue translations,
         IAiModelConfigService? aiModelConfigService = null)
     {
         _httpClient = httpClient;
@@ -59,6 +59,7 @@ public class TheGuardianNewsService : INewsService
         _configuration = configuration;
         _logger = logger;
         _gemmaClient = gemmaClient;
+        _translations = translations;
         _aiModelConfigService = aiModelConfigService;
     }
 
@@ -76,38 +77,8 @@ public class TheGuardianNewsService : INewsService
         var normalizedCategory = CategoryMap.ContainsKey(category) ? category : "all";
         var (_, categoryLabel) = CategoryMap[normalizedCategory];
 
-        // 1. Check Master RAM Pool (0 requests to The Guardian)
-        var poolKey = $"guardian_master_pool_{normalizedCategory}";
-        if (!forceRefresh && string.IsNullOrWhiteSpace(search) && _cache.TryGetValue(poolKey, out List<NewsArticleDto>? pool) && pool != null && pool.Count > 0)
-        {
-            var paged = pool.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-            if (paged.Count > 0)
-            {
-                var quota = GetQuotaStatus();
-                return new NewsListResponseDto
-                {
-                    Items = paged,
-                    Category = normalizedCategory,
-                    Total = pool.Count,
-                    Page = page,
-                    PageSize = pageSize,
-                    IsCached = true,
-                    DailyQuotaUsed = quota.UsedToday,
-                    DailyQuotaRemaining = quota.RemainingToday
-                };
-            }
-        }
-
-        var cacheKey = $"guardian_news_list_{normalizedCategory}_{page}_{pageSize}_{search?.Trim().ToLowerInvariant()}";
-
-        if (!forceRefresh && _cache.TryGetValue(cacheKey, out NewsListResponseDto? cachedResponse) && cachedResponse != null)
-        {
-            var quota = GetQuotaStatus();
-            cachedResponse.DailyQuotaUsed = quota.UsedToday;
-            cachedResponse.DailyQuotaRemaining = quota.RemainingToday;
-            cachedResponse.IsCached = true;
-            return cachedResponse;
-        }
+        if (!forceRefresh && _translations.ReadPage(normalizedCategory, categoryLabel, page, pageSize, search) is { } saved)
+            return WithQuota(saved);
 
         // Check if daily quota is available
         if (!CanMakeOutboundRequest())
@@ -116,7 +87,7 @@ public class TheGuardianNewsService : INewsService
                 _dailyRequestCount, MaxSafeDailyLimit);
 
             // Attempt to serve any stale cache or fallback
-            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize);
+            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize, search);
         }
 
         try
@@ -167,12 +138,6 @@ public class TheGuardianNewsService : INewsService
                 if (article != null)
                 {
                     items.Add(article);
-                    // Also seed article detail cache for 24 hours so clicking this article is instant 0-request!
-                    if (!string.IsNullOrWhiteSpace(article.BodyHtml))
-                    {
-                        var articleCacheKey = $"guardian_article_{article.Id}";
-                        _cache.Set(articleCacheKey, article, TimeSpan.FromHours(ArticleCacheDurationHours));
-                    }
                 }
             }
 
@@ -189,20 +154,13 @@ public class TheGuardianNewsService : INewsService
                 DailyQuotaRemaining = quotaStatus.RemainingToday
             };
 
-            // Cache the list for 25 minutes
-            _cache.Set(cacheKey, resultResponse, TimeSpan.FromMinutes(ListCacheDurationMinutes));
-
-            if (string.IsNullOrWhiteSpace(search) && items.Count > 0 && page == 1)
-            {
-                _cache.Set(poolKey, items, TimeSpan.FromMinutes(ListCacheDurationMinutes));
-            }
-
+            _translations.StorePage(resultResponse, search, forceRefresh);
             return resultResponse;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to fetch news from The Guardian API");
-            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize);
+            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize, search);
         }
     }
 
@@ -212,13 +170,8 @@ public class TheGuardianNewsService : INewsService
             return null;
 
         var normalizedId = articleId.Trim().TrimStart('/');
-        var cacheKey = $"guardian_article_{normalizedId}";
-
-        // If in RAM cache, return immediately (0 request!)
-        if (_cache.TryGetValue(cacheKey, out NewsArticleDto? cachedArticle) && cachedArticle != null)
-        {
-            return cachedArticle;
-        }
+        if (_translations.FindArticle(normalizedId) is { BodyHtml.Length: > 0 } saved)
+            return saved;
 
         // Check quota threshold
         if (!CanMakeOutboundRequest())
@@ -257,8 +210,7 @@ public class TheGuardianNewsService : INewsService
 
             if (article != null)
             {
-                // Cache full article HTML for 24 hours
-                _cache.Set(cacheKey, article, TimeSpan.FromHours(ArticleCacheDurationHours));
+                _translations.Sync(article);
             }
 
             return article;
@@ -512,7 +464,7 @@ public class TheGuardianNewsService : INewsService
             var channel = xDoc.Root?.Element("channel");
             if (channel == null)
             {
-                return GetFallbackResponse(category, categoryLabel, page, pageSize);
+                return GetFallbackResponse(category, categoryLabel, page, pageSize, search);
             }
 
             foreach (var itemElem in channel.Elements("item"))
@@ -570,10 +522,6 @@ public class TheGuardianNewsService : INewsService
                 };
 
                 items.Add(article);
-
-                // Cache individual article for 24 hours
-                var articleCacheKey = $"guardian_article_{article.Id}";
-                _cache.Set(articleCacheKey, article, TimeSpan.FromHours(ArticleCacheDurationHours));
             }
 
             var pagedItems = items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
@@ -591,103 +539,34 @@ public class TheGuardianNewsService : INewsService
                 DailyQuotaRemaining = quota.RemainingToday
             };
 
-            var cacheKey = $"guardian_news_list_{category}_{page}_{pageSize}_{search?.Trim().ToLowerInvariant()}";
-            _cache.Set(cacheKey, response, TimeSpan.FromMinutes(ListCacheDurationMinutes));
+            if (pagedItems.Count > 0) _translations.StorePage(response, search, false);
 
             return response;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to parse The Guardian RSS feed from {Url}", rssUrl);
-            return GetFallbackResponse(category, categoryLabel, page, pageSize);
+            return GetFallbackResponse(category, categoryLabel, page, pageSize, search);
         }
     }
 
-    private NewsListResponseDto GetFallbackResponse(string category, string label, int page, int pageSize)
+    private NewsListResponseDto WithQuota(NewsListResponseDto list)
     {
         var quota = GetQuotaStatus();
-        return new NewsListResponseDto
-        {
-            Items = new List<NewsArticleDto>(),
-            Category = category,
-            Total = 0,
-            Page = page,
-            PageSize = pageSize,
-            IsCached = true,
-            DailyQuotaUsed = quota.UsedToday,
-            DailyQuotaRemaining = quota.RemainingToday
-        };
+        list.DailyQuotaUsed = quota.UsedToday;
+        list.DailyQuotaRemaining = quota.RemainingToday;
+        return list;
     }
 
-    public async Task<NewsTranslateResponseDto> TranslateParagraphAsync(
-        NewsTranslateRequestDto request,
-        CancellationToken cancellationToken = default)
+    private NewsListResponseDto GetFallbackResponse(string category, string label, int page, int pageSize, string? search)
+        => WithQuota(_translations.ReadPage(category, label, page, pageSize, search, fallback: true)
+            ?? new NewsListResponseDto { Category = category, Page = page, PageSize = pageSize, IsCached = true });
+
+    public Task<NewsTranslateResponseDto> TranslateParagraphAsync(
+        NewsTranslateRequestDto request, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request?.Text))
-        {
-            return new NewsTranslateResponseDto { TranslatedText = string.Empty };
-        }
-
-        var cleanText = request.Text.Trim();
-        var textHash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(cleanText)));
-        var cacheKey = !string.IsNullOrWhiteSpace(request.ArticleId) && request.ParagraphIndex.HasValue
-            ? $"news_trans_{request.ArticleId}_{request.ParagraphIndex.Value}"
-            : $"news_trans_{textHash}";
-
-        // 1. Check RAM Cache (7-day validity, 0ms response)
-        if (_cache.TryGetValue(cacheKey, out string? cachedTranslation) && !string.IsNullOrWhiteSpace(cachedTranslation))
-        {
-            return new NewsTranslateResponseDto
-            {
-                TranslatedText = cachedTranslation,
-                IsCached = true,
-                ModelUsed = "cache"
-            };
-        }
-
-        // 2. Translate with Gemma AI (models: gemma-4-26b-a4b-it, gemma-4-31b-it)
-        var modelsToTry = new[] { "gemma-4-26b-a4b-it", "gemma-4-31b-it" };
-        var prompt = $"Translate the following news paragraph from The Guardian into natural, accurate, and fluent Vietnamese.\n\n" +
-                     $"CRITICAL REQUIREMENTS:\n" +
-                     $"1. Respond with ONLY a valid JSON object in this exact schema:\n" +
-                     $"{{\"translation\": \"<Bản dịch tiếng Việt tự nhiên và chuẩn xác tại đây>\"}}\n" +
-                     $"2. Output ONLY the JSON object. Do NOT wrap in markdown code blocks. Do NOT output any thought tags (<thought>, <think>), reasoning, explanations, drafts, or English analysis.\n" +
-                     $"3. The translation field must contain ONLY the Vietnamese translated text.\n\n" +
-                     $"Paragraph to translate:\n{cleanText}";
-
-        foreach (var model in modelsToTry)
-        {
-            try
-            {
-                var translated = await _gemmaClient.CompleteWithModelAsync(prompt, model, cancellationToken);
-                if (!string.IsNullOrWhiteSpace(translated))
-                {
-                    var cleanResult = CleanTranslationResult(translated);
-                    if (!string.IsNullOrWhiteSpace(cleanResult))
-                    {
-                        // Store in 7-day RAM cache
-                        _cache.Set(cacheKey, cleanResult, TimeSpan.FromDays(7));
-                        return new NewsTranslateResponseDto
-                        {
-                            TranslatedText = cleanResult,
-                            IsCached = false,
-                            ModelUsed = model
-                        };
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Model {Model} failed to translate paragraph. Trying next fallback model...", model);
-            }
-        }
-
-        return new NewsTranslateResponseDto
-        {
-            TranslatedText = cleanText,
-            IsCached = false,
-            ModelUsed = "failed"
-        };
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_translations.Request(request.ArticleId!, request));
     }
 
     public async Task<NewsDictionaryDto?> LookupWordAsync(string word, string? context = null, CancellationToken cancellationToken = default)

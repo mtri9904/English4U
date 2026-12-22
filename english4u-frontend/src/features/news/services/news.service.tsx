@@ -1,4 +1,3 @@
-import React from 'react';
 import {
     GlobalOutlined,
     CompassOutlined,
@@ -159,6 +158,8 @@ export const fetchQuotaStatus = async (): Promise<NewsQuotaStatus | null> => {
 };
 
 export interface NewsTranslateResponse {
+    version: string;
+    status: 'pending' | 'ready' | 'stale' | 'failed';
     translatedText: string;
     isCached: boolean;
     modelUsed: string;
@@ -199,33 +200,22 @@ export const cleanTranslationText = (text: string): string => {
 
 export const translateParagraph = async (
     text: string,
-    articleId?: string,
-    paragraphIndex?: number
-): Promise<string> => {
-    if (!text?.trim()) return '';
-    try {
-        const response = await axiosInstance.post<NewsTranslateResponse>(ApiRouters.NEWS.TRANSLATE, {
-            text,
-            articleId,
-            paragraphIndex,
-        });
-        if (response.data && response.data.translatedText) {
-            return cleanTranslationText(response.data.translatedText);
-        }
-    } catch {
-        // Fallback directly to Google GTX
-        try {
-            const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
-            const gtxRes = await fetch(gtxUrl);
-            const data = await gtxRes.json();
-            if (Array.isArray(data) && Array.isArray(data[0])) {
-                return cleanTranslationText(data[0].map((item: any) => item[0]).filter(Boolean).join(''));
-            }
-        } catch {
-            // ignore
-        }
+    articleId: string,
+    paragraphIndex: number,
+    signal: AbortSignal
+): Promise<NewsTranslateResponse> => {
+    const deadline = Date.now() + 30000;
+    const url = ApiRouters.NEWS.TRANSLATE;
+    let { data } = await axiosInstance.post<NewsTranslateResponse>(
+        url, { text, articleId, paragraphIndex }, { signal }
+    );
+    const params = { articleId, paragraphIndex, version: data.version };
+    while (data.status === 'pending' && Date.now() < deadline) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+        signal.throwIfAborted();
+        data = (await axiosInstance.get<NewsTranslateResponse>(url + '/status', { params, signal })).data;
     }
-    return text;
+    return data;
 };
 
 export interface NewsDictionaryResult {

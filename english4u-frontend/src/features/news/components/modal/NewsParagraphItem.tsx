@@ -71,6 +71,8 @@ export const NewsParagraphItem: React.FC<NewsParagraphItemProps> = ({
             >
                 <button
                     type="button"
+                    disabled={isTranslating}
+                    aria-busy={isTranslating}
                     onClick={() => onToggleTranslate(blockId, text)}
                     style={{
                         display: 'inline-flex',

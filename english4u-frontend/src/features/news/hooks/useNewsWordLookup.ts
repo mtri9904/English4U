@@ -1,3 +1,5 @@
+import { message } from 'antd';
+import { hasSession } from '@/apis/axios.instance';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { lookupWordDictionary, type NewsDictionaryResult } from '../services/news.service';
 
@@ -85,6 +87,10 @@ export function useNewsWordLookup(open: boolean) {
             }
 
             if (word) {
+                if (!hasSession()) {
+                    message.info('Vui lòng đăng nhập để tra từ.');
+                    return;
+                }
                 const clickX = Math.min(Math.max(16, e.clientX - 160), window.innerWidth - 350);
                 const clickY = Math.min(e.clientY + 12, window.innerHeight - 300);
 

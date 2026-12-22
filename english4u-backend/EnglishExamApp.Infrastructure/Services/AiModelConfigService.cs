@@ -9,6 +9,7 @@ namespace EnglishExamApp.Infrastructure.Services;
 
 public sealed class AiModelConfigService : IAiModelConfigService
 {
+    public const string NewsReview = "news_translation_review";
     private const string ConfigFileName = "gemini-features-config.json";
 
     private sealed record FeatureMetadata(
@@ -87,12 +88,21 @@ public sealed class AiModelConfigService : IAiModelConfigService
 
         new FeatureMetadata(
             "news_translation",
-            "Tra cứu từ vựng & Dịch bài báo (News)",
+            "Tra cứu từ vựng trong tin tức",
             "Tra cứu nghĩa tiếng Việt và tạo câu ví dụ ngữ cảnh tự nhiên cho từ vựng bài đọc báo chí The Guardian.",
             "NewsTranslation:Model",
             "NewsTranslation:FallbackModels",
             "gemini-3.1-flash-lite",
             new[] { "gemini-3.5-flash-lite", "gemini-2.5-flash" }),
+
+        new FeatureMetadata(
+            NewsReview,
+            "Rà soát bản dịch tin tức",
+            "Đối chiếu bản dịch với bài gốc, kiểm tra ngữ cảnh và sửa từng đoạn theo ID. Nếu model gặp lỗi, hệ thống thử lần lượt các model dự phòng.",
+            "NewsTranslation:ReviewModel",
+            "NewsTranslation:ReviewFallbackModels",
+            "gemma-4-31b-it",
+            new[] { "gemma-4-26b-a4b-it", "gemini-3.1-flash-lite" }),
 
         new FeatureMetadata(
             "dictation_generation",
@@ -155,7 +165,7 @@ public sealed class AiModelConfigService : IAiModelConfigService
 
     public IReadOnlyList<string> GetFallbackModels(string featureKey, IReadOnlyList<string>? defaultFallbacks = null)
     {
-        if (_state.TryGetValue(featureKey, out var state) && state.FallbackModels.Count > 0)
+        if (_state.TryGetValue(featureKey, out var state) && (state.FallbackModels.Count > 0 || featureKey == NewsReview))
         {
             return state.FallbackModels;
         }

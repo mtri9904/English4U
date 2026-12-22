@@ -13,6 +13,7 @@ public sealed record GeminiModelDto
     public long? Rpd { get; init; }
     public bool IsActiveScoring { get; init; }
     public bool IsActiveCopilot { get; init; }
+    public IReadOnlyList<string> FallbackFeatures { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> ActiveFeatures { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> SupportedGenerationMethods { get; init; } = Array.Empty<string>();
 }

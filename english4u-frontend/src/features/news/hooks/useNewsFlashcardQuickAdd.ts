@@ -13,9 +13,8 @@ export const CREATE_NEWS_DECK_KEY = '__CREATE_NEWS_DECK__';
 
 export function useNewsFlashcardQuickAdd() {
     const queryClient = useQueryClient();
-    const { data: decks = [], isLoading: isLoadingDecks } = useFlashcardDecksQuery();
-
     const [flashcardModalOpen, setFlashcardModalOpen] = useState(false);
+    const { data: decks = [], isLoading: isLoadingDecks } = useFlashcardDecksQuery(flashcardModalOpen);
     const [fcWord, setFcWord] = useState('');
     const [fcContext, setFcContext] = useState('');
     const [fcAiLoading, setFcAiLoading] = useState(false);

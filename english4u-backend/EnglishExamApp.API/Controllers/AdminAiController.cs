@@ -1,3 +1,4 @@
+using EnglishExamApp.Infrastructure.Services;
 using EnglishExamApp.Application.DTOs.Ai;
 using EnglishExamApp.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,7 @@ namespace EnglishExamApp.API.Controllers;
 public class AdminAiController(
     IGeminiCatalogService geminiCatalogService,
     IAiModelConfigService aiModelConfigService,
+    NewsTranslationQueue queue,
     IAuditLogService auditLogService) : ControllerBase
 {
     [HttpGet("gemini-models")]
@@ -22,10 +24,16 @@ public class AdminAiController(
         return TypedResults.Ok(result);
     }
 
+    private AiFeaturesConfigurationDto IncludeReviewUsage(AiFeaturesConfigurationDto data) => data with
+    {
+        Features = data.Features.Select(f => f.Key == AiModelConfigService.NewsReview
+            ? f with { ReviewUsageToday = queue.ReadReviewUsage() } : f).ToList()
+    };
+
     [HttpGet("features-config")]
     public IResult GetFeaturesConfiguration()
     {
-        var result = aiModelConfigService.GetAllConfigurations();
+        var result = IncludeReviewUsage(aiModelConfigService.GetAllConfigurations());
         return TypedResults.Ok(result);
     }
 
@@ -47,6 +55,6 @@ public class AdminAiController(
             cancellationToken: cancellationToken
         );
 
-        return TypedResults.Ok(updated);
+        return TypedResults.Ok(IncludeReviewUsage(updated));
     }
 }
