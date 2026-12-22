@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
-import { Modal } from 'antd'
-import { AudioOutlined, PauseOutlined, CaretRightFilled, ReloadOutlined, ReadOutlined } from '@ant-design/icons'
+import { PauseOutlined, CaretRightFilled, ReloadOutlined, ReadOutlined } from '@ant-design/icons'
 import { LondonScene } from './LondonScene'
 import { SpeakingExaminerModel } from '@/features/exam-taking/components/speaking/SpeakingExaminerModel'
 import type { SpeakingVisemeCode } from '@/features/exam-taking/utils/speakingPlayback.utils'
 
-type Status = 'ready' | 'speaking_prompt' | 'idle' | 'recording' | 'analyzing' | 'done'
+type Status = 'ready' | 'speaking_prompt' | 'ended'
 // Microsoft David Desktop, rate -1. Cue times follow the 22.05 kHz WAV in milliseconds.
 const question = "Let's talk about books. What kind of books do you like to read?"
 const cues: [number, SpeakingVisemeCode, number][] = [
@@ -33,7 +32,6 @@ export function SpeakingCoachDemo() {
     const [audioError, setAudioError] = useState(false)
     const [cue, setCue] = useState(cues[0])
     const [, viseme, level] = cue
-    const [seconds, setSeconds] = useState(0)
     const [transcript, setTranscript] = useState(false)
     const played = useRef<HTMLDivElement>(null)
     const [isModelAvailable, setIsModelAvailable] = useState<boolean | null>(null)
@@ -85,20 +83,6 @@ export function SpeakingCoachDemo() {
         return () => cancelAnimationFrame(frame)
     }, [status])
 
-    useEffect(() => {
-        if (status === 'recording') {
-            const timer = setTimeout(() => {
-                if (seconds >= 4) setStatus('analyzing')
-                else setSeconds(seconds + 1)
-            }, 1000)
-            return () => clearTimeout(timer)
-        }
-        if (status === 'analyzing') {
-            const timer = setTimeout(() => setStatus('done'), 800)
-            return () => clearTimeout(timer)
-        }
-    }, [status, seconds])
-
     const playQuestion = () => {
         const player = audio.current
         if (!player) return
@@ -112,7 +96,6 @@ export function SpeakingCoachDemo() {
     }
 
     const playing = status === 'speaking_prompt'
-    const busy = status === 'recording' || status === 'analyzing'
     const playLabel = playing ? 'Dừng nghe' : status === 'ready' ? 'Nghe câu hỏi' : 'Phát lại'
     const bars = waveform.map((height, i) => <i key={i} style={{ height }} />)
 
@@ -132,7 +115,8 @@ export function SpeakingCoachDemo() {
                 }}
                 onEnded={() => {
                     setCue(cues[0])
-                    setStatus('idle')
+                    if (played.current) played.current.style.width = '0'
+                    setStatus('ended')
                 }}
                 onError={() => {
                     setCue(cues[0])
@@ -146,7 +130,7 @@ export function SpeakingCoachDemo() {
                     activeViseme={viseme}
                     audioLevel={playing ? level : 0}
                     isPromptPlaying={playing}
-                    isRecording={status === 'recording'}
+                    isRecording={false}
                     onAvailabilityChange={setIsModelAvailable}
                 />}
                 <div className="james-name"><b>James</b>Giám khảo AI</div>
@@ -159,45 +143,21 @@ export function SpeakingCoachDemo() {
                 </button>
             </div>
             <div className="james-controls">
-                <button type="button" className="james-play" disabled={busy}
+                <button type="button" className="james-play"
                     onClick={() => playing ? audio.current?.pause() : playQuestion()}>
                     <span>{playing ? <PauseOutlined /> : status === 'ready' ? <CaretRightFilled /> : <ReloadOutlined />}</span>
                     {playLabel}
                 </button>
-                {!busy && status !== 'idle' && status !== 'done' ? <>
-                    <div className="sound-wave" aria-hidden="true">
-                        <div>{bars}</div><div ref={played}>{bars}</div>
-                    </div>
-                    <time dateTime="PT5.48S">0:05</time>
-                </> : (
-                    <button className="james-answer" disabled={status === 'analyzing'} onClick={() => {
-                        if (status === 'recording') setStatus('analyzing')
-                        else { setSeconds(0); setStatus('recording') }
-                    }}>
-                        <AudioOutlined />
-                        {status === 'recording' ? 'Xem điểm mẫu (' + (5 - seconds) + 's)' :
-                            status === 'analyzing' ? 'Đang tổng hợp…' : 'Mô phỏng trả lời'}
-                    </button>
-                )}
+                <div className="sound-wave" aria-hidden="true">
+                    <div>{bars}</div><div ref={played}>{bars}</div>
+                </div>
+                <time dateTime="PT5.48S">0:05</time>
             </div>
             {/* Reserve the wrapped text height so both hero columns stay still. */}
             <p id="james-transcript" lang="en" className="james-text" style={{ visibility: transcript ? 'visible' : 'hidden' }}>
                 {question}
             </p>
             {audioError && <p role="alert">Không phát được âm thanh. Hãy thử lại.</p>}
-            {status === 'recording' && <small role="status">Bản mô phỏng không thu âm.</small>}
-            <Modal open={status === 'done'} onCancel={() => setStatus('idle')} title="Nhận xét Speaking mẫu" footer={null}>
-                <div className="demo-report">
-                    <p>Đây là ví dụ minh họa. Trang chủ không ghi âm hay chấm giọng của bạn.</p>
-                    <strong lang="en">{question}</strong>
-                    <blockquote lang="en">Well, I really love reading science fiction books because they are very interesting. Actually, I read them almost every day.</blockquote>
-                    <p>Thử thay “very interesting” bằng một lý do cụ thể, chẳng hạn “they let me imagine what life on other planets might be like”.</p>
-                    <dl>{[['Phát âm', '7.5'], ['Độ trôi chảy', '7.0'], ['Từ vựng', '7.5'], ['Ngữ pháp', '7.0']].map(([label, score]) =>
-                        <div key={label}><dt>{label}</dt><dd>{score}</dd></div>)}</dl>
-                    <p>Tốc độ mẫu 125 từ/phút. Chú ý phát âm từ “interesting”.</p>
-                    <button className="e4-primary" onClick={playQuestion}><ReloadOutlined /> Nghe lại câu hỏi</button>
-                </div>
-            </Modal>
         </div>
     )
 }
