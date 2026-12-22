@@ -1,8 +1,10 @@
-import { GoogleLoginButton } from './GoogleLoginButton';
+import { GoogleLoginButton } from './GoogleLoginButton'
+import { AuthDivider } from './AuthDivider'
 
 export function SocialLogin() {
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '32px' }}>
+        <div className="auth-social">
+            <AuthDivider text="hoặc" />
             <GoogleLoginButton redirectTo="/app" />
         </div>
     )

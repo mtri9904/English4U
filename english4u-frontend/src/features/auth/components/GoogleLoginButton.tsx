@@ -13,12 +13,12 @@ interface GoogleLoginButtonProps {
 export function GoogleLoginButton({ requiredRole, redirectTo = '/' }: GoogleLoginButtonProps) {
     const { message } = App.useApp();
     const navigate = useNavigate();
-    const googleMutation = useGoogleLoginMutation();
+    const { mutate: loginWithGoogle } = useGoogleLoginMutation();
     const buttonRef = useRef<HTMLDivElement>(null);
 
     const handleCredentialResponse = useCallback(
         (response: { credential: string }) => {
-            googleMutation.mutate(response.credential, {
+            loginWithGoogle(response.credential, {
                 onSuccess: (data) => {
                     if (requiredRole && data.role !== requiredRole) {
                         message.error('Tài khoản không có quyền truy cập!');
@@ -36,7 +36,7 @@ export function GoogleLoginButton({ requiredRole, redirectTo = '/' }: GoogleLogi
                 },
             });
         },
-        [googleMutation, requiredRole, redirectTo, navigate, message],
+        [loginWithGoogle, requiredRole, redirectTo, navigate, message],
     );
 
     useEffect(() => {

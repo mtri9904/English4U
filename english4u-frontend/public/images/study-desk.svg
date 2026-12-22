@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 410" fill="none">
+  <!-- Reading light -->
+  <path fill="#fff8cf" opacity=".64" d="m379 100 65 45-38 201H123z"/>
+  <path stroke="#223f75" stroke-width="12" stroke-linejoin="round" d="m459 349 51-169-78-103"/>
+  <circle cx="510" cy="180" r="15" fill="#305a98"/>
+  <circle cx="510" cy="180" r="6" fill="#a8cffc"/>
+  <g transform="translate(418 93) rotate(35)">
+    <rect x="-16" y="-54" width="32" height="28" rx="9" fill="#e5802b"/>
+    <circle cy="38" r="19" fill="#fff"/>
+    <path fill="#ffb235" d="M-60 38-36-17Q-29-35 0-35t36 18l24 55Z"/>
+    <path fill="#ffd36e" d="M-60 38-36-17Q-29-35 0-35q-18 4-22 26l-8 47Z"/>
+    <rect x="-64" y="32" width="128" height="10" rx="5" fill="#f29230"/>
+  </g>
+  <!-- Shadows on the full-width desk -->
+  <g fill="#609bdc">
+    <ellipse cx="68" cy="354" rx="60" ry="6"/>
+    <ellipse cx="245" cy="362" rx="158" ry="9"/>
+    <ellipse cx="456" cy="350" rx="65" ry="6"/>
+  </g>
+  <path fill="#223f75" d="M401 350q0-20 25-20h68q24 0 24 20Z"/>
+  <path fill="#4272b1" d="M405 339q5-11 21-11h68q16 0 21 11Z"/>
+  <!-- Plant -->
+  <path d="M70 298q-5-77-37-97m40 97q-4-89 25-135M79 298q8-49 48-73" stroke="#157277" stroke-width="5"/>
+  <path fill="#168a82" d="M62 247Q3 237 12 180q49 16 50 67ZM79 215q-22-48 31-79 10 53-31 79Z"/>
+  <path fill="#39b79b" d="M82 280q4-61 63-69-3 50-63 69ZM68 291Q20 296 6 253q51-6 62 38Z"/>
+  <path fill="#fffdf5" d="M31 287h83l-8 56q-2 11-14 11H53q-12 0-14-11Z"/>
+  <path fill="#d0e3f3" d="M31 287h24l7 53q2 11 10 14H53q-12 0-14-11Z"/>
+  <rect x="26" y="280" width="93" height="15" rx="6" fill="white"/>
+  <!-- Books -->
+  <path fill="#173e84" d="M159 318h245v45H159a22.5 22.5 0 0 1 0-45Z"/>
+  <path fill="#fff5d9" d="M198 326h201q-6 15 0 29H198a14.5 14.5 0 0 1 0-29Z"/>
+  <path d="M221 336h176m-156 10h156" stroke="#ebd8ad" stroke-width="2"/>
+  <path fill="#f45948" d="M332 334h22v38l-11-8-11 8Z"/>
+  <path fill="#fa9e27" d="M125 281h236a19 19 0 0 1 0 38H125Z"/>
+  <path fill="#fffdf4" d="M130 288h205a12 12 0 0 1 0 24H130q5-12 0-24Z"/>
+  <path stroke="#e1daca" stroke-width="2" d="M134 300h167"/>
+  <path fill="#326fe2" d="M170 248h220v34H170a17 17 0 0 1 0-34Z"/>
+  <path fill="#eaf4ff" d="M221 254h165q-5 11 0 22H221a11 11 0 0 1 0-22Z"/>
+  <path stroke="#92bbff" stroke-width="4" d="M177 248v34m9-34v34"/>
+  <!-- Over-ear headphones -->
+  <path d="M167 201v-37a90 90 0 0 1 180 0v37" stroke="#152d5e" stroke-width="17"/>
+  <path d="M170 137a90 90 0 0 1 174 0" stroke="#245bcb" stroke-width="27" stroke-linecap="round"/>
+  <path d="M173 113a94 94 0 0 1 110-39" stroke="#639aff" stroke-width="6" stroke-linecap="round"/>
+  <g id="ear" transform="rotate(-17 184 207)">
+    <rect x="155" y="155" width="21" height="57" rx="10" fill="#173c84"/>
+    <rect x="143" y="175" width="53" height="66" rx="25" fill="#245bcb"/>
+    <rect x="173" y="166" width="32" height="84" rx="14" fill="#102955"/>
+    <rect x="193" y="173" width="12" height="70" rx="6" fill="#26467d"/>
+    <path stroke="#92bfff" stroke-width="4" stroke-linecap="round" d="M151 196q2-8 10-11"/>
+  </g>
+  <use href="#ear" transform="translate(514) scale(-1 1)"/>
+  <!-- Voice sample -->
+  <path fill="white" d="M45 42h81a22 22 0 0 1 22 22v28q0 22-22 22h-7l5 19-29-19H45a22 22 0 0 1-22-22V64a22 22 0 0 1 22-22Z"/>
+  <path stroke="#2666d6" stroke-width="6" stroke-linecap="round" d="M47 75v6m11-14v22m11-29v36m11-26v16m11-30v44m11-34v24m11-20v16m11-11v6"/>
+</svg>
