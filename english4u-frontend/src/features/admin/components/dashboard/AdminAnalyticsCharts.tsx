@@ -1,75 +1,32 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Skeleton } from 'antd';
-import {
-    ResponsiveContainer,
-    PieChart,
-    Pie,
-    Cell,
-    Tooltip,
-    Legend,
-} from 'recharts';
-import { CHART_COLORS, item } from '../../constants/admin.constants';
+import type { AdminDashboardDto } from '../../types/adminDashboard.types';
+import { Cell, Pie, PieChart, Tooltip } from 'recharts';
 
-function SectionHeader({ title }: { title: string }) {
-    return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <h3 style={{ margin: 0, fontSize: '1.0625rem', fontWeight: 700, color: '#0f172a' }}>{title}</h3>
-        </div>
-    );
-}
-
-export interface AdminAnalyticsChartsProps {
-    isAttemptsLoading: boolean;
-    attemptsBySkill: Array<{ name: string; value: number }>;
-}
-
-export const AdminAnalyticsCharts: React.FC<AdminAnalyticsChartsProps> = ({
-    isAttemptsLoading,
-    attemptsBySkill,
-}) => {
-    return (
-        <motion.div variants={item} style={{
-            minWidth: 0,
-            background: '#fff',
-            borderRadius: 20,
-            padding: '24px 20px',
-            border: '1px solid #f1f5f9',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)',
-        }}>
-            <SectionHeader title="Lượt thi theo kỹ năng" />
-            {isAttemptsLoading ? (
-                <Skeleton active paragraph={{ rows: 5 }} />
-            ) : attemptsBySkill.length === 0 ? (
-                <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: '0.875rem' }}>
-                    Chưa có dữ liệu
-                </div>
-            ) : (
-                <ResponsiveContainer width="100%" height={260}>
-                    <PieChart>
-                        <Pie
-                            data={attemptsBySkill}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={65}
-                            outerRadius={95}
-                            paddingAngle={3}
-                            dataKey="value"
-                        >
-                            {attemptsBySkill.map((_, idx) => (
-                                <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                            ))}
-                        </Pie>
-                        <Tooltip formatter={(v) => [`${v} lượt`, '']} />
-                        <Legend
-                            iconType="circle"
-                            iconSize={8}
-                            formatter={(v) => <span style={{ fontSize: '0.8rem', color: '#475569' }}>{v}</span>}
-                        />
-                    </PieChart>
-                </ResponsiveContainer>
-            )}
-        </motion.div>
-    );
+const colors: Record<string, string> = {
+    reading: '#2462d7', listening: '#8054d9', speaking: '#0a967e', writing: '#ec9130', fulltest: '#48778e',
 };
 
+export function AdminAnalyticsCharts({ rows }: { rows: AdminDashboardDto['attemptsBySkill'] }) {
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+    const entries = rows.map(row => ({ ...row, fill: colors[row.name.toLowerCase()] ?? '#657591' }));
+    return <section>
+        <h2>Lượt thi theo kỹ năng</h2>
+        {!total ? <p className="cms-empty">Chưa có lượt thi để thống kê.</p> :
+            <div className="cms-chart">
+                <div className="cms-ring">
+                    <PieChart width={180} height={180}>
+                        <Pie data={entries} dataKey="value" innerRadius={63} outerRadius={84}
+                            startAngle={90} endAngle={-270} paddingAngle={2} isAnimationActive={false}>
+                            {entries.map(row => <Cell key={row.name} fill={row.fill} />)}
+                        </Pie>
+                        <Tooltip />
+                    </PieChart>
+                    <div><b>{total.toLocaleString('vi-VN')}</b><small>Lượt thi</small></div>
+                </div>
+                <ul>{entries.map(row => <li key={row.name}>
+                    <i style={{ background: row.fill }} />{row.name}
+                    <b>{row.value.toLocaleString('vi-VN')}</b>
+                    <small>{Math.round(row.value * 100 / total)}%</small>
+                </li>)}</ul>
+            </div>}
+    </section>;
+}

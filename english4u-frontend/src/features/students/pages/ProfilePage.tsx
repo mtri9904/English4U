@@ -1,23 +1,23 @@
 import React, { useEffect } from 'react';
-import { Card, Avatar, Button, Tabs, Form, Input, Row, Col, Divider, message, Tag, Typography, Upload, Modal } from 'antd';
+import { Avatar, Button, Form, Input, message, Badge, Upload, Modal, Collapse } from 'antd';
 import { PageLoadingState, PageErrorState } from '@/components';
 import {
     UserOutlined,
-    LockOutlined,
+    CheckOutlined,
     MailOutlined,
     CameraOutlined,
-    SafetyCertificateOutlined,
-    KeyOutlined,
+    CalendarOutlined,
+    HistoryOutlined,
     PhoneOutlined,
     BankOutlined,
     IdcardOutlined
 } from '@ant-design/icons';
-import { motion } from 'framer-motion';
+import { ProfilePasswordCard } from '../components/profile';
 import { useUserProfileQuery, useUpdateProfileMutation, useChangePasswordMutation, useDeleteSelfAccountMutation } from '../hooks/useStudentQueries';
 import { uploadToCloudinary } from '@/shared/lib/cloudinary';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 
-const { Title, Text } = Typography;
+
 const { confirm } = Modal;
 
 export const ProfilePage: React.FC = () => {
@@ -26,20 +26,23 @@ export const ProfilePage: React.FC = () => {
     const changePasswordMutation = useChangePasswordMutation();
     const deleteSelfMutation = useDeleteSelfAccountMutation();
     const [form] = Form.useForm();
-    const [passwordForm] = Form.useForm();
+
+
+    const savedFields = React.useMemo(() => ({
+        displayName: profile?.displayName,
+        email: profile?.email,
+        phone: profile?.phone,
+        department: profile?.department,
+        position: profile?.position,
+        notes: profile?.notes,
+    }), [profile]);
+    const fields = Form.useWatch([], form);
+    const changed = fields && Object.entries(savedFields).some(([name, value]) =>
+        (fields[name] ?? '') !== (value ?? ''));
 
     useEffect(() => {
-        if (profile) {
-            form.setFieldsValue({
-                displayName: profile.displayName,
-                email: profile.email,
-                phone: profile.phone,
-                department: profile.department,
-                position: profile.position,
-                notes: profile.notes,
-            });
-        }
-    }, [profile, form]);
+        if (profile) form.setFieldsValue(savedFields);
+    }, [profile, savedFields, form]);
 
     const handleUpdateProfile = async (values: any) => {
         try {
@@ -63,6 +66,10 @@ export const ProfilePage: React.FC = () => {
             const url = await uploadToCloudinary(file, 'image');
             await updateProfileMutation.mutateAsync({
                 displayName: profile?.displayName || '',
+                phone: profile?.phone || undefined,
+                department: profile?.department || undefined,
+                position: profile?.position || undefined,
+                notes: profile?.notes || undefined,
                 avatarUrl: url
             });
             message.success('Cập nhật ảnh đại diện thành công!');
@@ -81,9 +88,10 @@ export const ProfilePage: React.FC = () => {
                 newPassword: values.newPassword
             });
             message.success('Đổi mật khẩu thành công!');
-            passwordForm.resetFields();
+            return true;
         } catch (error: any) {
             message.error(error.response?.data?.message || 'Mật khẩu cũ không chính xác');
+            return false;
         }
     };
 
@@ -103,248 +111,101 @@ export const ProfilePage: React.FC = () => {
         );
     }
 
+    const confirmDelete = () => {
+        confirm({
+            title: 'Xác nhận xóa tài khoản?',
+            content: 'Hành động này sẽ xóa toàn bộ dữ liệu của bạn. Bạn có chắc chắn muốn tiếp tục?',
+            okText: 'Xóa vĩnh viễn',
+            okType: 'danger',
+            cancelText: 'Hủy',
+            onOk: async () => {
+                try {
+                    await deleteSelfMutation.mutateAsync();
+                    message.success('Tài khoản của bạn đã được xóa.');
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('userId');
+                    window.location.href = '/login';
+                } catch (error) {
+                    message.error('Có lỗi xảy ra khi xóa tài khoản.');
+                }
+            }
+        });
+
+    };
+
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-        >
-            <div style={{ marginBottom: 24 }}>
-                <Title level={2} style={{ margin: 0, fontWeight: 700 }}>Thông tin cá nhân</Title>
-                <Text type="secondary">Quản lý thông tin hồ sơ và mật khẩu tài khoản của bạn</Text>
+        <div className="admin-profile">
+            <aside>
+                <section className="admin-identity">
+                    <div className="admin-photo">
+                        <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarUpload}>
+                            <button type="button" aria-label="Đổi ảnh đại diện">
+                                <Avatar size={96} src={profile.avatarUrl} style={{ background: '#1756c9' }}>
+                                    {profile.displayName?.charAt(0).toUpperCase() || 'A'}
+                                </Avatar>
+                                <CameraOutlined />
+                            </button>
+                        </Upload>
+                    </div>
+                    <h1>{profile.displayName || 'Quản trị viên'}</h1>
+                    <p>{profile.email}</p>
+                    <div className="admin-role">
+                        <span>{profile.role === 'Admin' ? 'Quản trị viên' : profile.role}</span>
+                        <Badge status={profile.isActive ? 'success' : 'error'} text={profile.isActive ? 'Hoạt động' : 'Đã khóa'} />
+                    </div>
+                    <dl>
+                        <dt><CalendarOutlined /> Ngày tham gia</dt>
+                        <dd>{formatDateTimeToMinute(profile.createdAt) || '—'}</dd>
+                        <dt><HistoryOutlined /> Đăng nhập gần nhất</dt>
+                        <dd>{formatDateTimeToMinute(profile.lastLoginAt) || '—'}</dd>
+                    </dl>
+                </section>
+                <ProfilePasswordCard isChanging={changePasswordMutation.isPending} onChangePassword={handleChangePassword} />
+            </aside>
+            <div>
+                <section className="admin-editor">
+                    <h2>Thông tin cá nhân</h2>
+                    <Form form={form} layout="vertical" onFinish={handleUpdateProfile} size="large" scrollToFirstError>
+                        <div className="admin-fields">
+                            <Form.Item name="displayName" label="Tên hiển thị" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên hiển thị.' }]}>
+                                <Input placeholder="Tên hiển thị" prefix={<UserOutlined />} />
+                            </Form.Item>
+                            <Form.Item name="phone" label="Số điện thoại" rules={[{ pattern: /^[0-9+\-]{9,15}$/, message: 'Số điện thoại không hợp lệ' }]}>
+                                <Input type="tel" placeholder="Nhập số điện thoại" prefix={<PhoneOutlined />} />
+                            </Form.Item>
+                        </div>
+                        <Form.Item name="email" label="Email đăng nhập">
+                            <Input disabled prefix={<MailOutlined />} />
+                        </Form.Item>
+                        <h2>Thông tin công việc</h2>
+                        <div className="admin-fields">
+                            <Form.Item name="department" label="Phòng ban">
+                                <Input placeholder="Ví dụ: Đào tạo" prefix={<BankOutlined />} />
+                            </Form.Item>
+                            <Form.Item name="position" label="Chức vụ">
+                                <Input placeholder="Ví dụ: Quản trị viên" prefix={<IdcardOutlined />} />
+                            </Form.Item>
+                        </div>
+                        <Form.Item name="notes" label="Ghi chú nội bộ">
+                            <Input.TextArea rows={3} placeholder="Nhập ghi chú bổ sung" />
+                        </Form.Item>
+                        <div className="admin-save">
+                            <small role="status">{changed ? 'Có thay đổi chưa lưu' : ''}</small>
+                            {changed && <Button disabled={updateProfileMutation.isPending}
+                                onClick={() => form.setFieldsValue(savedFields)}>Hoàn tác</Button>}
+                            <Button type="primary" htmlType="submit" disabled={!changed} icon={<CheckOutlined />}
+                                loading={updateProfileMutation.isPending}>Lưu thay đổi</Button>
+                        </div>
+                    </Form>
+                </section>
+                <Collapse className="admin-delete" expandIconPosition="end" items={[{
+                    key: 'delete', label: 'Xóa tài khoản vĩnh viễn',
+                    children: <>
+                        <p>Thông tin cá nhân, lịch sử học tập và kết quả thi sẽ bị xóa vĩnh viễn. Bạn không thể hoàn tác thao tác này.</p>
+                        <Button danger onClick={confirmDelete}>Xóa tài khoản của tôi</Button>
+                    </>,
+                }]} />
             </div>
-
-            <Row gutter={[24, 24]}>
-
-                <Col xs={24} lg={8}>
-                    <Card style={{ borderRadius: 16, textAlign: 'center', height: '100%' }} bodyStyle={{ padding: 40 }}>
-                        <div style={{ position: 'relative', display: 'inline-block', marginBottom: 24 }}>
-                            <Upload
-                                accept="image/*"
-                                showUploadList={false}
-                                beforeUpload={handleAvatarUpload}
-                            >
-                                <div style={{ position: 'relative', cursor: 'pointer' }}>
-                                    <Avatar
-                                        size={120}
-                                        icon={<UserOutlined />}
-                                        src={profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile?.id}`}
-                                        style={{ border: '4px solid #f0f9ff', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                    />
-                                    <div style={{
-                                        position: 'absolute',
-                                        bottom: 0,
-                                        right: 0,
-                                        background: '#fff',
-                                        width: 32,
-                                        height: 32,
-                                        borderRadius: '50%',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                                    }}>
-                                        <CameraOutlined style={{ color: '#0ea5e9' }} />
-                                    </div>
-                                </div>
-                            </Upload>
-                        </div>
-
-                        <Title level={4} style={{ marginBottom: 4 }}>{profile?.displayName || 'N/A'}</Title>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                            <Tag color="cyan" icon={<SafetyCertificateOutlined />} style={{ borderRadius: 12, padding: '2px 10px', margin: 0 }}>
-                                Vai trò: {profile?.role || 'Thành viên'}
-                            </Tag>
-                            <Tag color={profile?.isActive ? 'success' : 'error'} style={{ borderRadius: 12, padding: '2px 10px', margin: 0 }}>
-                                {profile?.isActive ? 'Hoạt động' : 'Đã khóa'}
-                            </Tag>
-                        </div>
-
-                        <Divider style={{ margin: '24px 0' }} />
-
-                        <div style={{ textAlign: 'left' }}>
-                            <div style={{ marginBottom: 16 }}>
-                                <Text strong style={{ display: 'block', color: '#94a3b8', fontSize: '12px', textTransform: 'uppercase' }}>Email</Text>
-                                <Text style={{ color: '#334155' }}>{profile?.email || 'N/A'}</Text>
-                            </div>
-                            <div style={{ marginBottom: 16 }}>
-                                <Text strong style={{ display: 'block', color: '#94a3b8', fontSize: '12px', textTransform: 'uppercase' }}>Số điện thoại</Text>
-                                <Text style={{ color: '#334155' }}>{profile?.phone || 'Chưa cập nhật'}</Text>
-                            </div>
-                            <div style={{ marginBottom: 16 }}>
-                                <Text strong style={{ display: 'block', color: '#94a3b8', fontSize: '12px', textTransform: 'uppercase' }}>Ngày tham gia</Text>
-                                <Text style={{ color: '#334155' }}>{formatDateTimeToMinute(profile?.createdAt) || 'N/A'}</Text>
-                            </div>
-                            <div style={{ marginBottom: 16 }}>
-                                <Text strong style={{ display: 'block', color: '#94a3b8', fontSize: '12px', textTransform: 'uppercase' }}>Lần đăng nhập cuối</Text>
-                                <Text style={{ color: '#334155' }}>{formatDateTimeToMinute(profile?.lastLoginAt) || 'N/A'}</Text>
-                            </div>
-                        </div>
-                    </Card>
-                </Col>
-
-
-                <Col xs={24} lg={16}>
-                    <Card style={{ borderRadius: 16, height: '100%' }}>
-                        <Tabs
-                            defaultActiveKey="1"
-                            items={[
-                                {
-                                    key: '1',
-                                    label: (
-                                        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <UserOutlined /> Hồ sơ cá nhân
-                                        </span>
-                                    ),
-                                    children: (
-                                        <div style={{ paddingTop: 12 }}>
-                                            <Form
-                                                form={form}
-                                                layout="vertical"
-                                                onFinish={handleUpdateProfile}
-                                            >
-                                                <Row gutter={16}>
-                                                    <Col span={12}>
-                                                        <Form.Item name="displayName" label="Tên hiển thị" rules={[{ required: true, message: 'Vui lòng nhập tên hiển thị!' }]}>
-                                                            <Input placeholder="Nhập tên" prefix={<UserOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={12}>
-                                                        <Form.Item name="email" label="Email">
-                                                            <Input disabled prefix={<MailOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={12}>
-                                                        <Form.Item name="phone" label="Số điện thoại" rules={[{ required: false, pattern: /^[0-9\-\+]{9,15}$/, message: 'Số điện thoại không hợp lệ' }]}>
-                                                            <Input placeholder="Nhập số điện thoại" prefix={<PhoneOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={12}>
-                                                        <Form.Item name="department" label="Phòng ban / Bộ phận">
-                                                            <Input placeholder="Ví dụ: Đào tạo, Hành chính..." prefix={<BankOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={12}>
-                                                        <Form.Item name="position" label="Chức vụ">
-                                                            <Input placeholder="Ví dụ: Giảng viên, Quản trị viên..." prefix={<IdcardOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={24}>
-                                                        <Form.Item name="notes" label="Ghi chú hệ thống nội bộ">
-                                                            <Input.TextArea rows={4} placeholder="Nhập ghi chú hoặc thông tin bổ sung... (chỉ Admin mới thấy hoặc cập nhật được nếu cần phân quyền)" />
-                                                        </Form.Item>
-                                                    </Col>
-                                                </Row>
-                                                <Divider style={{ margin: '12px 0 24px' }} />
-                                                <Button type="primary" htmlType="submit" loading={updateProfileMutation.isPending} style={{ borderRadius: 8, height: 40, padding: '0 24px' }}>
-                                                    Lưu thay đổi
-                                                </Button>
-                                            </Form>
-                                        </div>
-                                    ),
-                                },
-                                {
-                                    key: '2',
-                                    label: (
-                                        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <LockOutlined /> Mật khẩu & Bảo mật
-                                        </span>
-                                    ),
-                                    children: (
-                                        <div style={{ paddingTop: 12 }}>
-                                            <Title level={5}>Đổi mật khẩu</Title>
-                                            <Form
-                                                form={passwordForm}
-                                                layout="vertical"
-                                                onFinish={handleChangePassword}
-                                            >
-                                                <Form.Item name="oldPassword" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu cũ!' }]}>
-                                                    <Input.Password prefix={<KeyOutlined style={{ color: '#cbd5e1' }} />} />
-                                                </Form.Item>
-                                                <Row gutter={16}>
-                                                    <Col span={12}>
-                                                        <Form.Item name="newPassword" label="Mật khẩu mới" rules={[{ required: true, message: 'Nhập mật khẩu mới!' }]}>
-                                                            <Input.Password prefix={<LockOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                    <Col span={12}>
-                                                        <Form.Item
-                                                            name="confirmPassword"
-                                                            label="Xác nhận mật khẩu"
-                                                            dependencies={['newPassword']}
-                                                            rules={[
-                                                                { required: true, message: 'Vui lòng xác minh lại mật khẩu!' },
-                                                                ({ getFieldValue }) => ({
-                                                                    validator(_, value) {
-                                                                        if (!value || getFieldValue('newPassword') === value) {
-                                                                            return Promise.resolve();
-                                                                        }
-                                                                        return Promise.reject(new Error('Mật khẩu không khớp!'));
-                                                                    },
-                                                                }),
-                                                            ]}
-                                                        >
-                                                            <Input.Password prefix={<LockOutlined style={{ color: '#cbd5e1' }} />} />
-                                                        </Form.Item>
-                                                    </Col>
-                                                </Row>
-                                                <Divider style={{ margin: '12px 0 24px' }} />
-                                                <Button type="primary" htmlType="submit" loading={changePasswordMutation.isPending} style={{ borderRadius: 8, height: 40, padding: '0 24px' }}>
-                                                    Cập nhật mật khẩu
-                                                </Button>
-                                            </Form>
-                                        </div>
-                                    ),
-                                },
-                                {
-                                    key: '3',
-                                    label: (
-                                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#ef4444' }}>
-                                            Bảo mật nâng cao
-                                        </span>
-                                    ),
-                                    children: (
-                                        <div style={{ paddingTop: 12 }}>
-                                            <div style={{ padding: '16px', borderRadius: 12, border: '1px solid #fee2e2', background: '#fef2f2' }}>
-                                                <Title level={5} style={{ color: '#991b1b', margin: 0 }}>Xóa tài khoản vĩnh viễn</Title>
-                                                <Text style={{ color: '#b91c1c', display: 'block', margin: '8px 0 16px' }}>
-                                                    Khi bạn xóa tài khoản, tất cả dữ liệu (kết quả thi, lịch sử học tập, thông tin cá nhân) sẽ bị xóa vĩnh viễn và không thể khôi phục.
-                                                </Text>
-                                                <Button
-                                                    danger
-                                                    type="primary"
-                                                    onClick={() => {
-                                                        confirm({
-                                                            title: 'Xác nhận xóa tài khoản?',
-                                                            content: 'Hành động này sẽ xóa toàn bộ dữ liệu của bạn. Bạn có chắc chắn muốn tiếp tục?',
-                                                            okText: 'Xóa vĩnh viễn',
-                                                            okType: 'danger',
-                                                            cancelText: 'Hủy',
-                                                            onOk: async () => {
-                                                                try {
-                                                                    await deleteSelfMutation.mutateAsync();
-                                                                    message.success('Tài khoản của bạn đã được xóa.');
-                                                                    localStorage.removeItem('token');
-                                                                    localStorage.removeItem('userId');
-                                                                    window.location.href = '/login';
-                                                                } catch (error) {
-                                                                    message.error('Có lỗi xảy ra khi xóa tài khoản.');
-                                                                }
-                                                            }
-                                                        });
-                                                    }}
-                                                >
-                                                    Xóa tài khoản của tôi
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ),
-                                },
-                            ]}
-                        />
-                    </Card>
-                </Col>
-            </Row>
-        </motion.div>
+        </div>
     );
 };

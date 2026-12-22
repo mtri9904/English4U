@@ -1,83 +1,28 @@
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { container } from '../constants/admin.constants';
-import {
-    AdminDashboardHeader,
-    AdminStatCards,
-    AdminAnalyticsCharts,
-    AdminTopExamsCard,
-    AdminRecentAttemptsCard,
-    AdminQuickActionsCard,
-} from '../components/dashboard';
+import { Skeleton } from 'antd';
+import { PageErrorState } from '@/components';
+import { AdminDashboardHeader, AdminStatCards, AdminAnalyticsCharts, AdminTopExamsCard,
+    AdminRecentAttemptsCard, AdminQuickActionsCard } from '../components/dashboard';
 import { useAdminDashboardQuery } from '../hooks/useAdminDashboardQuery';
+import '../components/dashboard/overview.css';
 
 export const AdminDashboard = () => {
-    const navigate = useNavigate();
-
-    const { data: dashboard, isLoading } = useAdminDashboardQuery();
-
-    const userStats = dashboard?.userStats;
-    const publishedExamsCount = dashboard?.publishedExamsCount ?? 0;
-    const draftExamsCount = dashboard?.draftExamsCount ?? 0;
-    const attemptsCount = dashboard?.attemptsCount ?? 0;
-    const completedAttempts = dashboard?.completedAttempts ?? 0;
-    const inProgressAttempts = dashboard?.inProgressAttempts ?? 0;
-    const abandonedAttempts = dashboard?.abandonedAttempts ?? 0;
-    const attemptsBySkill = dashboard?.attemptsBySkill ?? [];
-    const topExams = dashboard?.topExams ?? [];
-    const recentAttempts = dashboard?.recentAttempts ?? [];
+    const { data, isLoading, isFetching, isError, dataUpdatedAt, refetch } = useAdminDashboardQuery();
+    if (isLoading) return <Skeleton active paragraph={{ rows: 10 }} />;
+    if (!data) return <PageErrorState title="Không thể tải tổng quan" onRetry={() => void refetch()} />;
 
     return (
-        <motion.div variants={container} initial="hidden" animate="show" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <AdminDashboardHeader onCreateExam={() => navigate('/admin/exams')} />
-
-            <AdminStatCards
-                userStats={userStats}
-                isUserStatsLoading={isLoading}
-                publishedExamsCount={publishedExamsCount}
-                draftExamsCount={draftExamsCount}
-                isExamsLoading={isLoading}
-                attemptsCount={attemptsCount}
-                completedAttempts={completedAttempts}
-                inProgressAttempts={inProgressAttempts}
-                isAttemptsLoading={isLoading}
-            />
-
-            <AdminAnalyticsCharts
-                isAttemptsLoading={isLoading}
-                attemptsBySkill={attemptsBySkill}
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: 20, alignItems: 'start' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-                    <AdminTopExamsCard
-                        isLoading={isLoading}
-                        topExams={topExams}
-                        onViewAll={() => navigate('/admin/exams')}
-                    />
-
-                    <AdminRecentAttemptsCard
-                        isLoading={isLoading}
-                        recentAttempts={recentAttempts}
-                        onViewAll={() => navigate('/admin/attempts')}
-                    />
-                </div>
-
-                <AdminQuickActionsCard
-                    completedAttempts={completedAttempts}
-                    inProgressAttempts={inProgressAttempts}
-                    abandonedAttempts={abandonedAttempts}
-                    draftExamsCount={draftExamsCount}
-                    onNavigate={navigate}
-                />
+        <div className="cms-overview">
+            <AdminDashboardHeader updated={dataUpdatedAt} refreshing={isFetching} refresh={() => void refetch()} />
+            {isError && <p role="alert">Chưa cập nhật được số liệu. Bạn đang xem dữ liệu lần trước.</p>}
+            <AdminStatCards data={data} />
+            <div className="cms-insights">
+                <AdminAnalyticsCharts rows={data.attemptsBySkill} />
+                <AdminTopExamsCard rows={data.topExams} />
             </div>
-
-            <style>{`
-                @keyframes pulse {
-                    0%, 100% { opacity: 1; transform: scale(1); }
-                    50% { opacity: 0.6; transform: scale(1.3); }
-                }
-            `}</style>
-        </motion.div>
+            <div className="cms-activity">
+                <AdminRecentAttemptsCard rows={data.recentAttempts} />
+                <AdminQuickActionsCard data={data} />
+            </div>
+        </div>
     );
 };
