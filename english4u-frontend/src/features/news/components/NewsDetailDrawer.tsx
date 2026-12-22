@@ -1,6 +1,7 @@
 import { hasSession } from '@/apis/axios.instance';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Modal, Spin, message } from 'antd';
+import { AppDrawer } from '@/components/AppDrawer';
+import { Spin, message } from 'antd';
 import { ClockCircleOutlined } from '@ant-design/icons';
 import type { NewsItem } from '../types/news.types';
 import {
@@ -19,13 +20,14 @@ import {
     NewsModalStyles,
 } from './modal';
 
-export interface NewsDetailModalProps {
+export interface NewsDetailDrawerProps {
     item: NewsItem | null;
     open: boolean;
     onClose: () => void;
+    afterClose?: () => void;
 }
 
-export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, onClose }) => {
+export const NewsDetailDrawer: React.FC<NewsDetailDrawerProps> = ({ item, open, onClose, afterClose }) => {
     const [fullArticle, setFullArticle] = useState<NewsItem | null>(null);
     const [isLoadingFull, setIsLoadingFull] = useState<boolean>(false);
     const [fontSizeLevel, setFontSizeLevel] = useState<'normal' | 'large' | 'xlarge'>('normal');
@@ -340,14 +342,14 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
 
     return (
         <>
-            <Modal
+            <AppDrawer
                 open={open}
-                onCancel={onClose}
-                footer={null}
+                onClose={onClose}
                 width={880}
-                centered
-                bodyStyle={{ padding: '28px 32px', maxHeight: '88vh', overflowY: 'auto' }}
-                style={{ borderRadius: '20px' }}
+                title="Đọc bài báo"
+                viewKey={item.id}
+                afterOpenChange={visible => { if (!visible) afterClose?.(); }}
+                styles={{ body: { padding: 'clamp(16px, 4vw, 36px)', overflowWrap: 'anywhere' } }}
             >
                 {/* Header tags and Font size controls */}
                 <NewsDetailHeader
@@ -504,7 +506,44 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                     onClose={onClose}
                     onCopySummary={handleCopySummary}
                 />
-            </Modal>
+                {/* Flashcard Quick Add Modal */}
+                <FlashcardQuickAddModal
+                    open={flashcardModalOpen}
+                    activeWord={fcWord}
+                    activeContext={fcContext}
+                    selectedDeckId={fcSelectedDeckId}
+                    decks={decks}
+                    isLoadingDecks={isLoadingDecks}
+                    deckOptions={deckOptions}
+                    newDeckTitle={fcNewDeckTitle}
+                    isCreatingDeck={fcIsCreatingDeck}
+                    isAiLoading={fcAiLoading}
+                    enrichedResult={fcEnrichedResult}
+                    currentImageIndex={fcCurrentImageIndex}
+                    isChangingImage={fcIsChangingImage}
+                    isSaving={fcIsSaving}
+                    onClose={handleCloseFlashcardModal}
+                    onChangeWord={(val) => setFcWord(val)}
+                    onAiAnalyze={(w, ctx) => handleAiAnalyze(w, ctx)}
+                    onChangeSelectedDeck={(val) => setFcSelectedDeckId(val)}
+                    onChangeNewDeckTitle={(val) => setFcNewDeckTitle(val)}
+                    onQuickCreateDeck={handleQuickCreateDeck}
+                    onCycleNextImage={handleCycleNextImage}
+                    onUpdateMeaningVi={(val) => {
+                        if (fcEnrichedResult) {
+                            setFcEnrichedResult({ ...fcEnrichedResult, meaningVi: val });
+                        }
+                    }}
+                    onPlayAudio={(w, url) => {
+                        if (url) {
+                            new Audio(url).play().catch(() => playSpeech(w));
+                        } else {
+                            playSpeech(w);
+                        }
+                    }}
+                    onSaveCard={handleSaveCard}
+                />
+            </AppDrawer>
 
             {/* Quick Word Lookup Popover Card (Academic Dictionary) */}
             {activeWordLookup && (
@@ -523,43 +562,6 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                 />
             )}
 
-            {/* Flashcard Quick Add Modal */}
-            <FlashcardQuickAddModal
-                open={flashcardModalOpen}
-                activeWord={fcWord}
-                activeContext={fcContext}
-                selectedDeckId={fcSelectedDeckId}
-                decks={decks}
-                isLoadingDecks={isLoadingDecks}
-                deckOptions={deckOptions}
-                newDeckTitle={fcNewDeckTitle}
-                isCreatingDeck={fcIsCreatingDeck}
-                isAiLoading={fcAiLoading}
-                enrichedResult={fcEnrichedResult}
-                currentImageIndex={fcCurrentImageIndex}
-                isChangingImage={fcIsChangingImage}
-                isSaving={fcIsSaving}
-                onClose={handleCloseFlashcardModal}
-                onChangeWord={(val) => setFcWord(val)}
-                onAiAnalyze={(w, ctx) => handleAiAnalyze(w, ctx)}
-                onChangeSelectedDeck={(val) => setFcSelectedDeckId(val)}
-                onChangeNewDeckTitle={(val) => setFcNewDeckTitle(val)}
-                onQuickCreateDeck={handleQuickCreateDeck}
-                onCycleNextImage={handleCycleNextImage}
-                onUpdateMeaningVi={(val) => {
-                    if (fcEnrichedResult) {
-                        setFcEnrichedResult({ ...fcEnrichedResult, meaningVi: val });
-                    }
-                }}
-                onPlayAudio={(w, url) => {
-                    if (url) {
-                        new Audio(url).play().catch(() => playSpeech(w));
-                    } else {
-                        playSpeech(w);
-                    }
-                }}
-                onSaveCard={handleSaveCard}
-            />
         </>
     );
 };

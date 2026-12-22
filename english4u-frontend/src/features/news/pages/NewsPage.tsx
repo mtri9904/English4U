@@ -6,7 +6,7 @@ import type { NewsCategory, NewsItem } from '../types/news.types';
 import { fetchNewsFromBackend, NEWS_CATEGORIES } from '../services/news.service';
 import { NewsCard } from '../components/NewsCard';
 import { NewsHeroBanner } from '../components/NewsHeroBanner';
-import { NewsDetailModal } from '../components/NewsDetailModal';
+import { NewsDetailDrawer } from '../components/NewsDetailDrawer';
 import { PageErrorState } from '@/components';
 
 interface CategoryCacheEntry {
@@ -26,7 +26,7 @@ export const NewsPage: React.FC = () => {
     const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
     const [isError, setIsError] = useState<boolean>(false);
     const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
-    const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+    const [isReaderOpen, setIsReaderOpen] = useState<boolean>(false);
 
     // In-memory cache per category/keyword to keep UI smooth while revalidating from API
     const categoryCacheRef = useRef<Map<string, CategoryCacheEntry>>(new Map());
@@ -162,7 +162,7 @@ export const NewsPage: React.FC = () => {
 
     const handleSelectArticle = (article: NewsItem) => {
         setSelectedArticle(article);
-        setIsModalOpen(true);
+        setIsReaderOpen(true);
     };
 
     const isSearching = Boolean(debouncedKeyword.trim());
@@ -223,13 +223,12 @@ export const NewsPage: React.FC = () => {
                     </div>
                 </>
             )}
-            <NewsDetailModal
+            <NewsDetailDrawer
+                key={selectedArticle?.id}
                 item={selectedArticle}
-                open={isModalOpen}
-                onClose={() => {
-                    setIsModalOpen(false);
-                    setSelectedArticle(null);
-                }}
+                open={isReaderOpen}
+                onClose={() => setIsReaderOpen(false)}
+                afterClose={() => setSelectedArticle(null)}
             />
         </div>
     );

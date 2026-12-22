@@ -91,8 +91,8 @@ export function useNewsWordLookup(open: boolean) {
                     message.info('Vui lòng đăng nhập để tra từ.');
                     return;
                 }
-                const clickX = Math.min(Math.max(16, e.clientX - 160), window.innerWidth - 350);
-                const clickY = Math.min(e.clientY + 12, window.innerHeight - 300);
+                const clickX = Math.max(16, Math.min(e.clientX - 165, window.innerWidth - 346));
+                const clickY = Math.max(16, Math.min(e.clientY + 12, window.innerHeight - 340));
 
                 setActiveWordLookup({
                     word,

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Tag, Button, Spin } from 'antd';
 import {
     SoundOutlined,
@@ -24,7 +25,7 @@ export const NewsWordLookupPopover: React.FC<NewsWordLookupPopoverProps> = ({
     onPlayAudio,
     onOpenFlashcard,
 }) => {
-    return (
+    return createPortal(
         <div
             ref={popoverRef}
             style={{
@@ -32,7 +33,10 @@ export const NewsWordLookupPopover: React.FC<NewsWordLookupPopoverProps> = ({
                 left: lookup.x,
                 top: lookup.y,
                 zIndex: 99999,
-                width: '330px',
+                width: 'min(330px, calc(100vw - 32px))',
+                maxHeight: 'calc(100dvh - ' + (lookup.y + 16) + 'px)',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
                 background: '#ffffff',
                 borderRadius: '16px',
                 padding: '16px',
@@ -148,7 +152,8 @@ export const NewsWordLookupPopover: React.FC<NewsWordLookupPopoverProps> = ({
             >
                 Thêm nhanh vào Flashcard
             </Button>
-        </div>
+        </div>,
+        document.body
     );
 };
 

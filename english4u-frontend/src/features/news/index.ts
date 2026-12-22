@@ -4,5 +4,5 @@ export * from './hooks';
 export * from './components/modal';
 export * from './components/NewsCard';
 export * from './components/NewsHeroBanner';
-export * from './components/NewsDetailModal';
+export * from './components/NewsDetailDrawer';
 export * from './pages/NewsPage';
