@@ -1,91 +1,44 @@
-import { useMemo } from 'react';
-import { Button, Empty, Space } from 'antd';
-import { BulbOutlined } from '@ant-design/icons';
-import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
+﻿import { AimOutlined, ArrowUpOutlined, BarChartOutlined, FormOutlined } from '@ant-design/icons';
+import './copilot-welcome.css';
 
 interface CopilotEmptySuggestionsProps {
     skillType?: string | null;
     onSendMessage: (suggestion: string) => void;
 }
 
-export const CopilotEmptySuggestions = ({
-    skillType,
-    onSendMessage,
-}: CopilotEmptySuggestionsProps) => {
-    const promptSuggestions = useMemo(() => {
-        const normalizedSkill = skillType?.trim().toUpperCase();
-
-        if (normalizedSkill === 'WRITING') {
-            return [
-                'Giải thích toàn bộ lỗi sai nổi bật trong bài này.',
-                'Chỉ ra các điểm mình cần cải thiện nhất để tăng điểm Writing.',
-                'Đánh giá bố cục, từ vựng và ngữ pháp của 2 part của bài viết.',
-            ];
-        }
-
-        if (normalizedSkill === 'READING') {
-            return [
-                'Giải thích toàn bộ lỗi sai nổi bật trong bài này.',
-                'Tóm tắt các dạng câu mình làm chưa tốt trong bài Reading này.',
-                'Chỉ cách tìm đáp án nhanh hơn cho các câu mình đã làm sai.',
-            ];
-        }
-
-        if (normalizedSkill === 'LISTENING') {
-            return [
-                'Giải thích toàn bộ lỗi sai nổi bật trong bài này.',
-                'Tóm tắt các phần nghe mình làm chưa tốt trong bài này.',
-                'Chỉ cách nghe keyword và loại đáp án nhiễu hiệu quả hơn.',
-            ];
-        }
-
-        return [
-            'Giải thích toàn bộ lỗi sai nổi bật trong bài này.',
-            'Tóm tắt những phần mình làm chưa tốt trong bài này.',
-            'Chỉ ra các điểm quan trọng mình nên cải thiện trong bài này.',
-        ];
-    }, [skillType]);
-
-    return (
-        <div
-            style={{
-                minHeight: '100%',
-                display: 'grid',
-                placeItems: 'center',
-            }}
-        >
-            <div
-                style={{
-                    width: '100%',
-                    maxWidth: 420,
-                    textAlign: 'center',
-                }}
-            >
-                <Empty
-                    image={APP_EMPTY_IMAGE}
-                    imageStyle={{ height: 72 }}
-                    description="Copilot có thể trả lời xuyên suốt về toàn bộ bài đã làm."
-                />
-                <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                    {promptSuggestions.map((suggestion) => (
-                        <Button
-                            key={suggestion}
-                            icon={<BulbOutlined />}
-                            onClick={() => onSendMessage(suggestion)}
-                            block
-                            style={{
-                                height: 'auto',
-                                whiteSpace: 'normal',
-                                lineHeight: 1.5,
-                                paddingBlock: 10,
-                            }}
-                        >
-                            {suggestion}
-                        </Button>
-                    ))}
-                </Space>
-            </div>
-        </div>
-    );
+const topics = {
+    READING: ['Reading', 'Dạng câu hỏi nào mình hay làm sai?', 'Làm sao tìm dẫn chứng trong bài nhanh hơn?'],
+    LISTENING: ['Listening', 'Mình bỏ sót thông tin ở phần nghe nào?', 'Làm sao nhận ra từ khóa và loại đáp án nhiễu?'],
+    WRITING: ['Writing', 'Bố cục và cách dùng từ của mình thế nào?', 'Mình nên sửa gì trước để tăng điểm Writing?'],
+    SPEAKING: ['Speaking', 'Mình diễn đạt chưa rõ ở câu trả lời nào?', 'Làm sao để câu trả lời của mình tự nhiên hơn?'],
+    DEFAULT: ['', 'Phần nào mình cần chú ý nhất?', 'Mình nên luyện gì trước để cải thiện điểm?'],
 };
 
+export function CopilotEmptySuggestions({ skillType, onSendMessage }: CopilotEmptySuggestionsProps) {
+    const skill = skillType?.trim().toUpperCase();
+    const [name, analysis, advice] = topics[skill as keyof typeof topics] ?? topics.DEFAULT;
+    const suggestions = [
+        { icon: FormOutlined, label: 'Giải thích lỗi sai', question: 'Mình sai ở đâu và vì sao? Hãy lấy ví dụ từ bài này.' },
+        { icon: BarChartOutlined, label: 'Phân tích bài làm', question: analysis },
+        { icon: AimOutlined, label: 'Gợi ý cách cải thiện', question: advice },
+    ];
+
+    return (
+        <section className="copilot-welcome">
+            <div className="copilot-intro">
+                <h3>Cùng xem lại<br />bài <span>{name || 'làm'}</span> nhé!</h3>
+                <img src="/images/review-notes.svg" alt="" />
+            </div>
+            <p>Chọn một câu để hỏi ngay hoặc viết câu hỏi bên dưới.</p>
+            <div className="copilot-questions">
+                {suggestions.map(({ icon: Icon, label, question }) => (
+                    <button key={label} type="button" onClick={() => onSendMessage(question)}>
+                        <Icon />
+                        <span><strong>{label}</strong>{question}</span>
+                        <ArrowUpOutlined rotate={45} />
+                    </button>
+                ))}
+            </div>
+        </section>
+    );
+}

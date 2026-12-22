@@ -1,0 +1,20 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 110" fill="none">
+  <circle cx="66" cy="56" r="47" fill="#d7e8ff"/>
+  <g transform="rotate(-11 60 54)">
+    <rect x="28" y="16" width="64" height="83" rx="8" fill="#2763d6"/>
+    <rect x="32" y="11" width="64" height="83" rx="8" fill="white" stroke="#8ab4f7" stroke-width="2"/>
+    <path d="M44 28h25M44 42h39M44 53h32M44 64h37M44 75h22" stroke="#abc6ef" stroke-width="4" stroke-linecap="round"/>
+    <path d="M44 28h25" stroke="#1756c9" stroke-width="5" stroke-linecap="round"/>
+    <path d="M43 53h21" stroke="#ffc550" stroke-width="7" opacity=".85"/>
+  </g>
+  <g transform="rotate(35 90 61)">
+    <rect x="84" y="25" width="13" height="63" rx="3" fill="#ffbe46"/>
+    <path d="M84 86h13l-6.5 15z" fill="#fdd69c"/>
+    <path d="m88 95 2.5 6 2.5-6Z" fill="#122958"/>
+    <path d="M94 42v44" stroke="#ee9026" stroke-width="5"/>
+    <rect x="84" y="25" width="13" height="12" rx="3" fill="#fe7867"/>
+    <path d="M84 39h13" stroke="#153873" stroke-width="5"/>
+  </g>
+  <circle cx="101" cy="24" r="15" fill="#078678"/>
+  <path d="m94 24 5 5 9-10" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

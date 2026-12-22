@@ -1,0 +1,40 @@
+﻿.copilot-welcome {
+    max-width: 440px;
+    margin: auto;
+    padding: clamp(8px, 5vh, 52px) 0 12px;
+    color: #101f3d;
+    container-type: inline-size;
+}
+.copilot-intro { display: flex; align-items: center; justify-content: space-between; }
+.copilot-intro h3 { margin: 0; font-size: clamp(22px, 7cqw, 30px); font-weight: 780; line-height: 1.24; letter-spacing: -.04em; }
+.copilot-intro h3 span { color: #1756c9; }
+.copilot-intro img { width: 28%; max-width: 120px; }
+.copilot-welcome p { color: #50637d; font-size: 14px; margin: 10px 0 20px; line-height: 1.55; }
+.copilot-questions { background: white; border-radius: 16px; border: 1px solid #dbe5f2; }
+.copilot-questions button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 18px clamp(10px, 4cqw, 18px);
+    color: #50637d;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.5;
+    cursor: pointer;
+}
+.copilot-questions button:first-child { border-radius: 16px 16px 0 0; }
+.copilot-questions button:last-child { border-radius: 0 0 16px 16px; }
+.copilot-questions button + button { border-top: 1px solid #e7edf5; }
+.copilot-questions strong { display: block; font-size: 16px; color: #101f3d; margin-bottom: 3px; font-weight: 680; }
+.copilot-questions button > .anticon:first-child { align-self: start; font-size: 19px; padding: 10px; border-radius: 12px; background: #e9f2ff; color: #1756c9; }
+.copilot-questions button:nth-child(2) > .anticon:first-child { background: #e0f6f1; color: #087969; }
+.copilot-questions button:nth-child(3) > .anticon:first-child { background: #fff2da; color: #a95406; }
+.copilot-questions button:hover, .copilot-questions button:focus-visible { background: #f2f7ff; }
+.copilot-questions button:focus-visible { outline: 2px solid #1756c9; }
+.copilot-questions button:hover strong { color: #1756c9; }
+@container (max-width: 300px) {
+    .copilot-intro img, .copilot-questions button > .anticon:last-child { display: none; }
+    .copilot-questions button { grid-template-columns: auto 1fr; gap: 8px; }
+}
