@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Button } from 'antd';
-import { RotateCw } from 'lucide-react';
+import { AdminBanner } from '@/components/AdminRecords';
+import '@/layouts/admin-interactions.css';
+import '../components/feedback.css';
 import { PageErrorState } from '@/components';
 import { useUrlFilters } from '@/shared/hooks';
 import type { FeedbackListItem } from '../types/feedback.types';
@@ -32,7 +33,7 @@ const DEFAULT_FILTERS: FeedbackUrlFilters = {
 };
 
 export const FeedbackManagementPage: React.FC = () => {
-    const { filters, setFilter, setFilters, getSearchInputValue } = useUrlFilters<FeedbackUrlFilters>({
+    const { filters, resetFilters, setFilter, setFilters, getSearchInputValue } = useUrlFilters<FeedbackUrlFilters>({
         defaultValues: DEFAULT_FILTERS,
         pageKey: 'page',
     });
@@ -61,56 +62,38 @@ export const FeedbackManagementPage: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight m-0">
-                        Quản lý Phản hồi & Báo lỗi
-                    </h1>
-                    <p className="text-sm text-slate-500 mt-1 m-0">
-                        Tiếp nhận, theo dõi tiến độ và xử lý các báo cáo sự cố hoặc đóng góp từ người dùng
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button
-                        icon={<RotateCw size={14} className={isListFetching ? 'animate-spin' : ''} />}
-                        onClick={handleRefresh}
-                    >
-                        Làm mới
-                    </Button>
-                </div>
-            </div>
+        <div className="interaction-page">
+            <section className="overflow-hidden rounded-2xl border border-[#dfe7f2] bg-white">
+                <AdminBanner variant="feedback" heading="Phản hồi và báo lỗi"
+                    description="Phân loại yêu cầu, kiểm tra mức ưu tiên và theo dõi tiến độ xử lý."
+                    refreshing={isListFetching} onRefresh={handleRefresh} />
+                <AdminFeedbackStatsRow stats={stats} isLoading={isStatsLoading} active={filters.status}
+                    onChange={value => setFilter('status', value)} />
+            </section>
+            <section className="interaction-panel">
+                <h2 className="pt-5 text-lg font-bold tracking-tight" aria-live="polite">
+                    {isListError || !pagedData ? 'Hộp thư phản hồi' : pagedData.totalCount.toLocaleString('vi-VN') + ' phản hồi'}
+                </h2>
+                <AdminFeedbackFilterBar onReset={resetFilters} filters={filters} setFilter={setFilter} getSearchInputValue={getSearchInputValue} />
+                {isListError ? (
+                    <PageErrorState
+                        title="Không thể tải danh sách phản hồi"
+                        subTitle="Đã có sự cố khi kết nối tới máy chủ. Vui lòng bấm thử lại."
+                        status="warning"
+                        onRetry={() => handleRefresh()}
+                    />
+                ) : (
+                    <AdminFeedbackTable
+                        pagedData={pagedData}
+                        isLoading={isListLoading}
+                        page={filters.page}
+                        pageSize={filters.pageSize}
+                        onPageChange={(page, pageSize) => setFilters({ page, pageSize })}
+                        onSelectFeedback={(item: FeedbackListItem) => setSelectedFeedbackId(item.id)}
+                    />
+                )}
 
-            {/* Stats Cards */}
-            <AdminFeedbackStatsRow stats={stats} isLoading={isStatsLoading} />
-
-            {/* Filter Bar */}
-            <AdminFeedbackFilterBar
-                filters={filters}
-                setFilter={setFilter}
-                getSearchInputValue={getSearchInputValue}
-            />
-
-            {/* Table */}
-            {isListError ? (
-                <PageErrorState
-                    title="Không thể tải danh sách phản hồi"
-                    subTitle="Đã có sự cố khi kết nối tới máy chủ. Vui lòng bấm thử lại."
-                    status="warning"
-                    onRetry={() => handleRefresh()}
-                />
-            ) : (
-                <AdminFeedbackTable
-                    pagedData={pagedData}
-                    isLoading={isListLoading}
-                    page={filters.page}
-                    pageSize={filters.pageSize}
-                    onPageChange={(page, pageSize) => setFilters({ page, pageSize })}
-                    onSelectFeedback={(item: FeedbackListItem) => setSelectedFeedbackId(item.id)}
-                />
-            )}
-
+            </section>
             {/* Resolution Drawer */}
             <AdminFeedbackDrawer
                 open={!!selectedFeedbackId}

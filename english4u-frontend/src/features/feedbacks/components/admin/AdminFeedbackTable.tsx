@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Card, Empty, Table } from 'antd';
+import { Empty, Table } from 'antd';
 import { createTablePagination } from '@/components/AppPagination';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import type { FeedbackListItem, FeedbackPagedResult } from '../../types/feedback.types';
@@ -28,24 +28,20 @@ export const AdminFeedbackTable: React.FC<AdminFeedbackTableProps> = ({
     );
 
     return (
-        <Card
-            styles={{ body: { padding: '16px 20px 20px 20px' } }}
-            style={{ borderRadius: '14px', border: '1px solid #e2e8f0', background: '#fff' }}
-        >
             <Table
                 columns={columns}
                 dataSource={pagedData?.items ?? []}
                 rowKey="id"
                 loading={isLoading}
-                scroll={{ x: 'max-content' }}
-                pagination={createTablePagination({
+                tableLayout="fixed"
+                pagination={{ ...createTablePagination({
                     current: page,
                     pageSize: pageSize,
                     total: pagedData?.totalCount ?? 0,
                     onChange: onPageChange,
                     entityLabel: 'phản hồi',
                     showSizeChanger: true,
-                })}
+                }), locale: { items_per_page: '/ trang' }, showTotal: undefined }}
                 locale={{
                     emptyText: (
                         <Empty
@@ -55,9 +51,8 @@ export const AdminFeedbackTable: React.FC<AdminFeedbackTableProps> = ({
                         />
                     ),
                 }}
-                className="custom-feedback-table"
+                className="interaction-table feedback-table" size="middle"
             />
-        </Card>
     );
 };
 
