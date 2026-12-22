@@ -43,13 +43,16 @@ internal sealed class TranslationDocument
 
     public static string Normalize(string text) => Regex.Replace(text, @"\s+", " ").Trim();
 
-    public static TranslationDocument Parse(NewsArticleDto source)
+    public const string ParagraphAttribute = "data-translation-id";
+
+    public static TranslationDocument ParseAndMark(NewsArticleDto source)
     {
         var doc = new HtmlDocument();
         doc.LoadHtml(source.BodyHtml ?? "");
         var parts = new List<TranslationPart>();
         foreach (var node in doc.DocumentNode.Descendants().Where(n => n.Name is "p" or "blockquote"))
         {
+            node.Attributes.Remove(ParagraphAttribute);
             if (node.Ancestors().Any(n => n.Name is "blockquote" or "figure" or "p") ||
                 node.HasClass("block-time") || node.Descendants("time").Any()) continue;
             var value = Normalize(WebUtility.HtmlDecode(node.InnerText));
@@ -57,7 +60,10 @@ internal sealed class TranslationDocument
                 @"^(?:(?:updated|published|posted)\s+at\s+)?\d{1,2}[:.]\d{2}\s*(?:am|pm)?(?:\s+[a-z]{2,5})?$|^\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}",
                 RegexOptions.IgnoreCase))) continue;
             parts.Add(new() { Id = parts.Count + 1, Text = value });
+            node.SetAttributeValue(ParagraphAttribute, parts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+        if (!string.IsNullOrEmpty(source.BodyHtml))
+            source.BodyHtml = doc.DocumentNode.OuterHtml;
         if (parts.Count == 0 && !string.IsNullOrWhiteSpace(source.Description))
             parts.Add(new() { Id = 1, Text = Normalize(source.Description) });
 

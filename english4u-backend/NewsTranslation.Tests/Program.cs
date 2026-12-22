@@ -26,7 +26,7 @@ config["NewsTranslation:Database"] = path;
 config["NewsTranslation:BackgroundEnabled"] = "true";
 var queue = new NewsTranslationQueue(config);
 var article = new NewsArticleDto { Id = "test-one", Title = "Library news",
-    BodyHtml = "<figure><p>Caption</p></figure><p>Tom &amp; <b>Anna</b>.</p><p>12:15 pm</p><blockquote><p>Room 25.</p></blockquote>" };
+    BodyHtml = "<figure><p>Caption</p></figure><p>Tom &amp; <b>Anna</b>.</p><a href='/signup'>Sign up for the Breaking News Australia email</a><p>12:15 pm</p><blockquote><p>Room 25.</p></blockquote>" };
 var first = new NewsTranslateRequestDto { ParagraphIndex = 1, Text = "Tom & Anna." };
 var second = new NewsTranslateRequestDto { ParagraphIndex = 2, Text = "Room 25." };
 void Wake()
@@ -40,7 +40,13 @@ void Wake()
 try
 {
     queue.Sync(article);
+    var marked = article.BodyHtml!;
     queue.Sync(article);
+    Check(marked == article.BodyHtml && marked.Split("data-translation-id=").Length == 3 &&
+          marked.Contains("<p data-translation-id=\"1\">Tom") &&
+          marked.Contains("<blockquote data-translation-id=\"2\">"),
+          "stable IDs skip newsletter links, captions and timestamps");
+
     Check(queue.Request(article.Id, new() { ParagraphIndex = 1, Text = "wrong" }).Status == "stale", "reject wrong source");
     Parallel.For(0, 16, _ => {
         if (queue.Request(article.Id, second).Status != "pending") throw new Exception("wrong status");
@@ -215,6 +221,11 @@ try
         command.CommandText = sql;
         command.ExecuteNonQuery();
     }
+    RunSql("""UPDATE Articles SET Payload=json_set(Payload,'$.BodyHtml','<p>Room 25.</p>') WHERE Article='storage-test'""");
+    using (var legacy = new NewsTranslationQueue(config))
+        Check(legacy.FindArticle(stored.Id)?.BodyHtml == stored.BodyHtml &&
+              legacy.Request(stored.Id, button).TranslatedText == restarted.Request(stored.Id, button).TranslatedText,
+              "legacy articles regain IDs without losing cached translations");
     RunSql("UPDATE FeedEntries SET Fetched=unixepoch()-1600");
     Check(restarted.ReadPage("all", "All", 1, 10, null) == null &&
         restarted.ReadPage("all", "All", 1, 10, null, true)?.Items.Count == 1, "offline fallback within article lifetime");

@@ -55,7 +55,7 @@ public sealed partial class NewsTranslationQueue
     private void Store(List<NewsArticleDto> items, string? key, int total)
     {
         // Parse outside the write lock. Commit article, translation and feed in one transaction.
-        var batch = items.Select(item => (Document: TranslationDocument.Parse(item),
+        var batch = items.Select(item => (Document: TranslationDocument.ParseAndMark(item),
             Payload: JsonSerializer.Serialize(item))).ToList();
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: false);
@@ -109,6 +109,9 @@ public sealed partial class NewsTranslationQueue
         var revision = row.GetInt64(0);
         if (cached?.Revision == revision) return cached.Article;
         var article = JsonSerializer.Deserialize<NewsArticleDto>(row.GetString(2))!;
+        // Older payloads have no paragraph IDs. Annotate on cache miss without changing stored drafts.
+        if (article.BodyHtml is { Length: > 0 } html && !html.Contains(TranslationDocument.ParagraphAttribute + "="))
+            TranslationDocument.ParseAndMark(article);
         articles.Set(id, new CachedArticle(revision, article), new MemoryCacheEntryOptions
         {
             Size = 1, AbsoluteExpiration = DateTimeOffset.FromUnixTimeSeconds(row.GetInt64(1))

@@ -124,7 +124,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
     // Parse HTML content into structured segments (paragraphs, figures, etc.)
     const articleBlocks = useMemo(() => {
         if (!displayItem) return [];
-        const raw = displayItem.bodyHtml || `<p>${displayItem.description}</p>`;
+        const raw = displayItem.bodyHtml || '';
         const doc = new DOMParser().parseFromString(raw, 'text/html');
 
         // Ensure all hyperlinks inside the article open safely in a new tab
@@ -143,8 +143,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
             text: string;
         }> = [];
 
-        let pIndex = 0;
-        let blockIndex = 1000;
+        let blockIndex = 0;
 
         const isTimestampText = (text: string) => {
             const cleaned = text.trim();
@@ -164,7 +163,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
             // 1. Headings (H1 - H6)
             if (/^H[1-6]$/.test(tag)) {
                 if (text) {
-                    blockIndex++;
+                    blockIndex--;
                     parsed.push({
                         id: blockIndex,
                         tagName: tag,
@@ -179,7 +178,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
             // 2. Media Figures
             if (tag === 'FIGURE') {
                 if (el.querySelector('img, picture, svg, video, iframe')) {
-                    blockIndex++;
+                    blockIndex--;
                     parsed.push({
                         id: blockIndex,
                         tagName: 'FIGURE',
@@ -191,51 +190,26 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                 }
             }
 
-            // 3. Blockquotes
-            if (tag === 'BLOCKQUOTE') {
-                if (text) {
-                    pIndex++;
-                    parsed.push({
-                        id: pIndex,
-                        tagName: 'BLOCKQUOTE',
-                        isParagraph: true,
-                        isBlockquote: true,
-                        html: el.innerHTML,
-                        text,
-                    });
-                }
-                return;
-            }
-
-            // 4. Paragraphs
-            if (tag === 'P') {
+            // Only the backend assigns translation IDs. Other blocks use negative React keys.
+            if (tag === 'P' || tag === 'BLOCKQUOTE') {
                 if (!text) return;
-
-                if (isTimestampText(text) || el.classList.contains('block-time') || el.querySelector('time')) {
-                    blockIndex++;
-                    parsed.push({
-                        id: blockIndex,
-                        tagName: 'TIME',
-                        isParagraph: false,
-                        isTimestamp: true,
-                        html: el.innerHTML,
-                        text,
-                    });
-                    return;
-                }
-
-                pIndex++;
+                const id = Number(el.dataset.translationId);
+                const translatable = Number.isSafeInteger(id) && id > 0;
+                const timestamp = !translatable &&
+                    (isTimestampText(text) || el.classList.contains('block-time') || !!el.querySelector('time'));
                 parsed.push({
-                    id: pIndex,
-                    tagName: 'P',
-                    isParagraph: true,
-                    html: el.innerHTML,
+                    id: translatable ? id : --blockIndex,
+                    tagName: tag,
+                    isParagraph: translatable,
+                    isBlockquote: tag === 'BLOCKQUOTE',
+                    isTimestamp: timestamp,
+                    html: translatable ? el.innerHTML : el.outerHTML,
                     text,
                 });
                 return;
             }
 
-            // 5. Container elements (DIV, SECTION, ARTICLE, ASIDE, MAIN, UL, OL, LI, etc.)
+            // Container elements (DIV, SECTION, ARTICLE, ASIDE, MAIN, UL, OL, LI, etc.)
             const hasBlockChildren = Array.from(el.children).some((child) =>
                 /^(P|H[1-6]|FIGURE|BLOCKQUOTE|DIV|SECTION|ARTICLE|ASIDE|UL|OL|LI)$/i.test(child.tagName)
             );
@@ -248,7 +222,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
             // Standalone element without block children
             if (text) {
                 if (isTimestampText(text) || tag === 'TIME' || el.classList.contains('block-time')) {
-                    blockIndex++;
+                    blockIndex--;
                     parsed.push({
                         id: blockIndex,
                         tagName: 'TIME',
@@ -257,17 +231,8 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
                         html: el.innerHTML,
                         text,
                     });
-                } else if (text.length > 20) {
-                    pIndex++;
-                    parsed.push({
-                        id: pIndex,
-                        tagName: 'P',
-                        isParagraph: true,
-                        html: el.innerHTML,
-                        text,
-                    });
                 } else if (el.innerHTML.trim()) {
-                    blockIndex++;
+                    blockIndex--;
                     parsed.push({
                         id: blockIndex,
                         tagName: tag,
@@ -281,7 +246,7 @@ export const NewsDetailModal: React.FC<NewsDetailModalProps> = ({ item, open, on
 
         Array.from(doc.body.childNodes).forEach(processNode);
 
-        if (parsed.length === 0 && displayItem.description) {
+        if (!raw.trim() && displayItem.description) {
             parsed.push({
                 id: 1,
                 tagName: 'P',
