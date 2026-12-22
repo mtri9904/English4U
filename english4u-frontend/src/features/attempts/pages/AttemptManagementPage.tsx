@@ -1,85 +1,72 @@
 import { useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Drawer, Skeleton, Empty } from 'antd';
+import { Avatar, Button, Progress, Segmented, Tag } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { TeamOutlined, TrophyOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, RightOutlined, PlaySquareOutlined } from '@ant-design/icons';
+import { AdminRecords, RecordDrawer } from '@/components/AdminRecords';
 import { useUrlFilters } from '@/shared/hooks';
-import {
-    Search, RefreshCw, Eye, CheckCircle2, Clock3,
-    XCircle, Activity, Award, Users, BookOpen,
-    Calendar, Timer,
-    Hash, Target, AlignLeft,
-} from 'lucide-react';
-import { AppPagination } from '@/components/AppPagination';
-import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import { useAdminAttemptDetailQuery, useAdminAttemptsQuery, useAdminAttemptStatsQuery } from '../hooks/useAttemptQueries';
-import type { AdminAttemptAnswerDto } from '../types/attempt.types';
+import type { AdminAttemptListItemDto, AdminAttemptDetailDto } from '../types/attempt.types';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
-
-
-
 import { STATUS_OPTIONS } from '../constants/attempt.constants';
 import { formatSeconds, getStatus, getSkill } from '../utils/attempt.utils';
+
 function StatusBadge({ status }: { status: string }) {
-    const cfg = getStatus(status);
-    const Icon = cfg.icon;
-    return (
-        <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '4px 10px', borderRadius: 20,
-            background: cfg.bg, color: cfg.text,
-            fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap',
-        }}>
-            <Icon size={11} strokeWidth={2.5} />
-            {cfg.label}
-        </span>
-    );
+    const meta = getStatus(status);
+    return <Tag bordered={false} style={{ color: meta.text, background: meta.bg }}>{meta.label}</Tag>;
 }
 
-function SkillBadge({ skill }: { skill: string }) {
-    const cfg = getSkill(skill);
-    return (
-        <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '3px 9px', borderRadius: 20,
-            background: cfg.bg, color: cfg.text,
-            fontSize: '0.72rem', fontWeight: 700,
-        }}>
-            {cfg.label}
-        </span>
-    );
+function score(auto: number | null, maximum: number, band: number | null) {
+    if (auto != null) return maximum > 0 ? auto + '/' + maximum : String(auto);
+    return band != null && band > 0 ? band.toFixed(1) + ' Band' : '—';
 }
 
-interface MiniStatProps {
-    label: string;
-    value: string | number;
-    icon: React.ElementType;
-    color: string;
-    isLoading?: boolean;
-}
-function MiniStat({ label, value, icon: Icon, color, isLoading: _isLoading = false }: MiniStatProps) {
-    return (
-        <div style={{
-            flex: 1, minWidth: 140,
-            background: '#fff', borderRadius: 16,
-            padding: '16px 18px',
-            border: '1px solid #f1f5f9',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            display: 'flex', alignItems: 'center', gap: 12,
-        }}>
-            <div style={{
-                width: 40, height: 40, borderRadius: 11, flexShrink: 0,
-                background: color + '18',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-                <Icon size={18} color={color} strokeWidth={2} />
+function AttemptDetails({ detail }: { detail: AdminAttemptDetailDto }) {
+    const [wrongOnly, setWrongOnly] = useState(false);
+    const { result, answers } = detail;
+    const wrong = answers.filter(answer => answer.isCorrect === false);
+    const shown = wrongOnly ? wrong : answers;
+    return <>
+        <header>
+            <StatusBadge status={detail.status} />
+            <span className="text-slate-600">{[getSkill(detail.skillType).label, detail.examType].filter(Boolean).join(' · ')}</span>
+            <h2 className="my-3">{detail.examTitle}</h2>
+            <strong>{detail.userDisplayName}</strong><p className="text-slate-600">{detail.userEmail}</p>
+        </header>
+        <dl className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4">
+            <div><dt>Đã trả lời</dt><dd className="text-xl">{detail.answeredQuestions}/{detail.totalQuestions}</dd></div>
+            <div><dt>Điểm số</dt><dd className="text-xl">{result ? score(result.totalAutoScore, result.maxAutoScore || detail.totalQuestions, result.totalBandScore) : '—'}</dd></div>
+            {result && <>
+                <div><dt>Câu đúng</dt><dd>{result.correctQuestions}</dd></div>
+                <div><dt>Độ chính xác</dt><dd>{result.accuracyPercent != null ? result.accuracyPercent + '%' : '—'}</dd></div>
+            </>}
+            <div><dt>Bắt đầu</dt><dd>{formatDateTimeToMinute(detail.startedAt) || '—'}</dd></div>
+            <div><dt>Kết thúc</dt><dd>{formatDateTimeToMinute(detail.endedAt) || 'Chưa nộp'}</dd></div>
+            <div><dt>Thời gian còn lại</dt><dd>{formatSeconds(detail.timeRemaining)}</dd></div>
+            <div><dt>Vị trí dừng</dt><dd>{detail.resumeQuestionNumber ? 'Câu ' + detail.resumeQuestionNumber : '—'}</dd></div>
+        </dl>
+        <section>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h3>Câu trả lời</h3>
+                {!!answers.length && <Segmented aria-label="Lọc câu trả lời" value={wrongOnly ? 'wrong' : 'all'}
+                    options={[{ label: 'Tất cả (' + answers.length + ')', value: 'all' }, { label: 'Câu sai (' + wrong.length + ')', value: 'wrong' }]}
+                    onChange={value => setWrongOnly(value === 'wrong')} />}
             </div>
-            <div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
-                <div style={{ fontSize: '1.375rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2, marginTop: 2 }}>{value}</div>
-            </div>
-        </div>
-    );
+            {!shown.length && <p className="text-slate-600">{wrongOnly ? 'Không có câu nào được chấm sai.' : 'Chưa có câu trả lời.'}</p>}
+            <ol className="divide-y divide-slate-200">
+                {shown.map(answer => <li key={answer.questionId} className="py-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <strong>Câu {answer.questionNumber ?? '—'}</strong>
+                        {answer.isCorrect == null ? <Tag>Chưa chấm</Tag> :
+                            <Tag color={answer.isCorrect ? 'success' : 'error'}>{answer.isCorrect ? 'Đúng' : 'Sai'}</Tag>}
+                        <span className="ml-auto text-[13px] text-slate-600">{answer.scoreEarned} điểm</span>
+                    </div>
+                    <p className="my-2 whitespace-pre-wrap text-slate-600">{answer.questionContent}</p>
+                    <p className="whitespace-pre-wrap">Trả lời · <strong>{answer.submittedAnswer || 'Chưa nhập'}</strong></p>
+                </li>)}
+            </ol>
+        </section>
+    </>;
 }
-
 
 interface AttemptUrlFilters {
     search: string;
@@ -101,6 +88,7 @@ export const AttemptManagementPage = () => {
         getSearchInputValue,
         setFilter,
         setFilters,
+        resetFilters,
     } = useUrlFilters<AttemptUrlFilters>({
         defaultValues: DEFAULT_ATTEMPT_FILTERS,
         pageKey: 'page',
@@ -116,431 +104,75 @@ export const AttemptManagementPage = () => {
         pageSize: filters.pageSize,
     }), [filters.search, filters.status, filters.page, filters.pageSize]);
 
-    const { data: pagedData, isLoading, refetch, isFetching } = useAdminAttemptsQuery(queryParams);
-    const { data: attemptStats, isLoading: isStatsLoading } = useAdminAttemptStatsQuery();
-    const attempts = pagedData?.items ?? [];
-    const totalCount = pagedData?.totalCount ?? 0;
-    const { data: detail, isLoading: isDetailLoading } = useAdminAttemptDetailQuery(selectedSessionId, !!selectedSessionId);
-
-
-    const stats = useMemo(() => {
-        return {
-            total: attemptStats?.totalAttempts ?? 0,
-            completed: attemptStats?.completedAttempts ?? 0,
-            inProgress: attemptStats?.inProgressAttempts ?? 0,
-            abandoned: attemptStats?.abandonedAttempts ?? 0,
-            avgScore: attemptStats?.averageScore ?? null,
-            uniqueUsers: attemptStats?.uniqueUsersCount ?? 0,
-        };
-    }, [attemptStats]);
-
-
-    const paginated = attempts;
-
-
-    const DetailDrawer = () => {
-        if (!selectedSessionId) return null;
-        return (
-            <Drawer
-                open={!!selectedSessionId}
-                onClose={() => setSession('')}
-                width={680}
-                styles={{
-                    header: { borderBottom: '1px solid #f1f5f9', padding: '20px 24px' },
-                    body: { padding: 24, background: '#f8fafc' },
-                }}
-                title={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Activity size={16} color="#fff" />
-                        </div>
-                        <div>
-                            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#0f172a' }}>Chi tiết lượt thi</div>
-                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 400 }}>{selectedSessionId.slice(0, 16)}…</div>
-                        </div>
-                    </div>
-                }
-            >
-                {isDetailLoading || !detail ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                        <Skeleton active paragraph={{ rows: 4 }} />
-                        <Skeleton active paragraph={{ rows: 3 }} />
-                    </div>
-                ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-
-                        <div style={{ background: '#fff', borderRadius: 16, padding: 20, border: '1px solid #f1f5f9' }}>
-                            <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 14, fontSize: '0.9rem' }}>Thông tin chung</div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 20px' }}>
-                                {[
-                                    { icon: Users, label: 'Học viên', value: `${detail.userDisplayName}` },
-                                    { icon: BookOpen, label: 'Đề thi', value: detail.examTitle },
-                                    { icon: Target, label: 'Kỹ năng', value: <SkillBadge skill={detail.skillType} /> },
-                                    { icon: Activity, label: 'Trạng thái', value: <StatusBadge status={detail.status} /> },
-                                    { icon: Calendar, label: 'Bắt đầu', value: formatDateTimeToMinute(detail.startedAt) || '—' },
-                                    { icon: Calendar, label: 'Kết thúc', value: formatDateTimeToMinute(detail.endedAt) || 'Chưa nộp' },
-                                    { icon: Timer, label: 'Thời gian còn', value: formatSeconds(detail.timeRemaining) },
-                                    { icon: Hash, label: 'Đang dừng tại', value: detail.resumeQuestionNumber ? `Câu ${detail.resumeQuestionNumber}` : '—' },
-                                ].map(({ icon: Ic, label, value }) => (
-                                    <div key={label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                                        <Ic size={14} color="#94a3b8" style={{ marginTop: 2, flexShrink: 0 }} />
-                                        <div>
-                                            <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
-                                            <div style={{ fontSize: '0.875rem', color: '#0f172a', fontWeight: 600, marginTop: 2 }}>{value}</div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-
-                        {detail.result && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }}>
-                                {[
-                                    { label: 'Đã trả lời', value: `${detail.answeredQuestions}/${detail.totalQuestions}`, color: '#6366f1' },
-                                    { label: 'Điểm số', value: detail.result.totalAutoScore != null ? `${detail.result.totalAutoScore}/${detail.result.maxAutoScore || detail.totalQuestions}` : (detail.result.totalBandScore != null && detail.result.totalBandScore > 0 ? detail.result.totalBandScore.toFixed(1) : '—'), color: '#8b5cf6' },
-                                    { label: 'Câu đúng', value: detail.result.correctQuestions, color: '#10b981' },
-                                    { label: 'Accuracy', value: `${detail.result.accuracyPercent ?? 0}%`, color: '#f59e0b' },
-                                ].map(({ label, value, color }) => (
-                                    <div key={label} style={{ background: '#fff', borderRadius: 14, padding: '14px 12px', border: '1px solid #f1f5f9', textAlign: 'center' }}>
-                                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color }}>{value}</div>
-                                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 4, fontWeight: 600 }}>{label}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-
-                        <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #f1f5f9', overflow: 'hidden' }}>
-                            <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <AlignLeft size={15} color="#6366f1" />
-                                <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9rem' }}>
-                                    Danh sách câu trả lời ({detail.answers.length})
-                                </span>
-                            </div>
-                            <div style={{ maxHeight: 420, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                {detail.answers.length === 0 ? (
-                                    <Empty
-                                        description="Chưa có câu trả lời nào"
-                                        image={APP_EMPTY_IMAGE}
-                                        imageStyle={{ height: 80 }}
-                                        style={{ margin: '24px 0' }}
-                                    />
-                                ) : detail.answers.map((ans: AdminAttemptAnswerDto) => (
-                                    <div key={ans.questionId} style={{
-                                        background: '#f8fafc', borderRadius: 12, padding: '12px 14px',
-                                        border: `1px solid ${ans.isCorrect === true ? '#bbf7d0' : ans.isCorrect === false ? '#fecaca' : '#e2e8f0'}`,
-                                        borderLeft: `3px solid ${ans.isCorrect === true ? '#10b981' : ans.isCorrect === false ? '#ef4444' : '#94a3b8'}`,
-                                    }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                                                <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '0.85rem' }}>Câu {ans.questionNumber ?? '?'}</span>
-                                                {ans.groupType && (
-                                                    <span style={{ background: '#ede9fe', color: '#6d28d9', padding: '1px 7px', borderRadius: 99, fontSize: '0.7rem', fontWeight: 600 }}>{ans.groupType}</span>
-                                                )}
-                                                {ans.isCorrect != null && (
-                                                    <span style={{
-                                                        display: 'inline-flex', alignItems: 'center', gap: 3,
-                                                        padding: '1px 7px', borderRadius: 99, fontSize: '0.7rem', fontWeight: 700,
-                                                        background: ans.isCorrect ? '#d1fae5' : '#fee2e2',
-                                                        color: ans.isCorrect ? '#065f46' : '#991b1b',
-                                                    }}>
-                                                        {ans.isCorrect ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
-                                                        {ans.isCorrect ? 'Đúng' : 'Sai'}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>{ans.scoreEarned} điểm</span>
-                                        </div>
-                                        {ans.questionContent && (
-                                            <p style={{ margin: '8px 0 5px', fontSize: '0.8rem', color: '#475569', lineHeight: 1.5 }}>{ans.questionContent}</p>
-                                        )}
-                                        <div style={{ fontSize: '0.825rem', color: '#0f172a' }}>
-                                            <span style={{ color: '#94a3b8', fontWeight: 600 }}>Trả lời: </span>
-                                            <span style={{ fontWeight: 700 }}>{ans.submittedAnswer || 'Chưa nhập'}</span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </Drawer>
-        );
-    };
-
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 24 }}
-        >
-
-
-            <div style={{
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%)',
-                borderRadius: 24, padding: '32px 36px',
-                position: 'relative', overflow: 'hidden',
-            }}>
-
-                {[{ w: 240, top: -80, right: -40, op: 0.06 }, { w: 160, top: 20, right: 120, op: 0.05 }].map((c, i) => (
-                    <div key={i} style={{
-                        position: 'absolute', top: c.top, right: c.right,
-                        width: c.w, height: c.w, borderRadius: '50%',
-                        background: '#818cf8', opacity: c.op,
-                    }} />
-                ))}
-                <div style={{ position: 'relative', zIndex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                        <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Activity size={18} color="#818cf8" />
-                        </div>
-                        <span style={{ color: '#818cf8', fontWeight: 700, fontSize: '0.85rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Quản lý lượt thi</span>
-                    </div>
-                    <h2 style={{ margin: '0 0 8px', fontSize: '1.875rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
-                        Theo dõi lượt thi
-                    </h2>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.9375rem', maxWidth: 560 }}>
-                        Giám sát toàn bộ phiên làm bài — đang thi, đã nộp, kết quả chi tiết theo từng học viên.
-                    </p>
+    const { data: pagedData, isLoading, refetch, isFetching, isError } = useAdminAttemptsQuery(queryParams);
+    const { data: stats, refetch: refreshStats, isError: statsFailed } = useAdminAttemptStatsQuery();
+    const { data: detail, isLoading: isDetailLoading, refetch: retryDetail } = useAdminAttemptDetailQuery(selectedSessionId, !!selectedSessionId);
+    const columns: ColumnsType<AdminAttemptListItemDto> = [
+        {
+            title: 'Học viên', key: 'user', width: '25%',
+            render: (_, row) => <div className="interaction-person">
+                <Avatar size={40} style={{ background: '#e6efff', color: '#1756c9' }}>
+                    {(row.userDisplayName || row.userEmail || '?').charAt(0).toUpperCase()}
+                </Avatar>
+                <div><strong>{row.userDisplayName || '—'}</strong><small>{row.userEmail}</small></div>
+            </div>,
+        },
+        {
+            title: 'Đề thi', key: 'exam',
+            render: (_, row) => <div className="interaction-text">
+                <button type="button" title={row.examTitle} onClick={() => setSession(row.sessionId)}>{row.examTitle}</button>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
+                    <span style={{ color: getSkill(row.skillType).text }} className="font-semibold">{getSkill(row.skillType).label}</span>
+                    {row.examType}
                 </div>
-            </div>
-
-
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                <MiniStat label="Tổng lượt thi" value={stats.total} icon={Activity} color="#6366f1" isLoading={isStatsLoading} />
-                <MiniStat label="Hoàn thành" value={stats.completed} icon={CheckCircle2} color="#10b981" isLoading={isStatsLoading} />
-                <MiniStat label="Đang thi" value={stats.inProgress} icon={Clock3} color="#3b82f6" isLoading={isStatsLoading} />
-                <MiniStat label="Bỏ dở" value={stats.abandoned} icon={XCircle} color="#ef4444" isLoading={isStatsLoading} />
-                <MiniStat label="Điểm TB" value={stats.avgScore != null ? stats.avgScore.toFixed(1) : '—'} icon={Award} color="#f59e0b" isLoading={isStatsLoading} />
-                <MiniStat label="Học viên" value={stats.uniqueUsers} icon={Users} color="#8b5cf6" isLoading={isStatsLoading} />
-            </div>
-
-
-            <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #f1f5f9', boxShadow: '0 1px 3px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
-
-
-                <div style={{ padding: '18px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-
-                        <div style={{ position: 'relative' }}>
-                            <Search size={15} color="#94a3b8" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-                            <input
-                                value={getSearchInputValue('search')}
-                                onChange={e => setFilter('search', e.target.value)}
-                                placeholder="Tìm học viên, email, đề thi..."
-                                style={{
-                                    paddingLeft: 34, paddingRight: 12, height: 38,
-                                    border: '1px solid #e2e8f0', borderRadius: 10,
-                                    fontSize: '0.875rem', color: '#0f172a', outline: 'none',
-                                    width: 280, background: '#f8fafc',
-                                    transition: 'border-color 0.2s',
-                                }}
-                                onFocus={e => (e.target.style.borderColor = '#6366f1')}
-                                onBlur={e => (e.target.style.borderColor = '#e2e8f0')}
-                            />
-                        </div>
-
-
-                        <select
-                            value={filters.status}
-                            onChange={e => setFilter('status', e.target.value)}
-                            style={{
-                                height: 38, padding: '0 12px', borderRadius: 10,
-                                border: '1px solid #e2e8f0', background: '#f8fafc',
-                                fontSize: '0.875rem', color: '#0f172a', cursor: 'pointer', outline: 'none',
-                            }}
-                        >
-                            {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                    </div>
-
-
-                    <motion.button
-                        whileHover={{ scale: 1.04 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => refetch()}
-                        style={{
-                            display: 'flex', alignItems: 'center', gap: 6,
-                            padding: '8px 16px', borderRadius: 10,
-                            border: '1px solid #e2e8f0', background: '#fff',
-                            fontWeight: 600, fontSize: '0.85rem', color: '#475569',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <RefreshCw size={14} style={{ animation: isFetching ? 'spin 1s linear infinite' : 'none' }} />
-                        Làm mới
-                    </motion.button>
+            </div>,
+        },
+        {
+            title: 'Tiến độ', key: 'progress', width: 180,
+            render: (_, row) => <div className="grid max-w-44 gap-1 leading-none">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                    <StatusBadge status={row.status} /><span className="text-[13px] tabular-nums">{row.answeredQuestions}/{row.totalQuestions}</span>
                 </div>
+                <Progress size="small" showInfo={false} percent={row.totalQuestions ? row.answeredQuestions / row.totalQuestions * 100 : 0} />
+            </div>,
+        },
+        {
+            title: 'Điểm', key: 'score', width: 100,
+            render: (_, row) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Điểm · </span>{score(row.totalAutoScore ?? row.readingScore ?? row.listeningScore, row.totalQuestions, row.totalBandScore)}</strong>,
+        },
+        {
+            title: 'Bắt đầu', key: 'time', width: '16%',
+            render: (_, row) => <span className="text-[13px] text-slate-600 tabular-nums">
+                <span className="@[921px]:hidden">Bắt đầu · </span>{formatDateTimeToMinute(row.startedAt) || '—'}
+            </span>,
+        },
+        {
+            title: '', key: 'detail', width: 60,
+            render: (_, row) => <Button type="text" aria-label={'Xem lượt thi của ' + row.userDisplayName}
+                icon={<RightOutlined />} onClick={() => setSession(row.sessionId)} />,
+        },
+    ];
 
-
-                {isLoading ? (
-                    <div style={{ padding: 24 }}>
-                        <Skeleton active paragraph={{ rows: 8 }} />
-                    </div>
-                ) : attempts.length === 0 ? (
-                    <Empty
-                        description="Không có lượt thi nào khớp bộ lọc hiện tại"
-                        image={APP_EMPTY_IMAGE}
-                        imageStyle={{ height: 96 }}
-                        style={{ padding: '48px 0' }}
-                    />
-                ) : (
-                    <>
-                        <div style={{ overflowX: 'auto' }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
-                                <thead>
-                                    <tr style={{ background: '#f8fafc' }}>
-                                        {['Học viên', 'Đề thi & Kỹ năng', 'Tiến độ', 'Trạng thái', 'Điểm', 'Bắt đầu', ''].map(h => (
-                                            <th key={h} style={{
-                                                textAlign: 'left', padding: '11px 16px',
-                                                fontSize: '0.75rem', fontWeight: 700, color: '#64748b',
-                                                textTransform: 'uppercase', letterSpacing: '0.06em',
-                                                borderBottom: '1px solid #f1f5f9', whiteSpace: 'nowrap',
-                                            }}>{h}</th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <AnimatePresence>
-                                        {paginated.map((a, i) => (
-                                            <motion.tr
-                                                key={a.sessionId}
-                                                initial={{ opacity: 0, y: 6 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                exit={{ opacity: 0 }}
-                                                transition={{ delay: i * 0.03 }}
-                                                onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
-                                                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                                                style={{ borderBottom: '1px solid #f8fafc', cursor: 'default', transition: 'background 0.15s' }}
-                                            >
-
-                                                <td style={{ padding: '13px 16px' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                                        <div style={{
-                                                            width: 34, height: 34, borderRadius: 10, flexShrink: 0,
-                                                            background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
-                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                            fontWeight: 800, color: '#fff', fontSize: '0.85rem',
-                                                        }}>
-                                                            {(a.userDisplayName || a.userEmail || '?').charAt(0).toUpperCase()}
-                                                        </div>
-                                                        <div>
-                                                            <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>{a.userDisplayName || '—'}</div>
-                                                            <div style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{a.userEmail}</div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px', maxWidth: 220 }}>
-                                                    <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.examTitle}</div>
-                                                    <div style={{ display: 'flex', gap: 5, marginTop: 4 }}>
-                                                        <SkillBadge skill={a.skillType} />
-                                                        {a.examType && (
-                                                            <span style={{ background: '#f1f5f9', color: '#64748b', padding: '2px 7px', borderRadius: 99, fontSize: '0.7rem', fontWeight: 600 }}>{a.examType}</span>
-                                                        )}
-                                                    </div>
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px' }}>
-                                                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
-                                                        {a.answeredQuestions}/{a.totalQuestions}
-                                                    </div>
-                                                    <div style={{ height: 4, background: '#f1f5f9', borderRadius: 99, marginTop: 5, width: 80 }}>
-                                                        <div style={{
-                                                            height: '100%', borderRadius: 99,
-                                                            width: a.totalQuestions > 0 ? `${Math.round((a.answeredQuestions / a.totalQuestions) * 100)}%` : '0%',
-                                                            background: 'linear-gradient(90deg,#6366f1,#8b5cf6)',
-                                                            transition: 'width 0.5s ease',
-                                                        }} />
-                                                    </div>
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px' }}>
-                                                    <StatusBadge status={a.status} />
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px' }}>
-                                                    {(() => {
-                                                        const score = a.totalAutoScore ?? a.readingScore ?? a.listeningScore;
-                                                        const hasScore = score != null;
-                                                        const displayScore = hasScore
-                                                            ? (a.totalQuestions > 0 ? `${score}/${a.totalQuestions}` : `${score}`)
-                                                            : (a.totalBandScore != null && a.totalBandScore > 0 ? a.totalBandScore.toFixed(1) : '—');
-                                                        return (
-                                                            <span style={{
-                                                                fontWeight: 800, fontSize: '0.9375rem',
-                                                                color: hasScore || (a.totalBandScore != null && a.totalBandScore > 0) ? '#6366f1' : '#cbd5e1',
-                                                            }}>
-                                                                {displayScore}
-                                                            </span>
-                                                        );
-                                                    })()}
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px', color: '#64748b', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                                                        <Calendar size={12} color="#94a3b8" />
-                                                        {formatDateTimeToMinute(a.startedAt) || '—'}
-                                                    </div>
-                                                </td>
-
-
-                                                <td style={{ padding: '13px 16px' }}>
-                                                    <motion.button
-                                                        whileHover={{ scale: 1.06 }}
-                                                        whileTap={{ scale: 0.95 }}
-                                                        onClick={() => setSession(a.sessionId)}
-                                                        style={{
-                                                            display: 'flex', alignItems: 'center', gap: 5,
-                                                            padding: '6px 12px', borderRadius: 8,
-                                                            background: '#f1f5f9', border: 'none',
-                                                            fontWeight: 600, fontSize: '0.8rem', color: '#475569',
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        <Eye size={13} />
-                                                        Xem
-                                                    </motion.button>
-                                                </td>
-                                            </motion.tr>
-                                        ))}
-                                    </AnimatePresence>
-                                </tbody>
-                            </table>
-                        </div>
-
-
-                        {totalCount > 0 && (
-                            <div style={{ borderTop: '1px solid #f1f5f9' }}>
-                                <AppPagination
-                                    current={filters.page}
-                                    pageSize={filters.pageSize}
-                                    total={totalCount}
-                                    onChange={(p, s) => setFilters({ page: p, pageSize: s })}
-                                    entityLabel="lượt thi"
-                                    align="right"
-                                    showSizeChanger={true}
-                                />
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
-
-            <DetailDrawer />
-
-            {/* Spin keyframe */}
-            <style>{`
-                @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-            `}</style>
-        </motion.div>
-    );
+    return <>
+        <AdminRecords heading="Lượt thi" description="Theo dõi tiến độ làm bài và xem từng câu trả lời của học viên."
+            metrics={[
+                { label: 'Tổng lượt thi', value: stats?.totalAttempts, icon: <PlaySquareOutlined /> },
+                { label: 'Hoàn thành', value: stats?.completedAttempts, icon: <CheckCircleOutlined /> },
+                { label: 'Đang thi', value: stats?.inProgressAttempts, icon: <ClockCircleOutlined /> },
+                { label: 'Bỏ dở', value: stats?.abandonedAttempts, icon: <CloseCircleOutlined /> },
+                { label: 'Điểm TB', value: stats?.averageScore?.toFixed(1), icon: <TrophyOutlined /> },
+                { label: 'Học viên', value: stats?.uniqueUsersCount, icon: <TeamOutlined /> },
+            ]}
+            placeholder="Tìm học viên, email hoặc đề thi" search={getSearchInputValue('search')}
+            onSearch={value => setFilter('search', value)} status={filters.status} options={STATUS_OPTIONS}
+            onStatus={value => setFilter('status', value)} onReset={resetFilters}
+            loading={isLoading} refreshing={isFetching} failed={isError} statsFailed={statsFailed}
+            onRefresh={() => { refetch(); refreshStats(); }} rowKey="sessionId" columns={columns}
+            rows={pagedData?.items ?? []} total={pagedData?.totalCount ?? 0} entity="lượt thi"
+            page={filters.page} pageSize={filters.pageSize} onPage={(page, pageSize) => setFilters({ page, pageSize })} />
+        <RecordDrawer id={selectedSessionId} title="Chi tiết lượt thi" icon={<PlaySquareOutlined />}
+            loading={isDetailLoading} onClose={() => setSession('')} onRetry={() => retryDetail()}>
+            {detail && <AttemptDetails key={detail.sessionId} detail={detail} />}
+        </RecordDrawer>
+    </>;
 };

@@ -118,7 +118,7 @@ export const useToggleUserStatusMutation = () => {
 export const useUpdateUserRoleMutation = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ id, payload }: { id: string; payload: { role: string } }) =>
+        mutationFn: ({ id, payload }: { id: string; payload: { roleName: string } }) =>
             studentService.updateUserRole(id, payload),
         onMutate: () => {
             markRealtimeScopeInvalidated('users.presence.changed');

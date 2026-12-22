@@ -1,29 +1,18 @@
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Badge, Button, Select, Space, Tooltip } from 'antd';
+import { Avatar, Badge, Button, Tag, Dropdown } from 'antd';
 import {
     DeleteOutlined,
     EyeOutlined,
-    SafetyCertificateOutlined,
-    SyncOutlined,
+    MoreOutlined, LockOutlined, UnlockOutlined,
 } from '@ant-design/icons';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import type { UserOverviewDto } from '../types/user.types';
-import { getRoleVisual, scoreColor } from '../utils/student.utils';
-
-export const studentRoleOptions = ['Student', 'Admin', 'Teacher', 'ContentCreator'].map((role) => {
-    const visual = getRoleVisual(role);
-    return {
-        value: role,
-        label: visual.label,
-    };
-});
+import { getRoleVisual } from '../utils/student.utils';
 
 export interface CreateStudentColumnsOptions {
     onViewQuick: (id: string) => void;
     onToggleStatus: (id: string, isActive: boolean) => void;
     onDelete: (id: string, email: string) => void;
-    onUpdateRole: (id: string, newRole: string) => void;
-    isRoleUpdating: (id: string) => boolean;
     isToggleUpdating: boolean;
 }
 
@@ -31,152 +20,54 @@ export const createStudentColumns = ({
     onViewQuick,
     onToggleStatus,
     onDelete,
-    onUpdateRole,
-    isRoleUpdating,
     isToggleUpdating,
 }: CreateStudentColumnsOptions): ColumnsType<UserOverviewDto> => [
     {
-        title: 'Học viên',
-        key: 'student',
-        render: (_, record) => (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Avatar
-                    size={42}
-                    src={record.avatarUrl}
-                    style={{
-                        background: 'linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%)',
-                        fontWeight: 700,
-                    }}
-                >
-                    {record.displayName?.charAt(0) || record.email.charAt(0).toUpperCase()}
-                </Avatar>
-                <div>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
-                        {record.displayName || 'Chưa đặt tên'}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{record.email}</div>
-                </div>
+        title: 'Tài khoản', key: 'student',
+        render: (_, user) => <div className="interaction-person">
+            <Avatar src={user.avatarUrl} size={40} style={{ color: '#1756c9', background: '#e6efff' }}>
+                {(user.displayName || user.email).charAt(0).toUpperCase()}
+            </Avatar>
+            <div className="interaction-text">
+                <button type="button" onClick={() => onViewQuick(user.id)}>{user.displayName || 'Chưa đặt tên'}</button>
+                <small>{user.email}</small>
             </div>
-        ),
+        </div>,
     },
     {
-        title: 'Vai trò',
-        dataIndex: 'roleName',
-        key: 'role',
-        width: 160,
-        onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        render: (role: string, record) => {
-            const visual = getRoleVisual(role);
-            return (
-                <div
-                    style={{
-                        borderRadius: 999,
-                        border: `1px solid ${visual.border}`,
-                        background: visual.bg,
-                        padding: '2px 8px',
-                        minWidth: 132,
-                    }}
-                >
-                    <Select
-                        value={role}
-                        style={{ width: '100%' }}
-                        onChange={(newRole) => onUpdateRole(record.id, newRole)}
-                        loading={isRoleUpdating(record.id)}
-                        options={studentRoleOptions}
-                        variant="borderless"
-                        suffixIcon={<SafetyCertificateOutlined style={{ color: visual.color }} />}
-                    />
-                </div>
-            );
+        title: 'Vai trò', key: 'role', width: '16%',
+        render: (_, user) => {
+            const role = getRoleVisual(user.roleName);
+            return <Tag bordered={false} style={{ paddingInline: 9, borderRadius: 7, fontWeight: 550, whiteSpace: 'normal', background: role.bg, color: role.color }}>{role.label}</Tag>;
         },
     },
     {
-        title: 'Trạng thái',
-        key: 'status',
-        width: 180,
-        onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        render: (_, record) => {
-            if (!record.isActive) {
-                return <Badge color="#ef4444" text="Đã khóa" />;
-            }
-
-            return (
-                <Badge
-                    color={record.isOnline ? '#16a34a' : '#64748b'}
-                    text={record.isOnline ? 'Đang hoạt động' : 'Không hoạt động'}
-                />
-            );
-        },
+        title: 'Trạng thái', key: 'status', width: '16%',
+        render: (_, user) => <Badge status={!user.isActive ? 'error' : user.isOnline ? 'success' : 'default'}
+                text={!user.isActive ? 'Đã khóa' : user.isOnline ? 'Trực tuyến' : 'Ngoại tuyến'} />,
     },
     {
-        title: 'Điểm TB',
-        key: 'avgScore',
-        width: 140,
-        onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        render: (_, record) => (
-            <div>
-                <div
-                    style={{
-                        fontWeight: 700,
-                        fontSize: '0.8125rem',
-                        color: scoreColor(record.averageScore),
-                    }}
-                >
-                    {record.averageScore > 0 ? `${record.averageScore.toFixed(1)} Band` : 'Chưa có điểm'}
-                </div>
-            </div>
-        ),
+        title: 'Điểm TB', key: 'score', width: '12%',
+        render: (_, user) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Điểm TB · </span>{user.averageScore > 0 ? user.averageScore.toFixed(1) + ' Band' : '—'}</strong>,
     },
     {
-        title: 'Lần cuối hoạt động',
-        dataIndex: 'lastSeenAt',
-        key: 'lastActiveAt',
-        width: 200,
-        onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        render: (value: string | null) => (
-            <span style={{ color: '#475569', fontSize: '0.8125rem' }}>
-                {formatDateTimeToMinute(value) || 'Chưa có dữ liệu'}
-            </span>
-        ),
+        title: 'Hoạt động gần nhất', key: 'time', width: '19%',
+        render: (_, user) => <span className="text-[13px] text-slate-600 tabular-nums">
+            <span className="@[921px]:hidden">Hoạt động gần nhất · </span>{formatDateTimeToMinute(user.lastSeenAt) || 'Chưa hoạt động'}
+        </span>,
     },
     {
-        title: 'Thao tác',
-        key: 'action',
-        width: 140,
-        onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-        render: (_, record) => (
-            <Space>
-                <Tooltip title="Xem nhanh">
-                    <Button
-                        type="text"
-                        icon={<EyeOutlined />}
-                        onClick={() => onViewQuick(record.id)}
-                        style={{ color: '#0ea5e9' }}
-                    />
-                </Tooltip>
-                <Tooltip title={record.isActive ? 'Khóa tài khoản' : 'Kích hoạt'}>
-                    <Button
-                        type="text"
-                        icon={<SyncOutlined spin={isToggleUpdating} />}
-                        onClick={() => onToggleStatus(record.id, record.isActive)}
-                        style={{ color: record.isActive ? '#ef4444' : '#16a34a' }}
-                    />
-                </Tooltip>
-                <Tooltip title="Xóa tài khoản">
-                    <Button
-                        type="text"
-                        icon={<DeleteOutlined />}
-                        onClick={() => onDelete(record.id, record.email)}
-                        danger
-                    />
-                </Tooltip>
-            </Space>
-        ),
+        title: '', key: 'actions', width: 100,
+        render: (_, user) => <div className="flex">
+            <Button type="text" title="Xem hồ sơ" aria-label={'Xem hồ sơ ' + user.email}
+                icon={<EyeOutlined />} onClick={() => onViewQuick(user.id)} />
+            <Dropdown trigger={['click']} placement="bottomRight" menu={{ items: [
+                { key: 'lock', disabled: isToggleUpdating, icon: user.isActive ? <LockOutlined /> : <UnlockOutlined />,
+                    label: user.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản', onClick: () => onToggleStatus(user.id, user.isActive) },
+                { key: 'delete', danger: true, icon: <DeleteOutlined />, label: 'Xóa tài khoản', onClick: () => onDelete(user.id, user.email) },
+            ] }}>
+                <Button type="text" aria-label={'Thao tác với ' + user.email} icon={<MoreOutlined />} />
+            </Dropdown>
+        </div>,
     },
 ];
-

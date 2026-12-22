@@ -58,7 +58,7 @@ export const studentService = {
         return callApi<void>(`admin/users/${id}/status`, payload, 'patch');
     },
 
-    updateUserRole: async (id: string, payload: { role: string }): Promise<void> => {
+    updateUserRole: async (id: string, payload: { roleName: string }): Promise<void> => {
         return callApi<void>(`admin/users/${id}/role`, payload, 'patch');
     },
 

@@ -1,57 +1,53 @@
 import { useMemo, useState, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { Avatar, Badge, Button, message, Modal, Popconfirm, Select, Tag } from 'antd';
+import { TeamOutlined, UnlockOutlined, GlobalOutlined, TrophyOutlined, CrownOutlined, UserOutlined } from '@ant-design/icons';
+import { AdminRecords, RecordDrawer } from '@/components/AdminRecords';
 import {
-    Avatar,
-    Badge,
-    Button,
-    Card,
-    Drawer,
-    Input,
-    Select,
-    Space,
-    Table,
-    Tag,
-    message,
-    Spin,
-} from 'antd';
-import {
-    SearchOutlined,
-    SyncOutlined,
-    TrophyOutlined,
-    UserOutlined,
-} from '@ant-design/icons';
-import { Activity, Crown, Sparkles, Users } from 'lucide-react';
-import { createTablePagination } from '@/components/AppPagination';
-import { PageErrorState } from '@/components';
-import {
+    STUDENT_ROLES,
+    useUpdateUserRoleMutation,
     useAdminStatsQuery,
     useAdminUsersQuery,
     useAdminUserDetailQuery,
     useToggleUserStatusMutation,
     useDeleteAdminUserMutation,
-    useUpdateUserRoleMutation,
 } from '@/features/students';
-import { Modal } from 'antd';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import { useUrlFilters } from '@/shared/hooks';
-
-const { confirm } = Modal;
 
 import { scoreColor, getRoleVisual } from '../utils/student.utils';
 import { createStudentColumns } from '../configs/student.columns';
 
-const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-        opacity: 1,
-        transition: { staggerChildren: 0.08 },
-    },
-};
+function StudentRoleEditor({ id, email, current }: { id: string; email: string; current: string }) {
+    const [role, setRole] = useState<string>();
+    const update = useUpdateUserRoleMutation();
+    const save = async () => {
+        if (!role || role === current || update.isPending) return;
+        try {
+            await update.mutateAsync({ id, payload: { roleName: role } });
+            setRole(undefined);
+            message.success('Đã cập nhật vai trò.');
+        } catch {
+            message.error('Không thể cập nhật vai trò. Vui lòng thử lại.');
+        }
+    };
 
-const itemVariants = {
-    hidden: { opacity: 0, y: 14 },
-    visible: { opacity: 1, y: 0 },
-};
+    return <div className="mt-2">
+        {role === undefined ?
+            <Button type="link" size="small" style={{ paddingInline: 0 }} onClick={() => setRole(current)}>Đổi vai trò</Button> :
+            <div className="flex flex-wrap items-center gap-2">
+                <Select aria-label="Vai trò mới" value={role} onChange={setRole} disabled={update.isPending}
+                    style={{ width: 178, maxWidth: '100%' }}
+                    options={STUDENT_ROLES.map(value => ({ value, label: getRoleVisual(value).label }))} />
+                <Button disabled={update.isPending} onClick={() => setRole(undefined)}>Hủy</Button>
+                <Popconfirm title="Xác nhận đổi vai trò" placement="bottomRight" onConfirm={save}
+                    description={<div className="max-w-64 [overflow-wrap:anywhere]">{email}<br />
+                        {getRoleVisual(current).label} → {getRoleVisual(role).label}</div>}
+                    okText="Xác nhận" cancelText="Hủy" disabled={current === role}>
+                    <Button type="primary" disabled={current === role} loading={update.isPending}>Lưu</Button>
+                </Popconfirm>
+            </div>}
+    </div>;
+}
 
 interface StudentUrlFilters {
     search: string;
@@ -90,13 +86,13 @@ export const StudentManagementPage = () => {
     }), [filters]);
 
 
-    const { data: stats, isLoading: isStatsLoading } = useAdminStatsQuery({
+    const { data: stats, refetch: refreshStats, isError: statsFailed } = useAdminStatsQuery({
         refetchOnWindowFocus: false,
     });
-    const { data: pagedData, isLoading: isTableLoading, isError: isTableError, refetch: refetchUsers } = useAdminUsersQuery(queryParams, {
+    const { data: pagedData, isFetching, isLoading: isTableLoading, isError: isTableError, refetch: refetchUsers } = useAdminUsersQuery(queryParams, {
         refetchOnWindowFocus: false,
     });
-    const { data: selectedStudent, isLoading: isDetailLoading } = useAdminUserDetailQuery(
+    const { data: user, refetch: retryDetail, isLoading: isDetailLoading } = useAdminUserDetailQuery(
         selectedStudentId || '',
         !!selectedStudentId,
         {
@@ -105,7 +101,6 @@ export const StudentManagementPage = () => {
     );
     const toggleStatusMutation = useToggleUserStatusMutation();
     const deleteMutation = useDeleteAdminUserMutation();
-    const updateUserRoleMutation = useUpdateUserRoleMutation();
 
     const handleToggleStatus = useCallback(async (id: string, currentStatus: boolean) => {
         try {
@@ -117,7 +112,7 @@ export const StudentManagementPage = () => {
     }, [toggleStatusMutation]);
 
     const handleDeleteUser = useCallback((id: string, email: string) => {
-        confirm({
+        Modal.confirm({
             title: 'Xóa tài khoản học viên',
             content: `Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản ${email}? Hành động này không thể hoàn tác.`,
             okText: 'Xóa ngay',
@@ -134,299 +129,74 @@ export const StudentManagementPage = () => {
         });
     }, [deleteMutation]);
 
-    const handleUpdateRole = useCallback(async (id: string, newRole: string) => {
-        try {
-            await updateUserRoleMutation.mutateAsync({ id, payload: { role: newRole } });
-            message.success(`Đã cập nhật vai trò: ${getRoleVisual(newRole).label}`);
-        } catch {
-            message.error('Cập nhật vai trò thất bại');
-        }
-    }, [updateUserRoleMutation]);
-
     const columns = useMemo(
         () =>
             createStudentColumns({
                 onViewQuick: setSelectedStudentId,
                 onToggleStatus: handleToggleStatus,
                 onDelete: handleDeleteUser,
-                onUpdateRole: handleUpdateRole,
-                isRoleUpdating: (id) =>
-                    updateUserRoleMutation.isPending &&
-                    updateUserRoleMutation.variables?.id === id,
                 isToggleUpdating: toggleStatusMutation.isPending,
             }),
         [
-            updateUserRoleMutation.isPending,
-            updateUserRoleMutation.variables,
             toggleStatusMutation.isPending,
             handleToggleStatus,
             handleDeleteUser,
-            handleUpdateRole,
         ]
     );
 
-    const statCards = [
-        {
-            title: 'Tổng học viên',
-            value: stats?.totalUsers || 0,
-            icon: Users,
-            accent: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-        },
-        {
-            title: 'Tài khoản mở',
-            value: stats?.activeUsers || 0,
-            icon: Activity,
-            accent: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-        },
-        {
-            title: 'Đang online',
-            value: stats?.onlineUsers || 0,
-            icon: Sparkles,
-            accent: 'linear-gradient(135deg, #22d3ee 0%, #2563eb 100%)',
-        },
-        {
-            title: 'Điểm trung bình',
-            value: stats?.globalAverageScore ? `${stats.globalAverageScore.toFixed(1)}` : '0.0',
-            icon: TrophyOutlined,
-            accent: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
-        },
-        {
-            title: 'Premium',
-            value: stats?.premiumUsers || 0,
-            icon: Crown,
-            accent: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-        },
-    ];
-
-    return (
-        <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
-        >
-            <motion.div variants={itemVariants}>
-                <div
-                    style={{
-                        borderRadius: '18px',
-                        padding: '22px',
-                        background: 'radial-gradient(circle at 0% 0%, #1d4ed8 0%, #0f172a 75%)',
-                        border: '1px solid rgba(148, 163, 184, 0.25)',
-                        color: '#fff',
-                        position: 'relative',
-                        overflow: 'hidden',
-                    }}
-                >
-                    <div style={{ position: 'absolute', width: 180, height: 180, borderRadius: '999px', background: 'rgba(14, 165, 233, 0.25)', right: -60, top: -40 }} />
-                    <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                        <div>
-                            <div style={{ fontSize: '1.55rem', fontWeight: 800, letterSpacing: '0.01em', marginBottom: '6px' }}>Quản Lý Học Viên</div>
-                            <div style={{ color: 'rgba(226, 232, 240, 0.95)' }}>
-                                Theo dõi tiến độ, trạng thái học tập và chất lượng đầu ra của từng học viên.
-                            </div>
-                        </div>
+    return <>
+        <AdminRecords heading="Quản lý học viên" description="Theo dõi hoạt động học tập và quản lý truy cập."
+            metrics={[
+                { label: 'Tài khoản', value: stats?.totalUsers, icon: <TeamOutlined /> },
+                { label: 'Đang mở', value: stats?.activeUsers, icon: <UnlockOutlined /> },
+                { label: 'Trực tuyến', value: stats?.onlineUsers, icon: <GlobalOutlined /> },
+                { label: 'Điểm TB', value: stats?.globalAverageScore?.toFixed(1), icon: <TrophyOutlined /> },
+                { label: 'Premium', value: stats?.premiumUsers, icon: <CrownOutlined /> },
+            ]}
+            placeholder="Tìm theo tên, email hoặc số điện thoại" search={getSearchInputValue('search')}
+            onSearch={value => setFilter('search', value)} status={filters.status}
+            options={[{ value: 'ALL', label: 'Tất cả trạng thái' }, { value: 'ACTIVE', label: 'Đang mở' }, { value: 'LOCKED', label: 'Đã khóa' }]}
+            onStatus={value => setFilter('status', value as StudentUrlFilters['status'])} onReset={resetFilters}
+            loading={isTableLoading} refreshing={isFetching} failed={isTableError} statsFailed={statsFailed}
+            onRefresh={() => { refetchUsers(); refreshStats(); }}
+            rowKey="id" columns={columns} rows={pagedData?.items ?? []} total={pagedData?.totalCount ?? 0}
+            entity="tài khoản" page={filters.page} pageSize={filters.pageSize} onPage={(page, pageSize) => setFilters({ page, pageSize })} />
+        <RecordDrawer id={selectedStudentId} title="Hồ sơ học viên" icon={<UserOutlined />} loading={isDetailLoading}
+            onClose={() => setSelectedStudentId(null)} onRetry={() => retryDetail()}>
+            {user && <>
+                <header className="flex items-start gap-4">
+                    <Avatar size={60} src={user.avatarUrl} style={{ flexShrink: 0, background: '#1756c9' }}>
+                        {(user.displayName || user.email).charAt(0).toUpperCase()}
+                    </Avatar>
+                    <div className="min-w-0"><h2>{user.displayName || 'Chưa đặt tên'}</h2>
+                        <p className="mb-2 text-slate-600">{user.email}</p>
+                        <Tag color="blue">{getRoleVisual(user.roleName).label}</Tag>
+                        <Badge status={!user.isActive ? 'error' : user.isOnline ? 'success' : 'default'}
+                            text={!user.isActive ? 'Đã khóa' : user.isOnline ? 'Trực tuyến' : 'Ngoại tuyến'} />
+                        <StudentRoleEditor key={user.id + user.roleName} id={user.id} email={user.email} current={user.roleName} />
                     </div>
-                    <div style={{ position: 'relative', zIndex: 1, marginTop: '10px', fontSize: '0.75rem', color: 'rgba(226, 232, 240, 0.92)' }}>
-                        Trạng thái online tự cập nhật realtime qua WebSocket
-                    </div>
-                </div>
-            </motion.div>
-
-            <motion.div variants={itemVariants} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-                {statCards.map((card) => (
-                    <Card key={card.title} loading={isStatsLoading} styles={{ body: { padding: '16px' } }} style={{ borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                            <div>
-                                <div style={{ color: '#64748b', fontSize: '0.8125rem', marginBottom: '4px' }}>{card.title}</div>
-                                <div style={{ color: '#0f172a', fontWeight: 800, fontSize: '1.6rem', lineHeight: 1.1 }}>{card.value}</div>
-                            </div>
-                            <div
-                                style={{
-                                    width: 42,
-                                    height: 42,
-                                    borderRadius: '12px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    background: card.accent,
-                                    color: '#fff',
-                                }}
-                            >
-                                {(() => {
-                                    const Icon = card.icon as any;
-                                    return <Icon size={20} style={{ fontSize: 20 }} />;
-                                })()}
-                            </div>
-                        </div>
-                    </Card>
-                ))}
-            </motion.div>
-
-            <motion.div variants={itemVariants}>
-                <Card
-                    styles={{ body: { padding: '14px' } }}
-                    style={{ borderRadius: '14px', border: '1px solid #e2e8f0' }}
-                >
-                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                        <Input
-                            value={getSearchInputValue('search')}
-                            onChange={(event) => setFilter('search', event.target.value)}
-                            size="large"
-                            allowClear
-                            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                            placeholder="Tìm theo tên, email hoặc số điện thoại..."
-                            style={{ minWidth: 260, flex: 2, borderRadius: '10px', height: 40 }}
-                        />
-                        <Select
-                            value={filters.status}
-                            onChange={(value) => setFilter('status', value)}
-                            size="large"
-                            style={{ minWidth: 220, flex: 1, height: 40 }}
-                            options={[
-                                { label: 'Tất cả trạng thái', value: 'ALL' },
-                                { label: 'Đang mở tài khoản', value: 'ACTIVE' },
-                                { label: 'Đã khóa tài khoản', value: 'LOCKED' },
-                            ]}
-                        />
-                        <Button
-                            icon={<SyncOutlined />}
-                            onClick={resetFilters}
-                            style={{ borderRadius: '10px', height: 40 }}
-                        >
-                            Xóa lọc
-                        </Button>
-                    </div>
-                </Card>
-            </motion.div>
-
-            <motion.div variants={itemVariants}>
-                <Card styles={{ body: { padding: '16px 20px 20px 20px' } }} style={{ borderRadius: '14px', border: '1px solid #e2e8f0', background: '#fff' }}>
-                    {isTableError ? (
-                        <PageErrorState
-                            title="Không thể tải danh sách học viên"
-                            subTitle="Đã có lỗi khi kết nối tới máy chủ. Vui lòng bấm thử lại."
-                            status="warning"
-                            onRetry={() => refetchUsers()}
-                            bordered={false}
-                        />
-                    ) : (
-                        <Table
-                            columns={columns}
-                            dataSource={pagedData?.items || []}
-                            loading={isTableLoading}
-                            rowKey="id"
-                            pagination={createTablePagination({
-                                current: filters.page,
-                                pageSize: filters.pageSize,
-                                total: pagedData?.totalCount || 0,
-                                onChange: (p, s) => {
-                                    setFilters({ page: p, pageSize: s });
-                                },
-                                entityLabel: 'học viên',
-                            })}
-                            scroll={{ x: 'max-content' }}
-                        />
-                    )}
-                </Card>
-            </motion.div>
-
-            <Drawer
-                title={selectedStudent?.displayName || selectedStudent?.email || 'Chi tiết học viên'}
-                open={!!selectedStudentId}
-                width={460}
-                onClose={() => setSelectedStudentId(null)}
-            >
-                {isDetailLoading ? <Spin /> : selectedStudent && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                        <div
-                            style={{
-                                padding: '14px',
-                                borderRadius: '12px',
-                                border: '1px solid #dbeafe',
-                                background: 'linear-gradient(135deg, #eff6ff 0%, #f8fbff 100%)',
-                            }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                                <Avatar
-                                    size={50}
-                                    src={selectedStudent.avatarUrl}
-                                    icon={<UserOutlined />}
-                                    style={{ background: '#2563eb' }}
-                                />
-                                <div>
-                                    <div style={{ fontWeight: 800, color: '#0f172a' }}>{selectedStudent.displayName || 'Chưa có tên'}</div>
-                                    <div style={{ color: '#475569', fontSize: '0.8125rem' }}>{selectedStudent.email}</div>
-                                </div>
-                            </div>
-                            <Space wrap>
-                                {!selectedStudent.isActive
-                                    ? <Badge color="#ef4444" text="Đã khóa" />
-                                    : <Badge color={selectedStudent.isOnline ? '#16a34a' : '#64748b'} text={selectedStudent.isOnline ? 'Đang hoạt động' : 'Không hoạt động'} />}
-                            </Space>
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                            <Card size="small" title="Số bài thi">{selectedStudent.totalExamsTaken}</Card>
-                            <Card size="small" title="Điểm trung bình">{selectedStudent.averageScore?.toFixed(1) || 0} Band</Card>
-                            <Card size="small" title="Vai trò">
-                                {(() => {
-                                    const visual = getRoleVisual(selectedStudent.roleName);
-                                    return (
-                                        <Tag
-                                            style={{
-                                                margin: 0,
-                                                borderRadius: 999,
-                                                border: `1px solid ${visual.border}`,
-                                                background: visual.bg,
-                                                color: visual.color,
-                                                fontWeight: 700,
-                                                paddingInline: 10,
-                                            }}
-                                        >
-                                            {visual.label}
-                                        </Tag>
-                                    );
-                                })()}
-                            </Card>
-                            <Card size="small" title="SDT">{selectedStudent.phone || 'N/A'}</Card>
-                        </div>
-
-                        {selectedStudent.recentSessions && selectedStudent.recentSessions.length > 0 && (
-                            <Card size="small" title="Lịch sử thi gần đây">
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                    {selectedStudent.recentSessions.map(session => (
-                                        <div key={session.sessionId} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
-                                            <div>
-                                                <div style={{ fontWeight: 600, fontSize: '0.8125rem' }}>{session.examTitle}</div>
-                                                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                                                    {formatDateTimeToMinute(session.completedAt) || 'N/A'}
-                                                </div>
-                                            </div>
-                                            <Tag color={scoreColor(session.score)} style={{ height: 'fit-content' }}>{session.score} Band</Tag>
-                                        </div>
-                                    ))}
-                                </div>
-                            </Card>
-                        )}
-
-                        <Card size="small" title="Thông tin cá nhân">
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', color: '#334155' }}>
-                                <div><b>Phòng ban:</b> {selectedStudent.department || 'N/A'}</div>
-                                <div><b>Vị trí:</b> {selectedStudent.position || 'N/A'}</div>
-                                <div><b>Ghi chú:</b> {selectedStudent.notes || 'N/A'}</div>
-                            </div>
-                        </Card>
-
-                        <Card size="small" title="Mốc thời gian">
-                            <div style={{ color: '#334155', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <div>Tham gia: <b>{formatDateTimeToMinute(selectedStudent.createdAt) || 'N/A'}</b></div>
-                                <div>Đăng nhập gần nhất: <b>{formatDateTimeToMinute(selectedStudent.lastLoginAt) || 'N/A'}</b></div>
-                                <div>Hoạt động gần nhất: <b>{formatDateTimeToMinute(selectedStudent.lastSeenAt) || 'N/A'}</b></div>
-                            </div>
-                        </Card>
-                    </div>
-                )}
-            </Drawer>
-        </motion.div>
-    );
+                </header>
+                <dl className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4">
+                    <div><dt>Bài thi đã làm</dt><dd className="text-xl">{user.totalExamsTaken}</dd></div>
+                    <div><dt>Điểm trung bình</dt><dd className="text-xl">{user.averageScore > 0 ? user.averageScore.toFixed(1) + ' Band' : '—'}</dd></div>
+                    <div><dt>Số điện thoại</dt><dd>{user.phone || '—'}</dd></div>
+                    <div><dt>Ngày tham gia</dt><dd>{formatDateTimeToMinute(user.createdAt) || '—'}</dd></div>
+                    <div><dt>Đăng nhập gần nhất</dt><dd>{formatDateTimeToMinute(user.lastLoginAt) || '—'}</dd></div>
+                    <div><dt>Hoạt động gần nhất</dt><dd>{formatDateTimeToMinute(user.lastSeenAt) || '—'}</dd></div>
+                </dl>
+                <section><h3>Bài thi gần đây</h3>
+                    {user.recentSessions?.length ? <ul className="divide-y divide-slate-200">
+                        {user.recentSessions.map(session => <li key={session.sessionId} className="flex items-start justify-between gap-3 py-3">
+                            <div><strong>{session.examTitle}</strong><p className="text-[13px] text-slate-600">{formatDateTimeToMinute(session.completedAt)}</p></div>
+                            <Tag color={scoreColor(session.score)}>{session.score} Band</Tag>
+                        </li>)}
+                    </ul> : <p className="mt-2 text-slate-600">Chưa có bài thi gần đây.</p>}
+                </section>
+                {(user.department || user.position || user.notes) && <section className="border-t border-slate-200 pt-4">
+                    <h3>Thông tin nội bộ</h3><p>{[user.position, user.department].filter(Boolean).join(' · ')}</p>
+                    <p className="whitespace-pre-wrap text-slate-600">{user.notes}</p>
+                </section>}
+            </>}
+        </RecordDrawer>
+    </>;
 };
