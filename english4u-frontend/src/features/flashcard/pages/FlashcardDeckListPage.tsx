@@ -1,15 +1,16 @@
+import { AppDrawer } from '@/components/AppDrawer';
 import React, { useState } from 'react';
 import {
     Card,
+    ColorPicker,
+    Flex,
     Button,
-    Modal,
     Input,
     Form,
     Tag,
     Space,
     Typography,
-    Row,
-    Col,
+    Segmented,
     message,
     Popconfirm,
     Empty,
@@ -18,8 +19,9 @@ import {
 } from 'antd';
 import {
     PlusOutlined,
-    ThunderboltOutlined,
+    CheckOutlined,
     BookOutlined,
+    BgColorsOutlined,
     FireOutlined,
     DeleteOutlined,
     PlayCircleOutlined,
@@ -39,17 +41,57 @@ import {
 import { flashcardService as flashcardApi } from '../services/flashcard.service';
 import type { CreateDeckRequest, AiEnrichWordResponse } from '../types/flashcard.types';
 
-const { Title, Text, Paragraph } = Typography;
+const { Text, Paragraph } = Typography;
 
 import { DECK_COLORS } from '../constants/flashcard.constants';
+function bookInk(hex: string) {
+    const rgb = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [16, 8, 0].map(shift => {
+        const channel = ((rgb >> shift) & 255) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#101f3d' : '#fff';
+}
+
+function DeckBook({ color }: { color: string }) {
+    return <span className="practice-book" style={{ backgroundColor: color, color: bookInk(color), flexShrink: 0, border: '1px solid #101f3d1a' }}>
+        <BookOutlined />
+    </span>;
+}
+
+function DeckColorField({ value = DECK_COLORS[0].value, onChange }: { value?: string; onChange?: (color: string) => void }) {
+    return (
+        <Flex vertical gap={16}>
+            <Flex gap={12} wrap="wrap">
+                {DECK_COLORS.map(({ label, value: color }) => {
+                    const selected = value.toLowerCase() === color;
+                    return <Button key={color} shape="circle" aria-label={label} title={label} aria-pressed={selected}
+                        onClick={() => onChange?.(color)}
+                        style={{ background: color, color: bookInk(color), border: 0, boxShadow: selected ? '0 0 0 3px white, 0 0 0 5px ' + color : undefined }}>
+                        {selected && <CheckOutlined />}
+                    </Button>;
+                })}
+            </Flex>
+            <ColorPicker value={value} disabledAlpha placement="topLeft" format="hex" disabledFormat trigger="click"
+                onChange={color => onChange?.(color.toHexString())}>
+                <Button size="large" icon={<BgColorsOutlined />} style={{ alignSelf: 'flex-start' }}>
+                    Màu tùy chỉnh
+                    <span style={{ width: 16, height: 16, borderRadius: 4, background: value, border: '1px solid #101f3d22' }} />
+                    <code>{value.toUpperCase()}</code>
+                </Button>
+            </ColorPicker>
+        </Flex>
+    );
+}
+
 export const FlashcardDeckListPage: React.FC = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { data: decks = [], isLoading, isError, refetch } = useFlashcardDecksQuery();
 
-    // Modals
     const [isCreateDeckOpen, setIsCreateDeckOpen] = useState(false);
     const [isAiQuickAddOpen, setIsAiQuickAddOpen] = useState(false);
+    const [creating, setCreating] = useState(false);
     const [createDeckForm] = Form.useForm();
     const [aiQuickAddForm] = Form.useForm();
 
@@ -85,6 +127,7 @@ export const FlashcardDeckListPage: React.FC = () => {
 
     const handleCreateDeck = async (values: CreateDeckRequest) => {
         try {
+            setCreating(true);
             await flashcardApi.createDeck(values);
             message.success('Tạo bộ thẻ mới thành công!');
             setIsCreateDeckOpen(false);
@@ -92,6 +135,8 @@ export const FlashcardDeckListPage: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: flashcardKeys.allDecks });
         } catch {
             message.error('Không thể tạo bộ thẻ. Vui lòng thử lại.');
+        } finally {
+            setCreating(false);
         }
     };
 
@@ -158,84 +203,31 @@ export const FlashcardDeckListPage: React.FC = () => {
         }
     };
 
+    const [dueOnly, setDueOnly] = useState(false);
+    const visibleDecks = dueOnly ? decks.filter(deck => deck.dueCards > 0) : decks;
+
     return (
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '8px 16px 40px' }}>
-            {/* Header Banner */}
-            <div style={{
-                background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #38bdf8 100%)',
-                borderRadius: 20,
-                padding: '36px 32px',
-                color: '#fff',
-                marginBottom: 32,
-                boxShadow: '0 12px 36px rgba(37,99,235,0.2)',
-                position: 'relative',
-                overflow: 'hidden'
-            }}>
-                <div style={{ position: 'relative', zIndex: 1 }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(10px)', padding: '6px 14px', borderRadius: 999, fontSize: '0.825rem', fontWeight: 600, marginBottom: 12 }}>
-                        <ThunderboltOutlined style={{ color: '#fef08a' }} />
-                        Smart Spaced Repetition (SM-2) & AI Visual Memory
-                    </div>
-                    <Title level={2} style={{ color: '#fff', margin: '0 0 10px', fontWeight: 800 }}>
-                        Sổ Thẻ Từ Vựng Thông Minh — English4U
-                    </Title>
-                    <Paragraph style={{ color: 'rgba(255,255,255,0.85)', fontSize: '1rem', maxWidth: 650, margin: '0 0 24px', lineHeight: 1.6 }}>
-                        Ghi nhớ từ vựng IELTS đỉnh cao qua hình ảnh minh họa 3D tự động, phiên âm IPA, luyện viết câu có AI chấm điểm và thuật toán lặp lại ngắt quãng chống quên.
-                    </Paragraph>
-
-                    <Space wrap size="middle">
-                        <Button
-                            type="primary"
-                            size="large"
-                            icon={<BulbOutlined />}
-                            onClick={() => setIsAiQuickAddOpen(true)}
-                            style={{ background: '#fff', color: '#1d4ed8', fontWeight: 700, borderColor: '#fff', height: 44, borderRadius: 12 }}
-                        >
-                            Thêm từ nhanh bằng AI
-                        </Button>
-                        <Button
-                            ghost
-                            size="large"
-                            icon={<PlusOutlined />}
-                            onClick={() => setIsCreateDeckOpen(true)}
-                            style={{ fontWeight: 600, height: 44, borderRadius: 12 }}
-                        >
-                            Tạo bộ thẻ mới
-                        </Button>
-                    </Space>
+        <div className="practice-page">
+            <header className="practice-banner">
+                <div>
+                    <h1>Flashcard từ vựng</h1>
+                    {!isLoading && !isError && <p>{decks.length} bộ thẻ · {totalCards} thẻ
+                        <span className="practice-due"><FireOutlined /> {totalDue} cần ôn</span>
+                    </p>}
                 </div>
-
-                {/* Stat pills inside banner */}
-                <div style={{
-                    marginTop: 28,
-                    paddingTop: 20,
-                    borderTop: '1px solid rgba(255,255,255,0.2)',
-                    display: 'flex',
-                    gap: 32,
-                    flexWrap: 'wrap'
-                }}>
-                    <div>
-                        <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)' }}>Tổng số bộ thẻ</div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{decks.length}</div>
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)' }}>Tổng từ vựng đang học</div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{totalCards}</div>
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)' }}>Thẻ cần ôn hôm nay</div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color: totalDue > 0 ? '#fde047' : '#fff' }}>
-                            {totalDue} {totalDue > 0 && <FireOutlined />}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Decks Grid */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                <Title level={3} style={{ margin: 0, fontWeight: 700, color: '#0f172a' }}>
-                    Danh sách bộ thẻ ({decks.length})
-                </Title>
+                <Space wrap size={10}>
+                    <Button size="large" icon={<BulbOutlined />} onClick={() => setIsAiQuickAddOpen(true)}>
+                        Thêm từ bằng AI
+                    </Button>
+                    <Button size="large" type="primary" icon={<PlusOutlined />} onClick={() => setIsCreateDeckOpen(true)}>
+                        Tạo bộ thẻ
+                    </Button>
+                </Space>
+            </header>
+            <div className="practice-tools">
+                <h2>Bộ thẻ của tôi</h2>
+                <Segmented aria-label="Lọc bộ thẻ" value={dueOnly ? 'Cần ôn' : 'Tất cả'}
+                    options={['Tất cả', 'Cần ôn']} onChange={value => setDueOnly(value === 'Cần ôn')} />
             </div>
 
             {isLoading ? (
@@ -257,151 +249,107 @@ export const FlashcardDeckListPage: React.FC = () => {
                         </Button>
                     </Empty>
                 </Card>
+            ) : !visibleDecks.length ? (
+                <section className="practice-panel">
+                    <Empty image={APP_EMPTY_IMAGE} description="Bạn không còn thẻ nào đến hạn ôn.">
+                        <Button onClick={() => setDueOnly(false)}>Xem tất cả bộ thẻ</Button>
+                    </Empty>
+                </section>
             ) : (
-                <Row gutter={[20, 20]}>
-                    {decks.map((deck) => (
-                        <Col xs={24} sm={12} lg={8} key={deck.id}>
-                            <Card
-                                hoverable
-                                style={{
-                                    borderRadius: 16,
-                                    overflow: 'hidden',
-                                    border: '1px solid #e2e8f0',
-                                    boxShadow: '0 4px 14px rgba(0,0,0,0.03)',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    height: '100%'
-                                }}
-                                bodyStyle={{ display: 'flex', flexDirection: 'column', flex: 1, padding: 20 }}
-                            >
-                                {/* Color Top Line */}
-                                <div style={{ height: 6, background: deck.color, margin: '-20px -20px 16px -20px' }} />
-
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                        <div style={{
-                                            width: 36,
-                                            height: 36,
-                                            borderRadius: 10,
-                                            background: `${deck.color}15`,
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            color: deck.color,
-                                            fontSize: 18
-                                        }}>
-                                            <BookOutlined />
-                                        </div>
-                                        <Title level={4} style={{ margin: 0, fontWeight: 700, fontSize: '1.1rem', color: '#0f172a' }}>
-                                            {deck.title}
-                                        </Title>
-                                    </div>
-                                    {deck.dueCards > 0 && (
-                                        <Tag color="red" style={{ borderRadius: 999, fontWeight: 600 }}>
-                                            {deck.dueCards} cần ôn
-                                        </Tag>
-                                    )}
-                                </div>
-
-                                <Paragraph style={{ color: '#64748b', fontSize: '0.875rem', lineHeight: 1.5, flex: 1, margin: '8px 0 16px' }} ellipsis={{ rows: 2 }}>
-                                    {deck.description || 'Chưa có mô tả cho bộ thẻ này.'}
-                                </Paragraph>
-
-                                <div style={{ background: '#f8fafc', borderRadius: 10, padding: '10px 14px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '0.85rem', color: '#64748b' }}>Tổng số từ:</span>
-                                    <span style={{ fontWeight: 700, color: '#0f172a' }}>{deck.totalCards} thẻ</span>
-                                </div>
-
-                                {/* Actions */}
-                                <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
-                                    <Button
-                                        type="primary"
-                                        icon={<PlayCircleOutlined />}
-                                        onClick={() => navigate(`/app/flashcards/${deck.id}/study`)}
-                                        style={{ flex: 1, borderRadius: 10, fontWeight: 600, background: deck.color, borderColor: deck.color }}
-                                        disabled={deck.totalCards === 0}
-                                    >
-                                        Học ngay
-                                    </Button>
-                                    <Button
-                                        onClick={() => navigate(`/app/flashcards/${deck.id}`)}
-                                        style={{ borderRadius: 10, fontWeight: 600 }}
-                                    >
-                                        Chi tiết
-                                    </Button>
-                                    <Popconfirm
-                                        title="Xóa bộ thẻ?"
-                                        description="Hành động này sẽ xóa toàn bộ các thẻ từ vựng bên trong."
-                                        onConfirm={() => handleDeleteDeck(deck.id)}
-                                        okText="Xóa"
-                                        cancelText="Hủy"
-                                        okButtonProps={{ danger: true }}
-                                    >
-                                        <Button danger icon={<DeleteOutlined />} style={{ borderRadius: 10 }} />
-                                    </Popconfirm>
-                                </div>
-                            </Card>
-                        </Col>
+                <div className="practice-decks">
+                    {visibleDecks.map(deck => (
+                        <article key={deck.id} className="practice-panel">
+                            <div className="practice-tools">
+                                <DeckBook color={deck.color} />
+                                {deck.dueCards > 0 && <Tag color="orange">{deck.dueCards} cần ôn</Tag>}
+                                <Popconfirm title="Xóa bộ thẻ?" description="Toàn bộ thẻ trong bộ này sẽ bị xóa."
+                                    onConfirm={() => handleDeleteDeck(deck.id)} okText="Xóa" cancelText="Hủy" okButtonProps={{danger:true}}>
+                                    <Button type="text" aria-label={'Xóa bộ thẻ ' + deck.title} icon={<DeleteOutlined />} />
+                                </Popconfirm>
+                            </div>
+                            <h3>{deck.title}</h3>
+                            <Paragraph ellipsis={{rows: 2}}>{deck.description || 'Chưa có mô tả'}</Paragraph>
+                            <div className="practice-tools">
+                                <span>{deck.totalCards} thẻ</span>
+                                <Button onClick={() => navigate('/app/flashcards/' + deck.id)}>Chi tiết</Button>
+                                <Button type="primary" icon={<PlayCircleOutlined />} disabled={!deck.totalCards}
+                                    onClick={() => navigate('/app/flashcards/' + deck.id + '/study')}>Học ngay</Button>
+                            </div>
+                        </article>
                     ))}
-                </Row>
+                </div>
             )}
 
-            {/* Modal: Create Deck */}
-            <Modal
-                title="Tạo bộ thẻ từ vựng mới"
+            <AppDrawer
+                title={<Flex align="center" gap={12}>
+                    <BookOutlined style={{ padding: 10, background: '#dcecff', color: '#1756c9', borderRadius: 12 }} />
+                    <span style={{ fontSize: 21 }}>Tạo bộ thẻ</span>
+                </Flex>}
+                styles={{ header: { background: '#f3f8ff' } }}
                 open={isCreateDeckOpen}
-                onCancel={() => setIsCreateDeckOpen(false)}
-                footer={null}
-                destroyOnClose
+                onClose={() => setIsCreateDeckOpen(false)}
+                destroyOnHidden
+                footer={<>
+                    <Button size="large" onClick={() => setIsCreateDeckOpen(false)}>Hủy</Button>
+                    <Button size="large" type="primary" icon={<PlusOutlined />} loading={creating} htmlType="submit" form="flashcard-create-deck">Tạo bộ thẻ</Button>
+                </>}
             >
                 <Form
+                    id="flashcard-create-deck"
                     form={createDeckForm}
                     layout="vertical"
                     onFinish={handleCreateDeck}
                     initialValues={{ color: '#2563eb', isPublic: false }}
                 >
-                    <Form.Item
-                        name="title"
-                        label="Tiêu đề bộ thẻ"
-                        rules={[{ required: true, message: 'Vui lòng nhập tên bộ thẻ!' }]}
-                    >
-                        <Input placeholder="Ví dụ: Cambridge 19 Reading Test 1, IELTS Writing Task 2..." />
+                    <Form.Item noStyle shouldUpdate>
+                        {({ getFieldValue }) => {
+                            const color = getFieldValue('color') || DECK_COLORS[0].value;
+                            return (
+                                <section style={{ borderRadius: 16, padding: 20, marginBottom: 24,
+                                    background: 'linear-gradient(110deg, ' + color + '20, ' + color + '05)', border: '1px solid #dfe7f2' }}>
+                                    <Text type="secondary">Xem trước bộ thẻ</Text>
+                                    <Flex align="center" gap={18} style={{ marginTop: 12 }}>
+                                        <DeckBook color={color} />
+                                        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                                            <h3 style={{ fontSize: 20, color: '#101f3d', fontWeight: 750, margin: 0 }}>
+                                                {getFieldValue('title')?.trim() || 'Tên bộ thẻ'}
+                                            </h3>
+                                            <Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: 0 }}>
+                                                {getFieldValue('description')?.trim() || '0 thẻ'}
+                                            </Paragraph>
+                                        </div>
+                                    </Flex>
+                                </section>
+                            );
+                        }}
                     </Form.Item>
-
-                    <Form.Item name="description" label="Mô tả">
-                        <Input.TextArea rows={3} placeholder="Mô tả ngắn gọn mục tiêu của bộ từ vựng này..." />
+                    <Form.Item name="title" label="Tên bộ thẻ"
+                        rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên bộ thẻ.' }]}>
+                        <Input size="large" placeholder="Ví dụ: Từ vựng IELTS chủ đề môi trường" />
                     </Form.Item>
-
+                    <Form.Item name="description" label="Mô tả (không bắt buộc)">
+                        <Input.TextArea rows={3} placeholder="Bạn muốn ghi nhớ những gì trong bộ thẻ này?" />
+                    </Form.Item>
                     <Form.Item name="color" label="Màu sắc chủ đạo">
-                        <Select options={DECK_COLORS} />
+                        <DeckColorField />
                     </Form.Item>
-
-                    <div style={{ textAlign: 'right', marginTop: 16 }}>
-                        <Space>
-                            <Button onClick={() => setIsCreateDeckOpen(false)}>Hủy</Button>
-                            <Button type="primary" htmlType="submit">
-                                Tạo bộ thẻ
-                            </Button>
-                        </Space>
-                    </div>
                 </Form>
-            </Modal>
+            </AppDrawer>
 
-            {/* Modal: AI Quick Add Word */}
-            <Modal
-                title={
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#1d4ed8' }}>
-                        <BulbOutlined /> Thêm từ vựng siêu tốc (Tự động phiên âm, nghĩa tiếng Việt & ảnh 0.1s)
-                    </span>
-                }
+            <AppDrawer
+                title={<Space><BulbOutlined />Thêm từ bằng AI</Space>}
                 open={isAiQuickAddOpen}
-                onCancel={() => {
+                onClose={() => {
                     setIsAiQuickAddOpen(false);
                     setEnrichedResult(null);
                 }}
-                footer={null}
+                footer={enrichedResult && !isAiLoading ? (
+                    <Button type="primary" icon={<PlusOutlined />} onClick={handleSaveAiWord}>
+                        Lưu vào bộ thẻ
+                    </Button>
+                ) : null}
                 width={650}
-                destroyOnClose
+                destroyOnHidden
             >
                 <Form form={aiQuickAddForm} layout="vertical">
                     <Form.Item
@@ -459,7 +407,7 @@ export const FlashcardDeckListPage: React.FC = () => {
                                 overflow: 'hidden'
                             }}
                         >
-                            <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
                                 {/* 3D Image preview */}
                                 {enrichedResult.imageUrl && (
                                     <img
@@ -474,7 +422,7 @@ export const FlashcardDeckListPage: React.FC = () => {
                                         }}
                                     />
                                 )}
-                                <div style={{ flex: 1 }}>
+                                <div style={{ flex: '1 1 220px', minWidth: 0, overflowWrap: 'anywhere' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                                         <Text strong style={{ fontSize: '1.25rem', color: '#0f172a' }}>
                                             {enrichedResult.word}
@@ -527,22 +475,10 @@ export const FlashcardDeckListPage: React.FC = () => {
                                     )}
                                 </div>
                             </div>
-
-                            <div style={{ marginTop: 16, textAlign: 'right' }}>
-                                <Button
-                                    type="primary"
-                                    size="large"
-                                    icon={<PlusOutlined />}
-                                    onClick={handleSaveAiWord}
-                                    style={{ borderRadius: 10, fontWeight: 700 }}
-                                >
-                                    Lưu ngay vào bộ thẻ
-                                </Button>
-                            </div>
                         </Card>
                     )}
                 </Form>
-            </Modal>
+            </AppDrawer>
         </div>
     );
 };

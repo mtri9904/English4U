@@ -90,7 +90,7 @@ export const DictationPage: React.FC = () => {
     };
 
     return (
-        <div style={{ minHeight: '100%', padding: '20px 24px', maxWidth: 1268, margin: '0 auto', width: '100%' }}>
+        <div className="practice-page">
             <Spin spinning={isLoading} tip="AI đang tổng hợp và sinh ngữ cảnh bài nghe tự nhiên..." size="large">
                 <AnimatePresence mode="wait">
                     {stage === 'setup' && (

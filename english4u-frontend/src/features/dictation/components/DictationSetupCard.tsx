@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { Button, Card, Input, Radio, Segmented, Select, Tag, Typography } from 'antd';
+import { Button, Input, Radio, Segmented, Select, Tag, Typography } from 'antd';
 import {
-    AudioOutlined,
+    CheckCircleFilled,
     BookOutlined,
     CoffeeOutlined,
     EditOutlined,
     FileTextOutlined,
     GlobalOutlined,
     LaptopOutlined,
-    RocketOutlined,
+    PlayCircleOutlined,
     ThunderboltOutlined,
-    AimOutlined,
-    FireOutlined,
+
+
 } from '@ant-design/icons';
-import { motion } from 'framer-motion';
+
 import type {
     DictationFormat,
     DictationGenerateRequest,
@@ -22,7 +22,7 @@ import type {
 import { CURATED_VOICES } from '../constants/dictation.constants';
 import { AccentBadge } from './AccentBadge';
 
-const { Title, Paragraph, Text } = Typography;
+const { Text } = Typography;
 
 interface DictationSetupCardProps {
     onStart: (request: DictationGenerateRequest, voiceId: string) => void;
@@ -54,101 +54,58 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
     };
 
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            style={{ maxWidth: 1220, margin: '0 auto', width: '100%' }}
-        >
-            <Card
-                bordered={false}
-                style={{
-                    borderRadius: 24,
-                    boxShadow: '0 12px 36px rgba(15, 23, 42, 0.07)',
-                    background: '#ffffff',
-                    padding: '8px 12px',
-                }}
-            >
-                <div style={{ textAlign: 'center', marginBottom: 28 }}>
-                    <div
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: '6px 14px',
-                            borderRadius: 999,
-                            background: 'rgba(79, 70, 229, 0.08)',
-                            color: '#4f46e5',
-                            fontWeight: 700,
-                            fontSize: 13,
-                            marginBottom: 12,
-                        }}
-                    >
-                        <AudioOutlined /> Dictation Mode (Audio Cloze & Chép Chính Tả)
-                    </div>
-                    <Title level={2} style={{ margin: 0, fontWeight: 850, color: '#0f172a' }}>
-                        Luyện Nghe Chép Chính Tả
-                    </Title>
-                    <Paragraph style={{ color: '#64748b', fontSize: 15, margin: '8px auto 0', maxWidth: 560 }}>
-                        Phương pháp số 1 để xóa bỏ "điểm mù âm thanh", bắt kịp hiện tượng nuốt âm, nối âm và tăng tốc độ phản xạ nghe tiếng Anh.
-                    </Paragraph>
+        <>
+            <header className="practice-banner">
+                <div>
+                    <h1>Chép chính tả</h1>
+                    <p>Nghe, viết lại và đối chiếu từng câu để tìm những từ bạn nghe sót.</p>
                 </div>
-
+                <div className="practice-wave" aria-hidden="true">
+                    {[12,20,36,18,48,74,42,60,24,36,12,20,46,66,38,24,50,28,14].map((height,i) =>
+                        <i key={i} style={{height}} />)}
+                </div>
+            </header>
+            <section className="practice-panel">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                     {/* 1. Format Selection */}
                     <div>
                         <Text strong style={{ fontSize: 14, color: '#334155', display: 'block', marginBottom: 10 }}>
-                            1. Định dạng bài luyện (Practice Format)
+                            Dạng bài
                         </Text>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
                             {[
                                 {
                                     id: 'sentences' as DictationFormat,
-                                    title: 'Từng câu đơn lẻ',
-                                    badge: 'Khuyên dùng',
+                                    title: 'Từng câu',
                                     desc: 'Nghe từng câu ngắn (3–8s), gõ và kiểm tra lỗi ngay lập tức.',
-                                    icon: <EditOutlined style={{ fontSize: 20, color: '#4f46e5' }} />,
+                                    icon: <EditOutlined style={{ fontSize: 20, color: '#1756c9' }} />,
                                 },
                                 {
                                     id: 'paragraph' as DictationFormat,
-                                    title: 'Một đoạn văn',
-                                    badge: 'Ngữ cảnh',
-                                    desc: 'Nghe mẩu chuyện 4-6 câu liền mạch, bẻ nhỏ từng câu để gõ rồi ghép bài hoàn chỉnh.',
+                                    title: 'Đoạn văn',
+                                    desc: 'Nghe từng câu rồi ghép lại thành một đoạn hoàn chỉnh.',
                                     icon: <FileTextOutlined style={{ fontSize: 20, color: '#0ea5e9' }} />,
                                 },
                                 {
                                     id: 'cloze' as DictationFormat,
                                     title: 'Điền từ khuyết',
-                                    badge: 'Nhẹ nhàng',
                                     desc: 'Hiện sẵn 70% nội dung, chỉ cần nghe và điền vào các ô trống bị ẩn.',
                                     icon: <ThunderboltOutlined style={{ fontSize: 20, color: '#f59e0b' }} />,
                                 },
                             ].map((item) => {
                                 const active = format === item.id;
                                 return (
-                                    <div
-                                        key={item.id}
-                                        onClick={() => setFormat(item.id)}
-                                        style={{
-                                            padding: '16px',
-                                            borderRadius: 16,
-                                            border: `2px solid ${active ? '#4f46e5' : '#e2e8f0'}`,
-                                            background: active ? 'rgba(79, 70, 229, 0.04)' : '#fafafa',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.2s ease',
-                                        }}
-                                    >
+                                    <button type="button" className="practice-format" aria-pressed={active}
+                                        key={item.id} onClick={() => setFormat(item.id)}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                                 {item.icon}
                                                 <span style={{ fontWeight: 750, color: '#0f172a', fontSize: 15 }}>{item.title}</span>
                                             </div>
-                                            <Tag color={active ? 'blue' : 'default'} style={{ margin: 0, borderRadius: 6, fontWeight: 600 }}>
-                                                {item.badge}
-                                            </Tag>
+                                            {active && <CheckCircleFilled style={{color: '#1756c9'}} />}
                                         </div>
                                         <Text style={{ fontSize: 13, color: '#64748b' }}>{item.desc}</Text>
-                                    </div>
+                                    </button>
                                 );
                             })}
                         </div>
@@ -158,41 +115,13 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                     {format !== 'paragraph' && (
                         <div>
                             <Text strong style={{ fontSize: 14, color: '#334155', display: 'block', marginBottom: 10 }}>
-                                2. Số lượng câu
+                                Số câu
                             </Text>
                             <Segmented
                                 value={count}
                                 onChange={(val: string | number) => setCount(Number(val))}
                                 size="large"
-                                options={[
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <ThunderboltOutlined style={{ color: '#eab308' }} />
-                                                <span>3 câu (Nhanh - 2 phút)</span>
-                                            </span>
-                                        ),
-                                        value: 3,
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <AimOutlined style={{ color: '#3b82f6' }} />
-                                                <span>5 câu (Chuẩn - 5 phút)</span>
-                                            </span>
-                                        ),
-                                        value: 5,
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <FireOutlined style={{ color: '#ef4444' }} />
-                                                <span>10 câu (Chuyên sâu)</span>
-                                            </span>
-                                        ),
-                                        value: 10,
-                                    },
-                                ]}
+                                options={[3, 5, 10].map(value => ({ value, label: value + ' câu' }))}
                                 block
                             />
                         </div>
@@ -201,7 +130,7 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                     {/* 3. Topic Selection */}
                     <div>
                         <Text strong style={{ fontSize: 14, color: '#334155', display: 'block', marginBottom: 10 }}>
-                            {format !== 'paragraph' ? '3. Chủ đề luyện tập' : '2. Chủ đề luyện tập'}
+                            Chủ đề
                         </Text>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                             {[
@@ -222,8 +151,8 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                                             borderRadius: 999,
                                             fontSize: 14,
                                             fontWeight: 650,
-                                            border: `1px solid ${isSel ? '#4f46e5' : '#e2e8f0'}`,
-                                            background: isSel ? '#4f46e5' : '#fff',
+                                            border: `1px solid ${isSel ? '#1756c9' : '#e2e8f0'}`,
+                                            background: isSel ? '#1756c9' : '#fff',
                                             color: isSel ? '#fff' : '#475569',
                                             cursor: 'pointer',
                                         }}
@@ -249,7 +178,7 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                     </div>
 
                     {/* 4. Level & Voice */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20, alignItems: 'flex-start' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20, alignItems: 'flex-start' }}>
                         <div>
                             <Text strong style={{ fontSize: 14, color: '#334155', display: 'block', marginBottom: 10 }}>
                                 Độ khó
@@ -261,47 +190,9 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                                 buttonStyle="solid"
                                 style={{ width: '100%', display: 'flex', height: 40 }}
                             >
-                                <Radio.Button
-                                    value="easy"
-                                    style={{
-                                        flex: 1,
-                                        height: 40,
-                                        lineHeight: '38px',
-                                        textAlign: 'center',
-                                        borderRadius: '10px 0 0 10px',
-                                        fontWeight: 650,
-                                        fontSize: 14,
-                                    }}
-                                >
-                                    Dễ (A2-B1)
-                                </Radio.Button>
-                                <Radio.Button
-                                    value="medium"
-                                    style={{
-                                        flex: 1,
-                                        height: 40,
-                                        lineHeight: '38px',
-                                        textAlign: 'center',
-                                        fontWeight: 650,
-                                        fontSize: 14,
-                                    }}
-                                >
-                                    Vừa (B1-B2)
-                                </Radio.Button>
-                                <Radio.Button
-                                    value="hard"
-                                    style={{
-                                        flex: 1,
-                                        height: 40,
-                                        lineHeight: '38px',
-                                        textAlign: 'center',
-                                        borderRadius: '0 10px 10px 0',
-                                        fontWeight: 650,
-                                        fontSize: 14,
-                                    }}
-                                >
-                                    Khó (B2-C1)
-                                </Radio.Button>
+                                <Radio.Button value="easy">Dễ · A2–B1</Radio.Button>
+                                <Radio.Button value="medium">Vừa · B1–B2</Radio.Button>
+                                <Radio.Button value="hard">Khó · B2–C1</Radio.Button>
                             </Radio.Group>
                         </div>
 
@@ -421,25 +312,15 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                     <Button
                         type="primary"
                         size="large"
-                        icon={<RocketOutlined />}
+                        icon={<PlayCircleOutlined />}
                         loading={isLoading}
                         onClick={handleStart}
-                        style={{
-                            height: 52,
-                            borderRadius: 14,
-                            fontWeight: 750,
-                            fontSize: 16,
-                            background: 'linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%)',
-                            border: 'none',
-                            boxShadow: '0 8px 24px rgba(79, 70, 229, 0.28)',
-                            marginTop: 10,
-                        }}
-                        block
+                        style={{ alignSelf: 'flex-end', height: 46, borderRadius: 10, fontWeight: 650 }}
                     >
-                        {isLoading ? 'AI đang tạo bài luyện tập...' : ' Bắt đầu luyện chép chính tả'}
+                        {isLoading ? 'AI đang tạo bài luyện tập...' : 'Bắt đầu luyện tập'}
                     </Button>
                 </div>
-            </Card>
-        </motion.div>
+            </section>
+        </>
     );
 };

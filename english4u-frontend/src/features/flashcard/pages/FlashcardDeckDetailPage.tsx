@@ -28,7 +28,7 @@ import {
     flashcardQueryKeys,
 } from '../hooks/useFlashcardQueries';
 import { FlashcardCardItem } from '../components/FlashcardCardItem';
-import { FlashcardAddEditModal } from '../components/FlashcardAddEditModal';
+import { FlashcardAddEditDrawer } from '../components/FlashcardAddEditDrawer';
 import { ROUTE_PATHS } from '@/constants/route-paths';
 import type { FlashcardItemDto } from '../types/flashcard.types';
 
@@ -45,7 +45,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
     const deleteCardMutation = useDeleteCardMutation(deckId);
 
     const [searchTerm, setSearchTerm] = useState('');
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [isAddDrawerOpen, setIsAddDrawerOpen] = useState(false);
     const [editingCard, setEditingCard] = useState<FlashcardItemDto | null>(null);
 
     const filteredCards = cards.filter(
@@ -63,18 +63,18 @@ export const FlashcardDeckDetailPage: React.FC = () => {
         }
     };
 
-    const handleOpenAddModal = () => {
+    const handleOpenAddDrawer = () => {
         setEditingCard(null);
-        setIsAddModalOpen(true);
+        setIsAddDrawerOpen(true);
     };
 
-    const handleOpenEditModal = (card: FlashcardItemDto) => {
+    const handleOpenEditDrawer = (card: FlashcardItemDto) => {
         setEditingCard(card);
-        setIsAddModalOpen(true);
+        setIsAddDrawerOpen(true);
     };
 
-    const handleModalSuccess = () => {
-        setIsAddModalOpen(false);
+    const handleDrawerSuccess = () => {
+        setIsAddDrawerOpen(false);
         setEditingCard(null);
         queryClient.invalidateQueries({ queryKey: flashcardQueryKeys.deckCards(deckId) });
         queryClient.invalidateQueries({ queryKey: flashcardQueryKeys.decks() });
@@ -123,9 +123,10 @@ export const FlashcardDeckDetailPage: React.FC = () => {
             {/* Deck Header Banner */}
             <div
                 style={{
-                    background: '#fff',
+                    background: '#e1efff',
+                    overflowWrap: 'anywhere',
                     borderRadius: 20,
-                    padding: '28px 32px',
+                    padding: 'clamp(16px, 3vw, 32px)',
                     border: '1px solid #e2e8f0',
                     boxShadow: '0 8px 24px rgba(15,23,42,0.04)',
                     marginBottom: 28,
@@ -137,7 +138,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                 }}
             >
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
                         <Title level={2} style={{ margin: 0, fontWeight: 800, color: '#0f172a' }}>
                             {deck.title}
                         </Title>
@@ -155,7 +156,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                     </Paragraph>
                 </div>
 
-                <Space size="middle">
+                <Space wrap size="middle">
                     <Button
                         type="primary"
                         size="large"
@@ -165,8 +166,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                             height: 44,
                             borderRadius: 12,
                             fontWeight: 700,
-                            background: deck.color,
-                            borderColor: deck.color,
+
                         }}
                         disabled={cards.length === 0}
                     >
@@ -175,7 +175,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                     <Button
                         size="large"
                         icon={<PlusOutlined />}
-                        onClick={handleOpenAddModal}
+                        onClick={handleOpenAddDrawer}
                         style={{ height: 44, borderRadius: 12, fontWeight: 600 }}
                     >
                         Thêm từ mới
@@ -208,7 +208,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                                 : 'Không tìm thấy từ vựng khớp với tìm kiếm.'
                         }
                     >
-                        <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenAddModal}>
+                        <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenAddDrawer}>
                             Thêm từ đầu tiên
                         </Button>
                     </Empty>
@@ -220,7 +220,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                             <FlashcardCardItem
                                 card={card}
                                 deckId={deckId}
-                                onEdit={handleOpenEditModal}
+                                onEdit={handleOpenEditDrawer}
                                 onDelete={handleDeleteCard}
                             />
                         </Col>
@@ -228,16 +228,16 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                 </Row>
             )}
 
-            {/* Modal: Add or Edit Card */}
-            <FlashcardAddEditModal
-                isOpen={isAddModalOpen}
+            {/* Drawer: Add or Edit Card */}
+            <FlashcardAddEditDrawer
+                isOpen={isAddDrawerOpen}
                 deckId={deckId}
                 editingCard={editingCard}
                 onClose={() => {
-                    setIsAddModalOpen(false);
+                    setIsAddDrawerOpen(false);
                     setEditingCard(null);
                 }}
-                onSuccess={handleModalSuccess}
+                onSuccess={handleDrawerSuccess}
             />
         </div>
     );

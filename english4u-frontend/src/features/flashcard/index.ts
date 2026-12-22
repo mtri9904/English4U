@@ -17,7 +17,7 @@ export * from './hooks/useFlashcardQueries';
 // Components
 export * from './components/FlashcardCardItem';
 export * from './components/FlashcardImageCycler';
-export * from './components/FlashcardAddEditModal';
+export * from './components/FlashcardAddEditDrawer';
 
 // Pages
 export { FlashcardDeckListPage } from './pages/FlashcardDeckListPage';

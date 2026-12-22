@@ -36,7 +36,7 @@ export const FlashcardImageCycler: React.FC<FlashcardImageCyclerProps> = ({
                 }}
             >
                 <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.88rem' }}>
-                    Hình ảnh minh họa trực quan
+                    Xem trước thẻ
                 </span>
                 {candidateImages.length > 1 && (
                     <Tag color="blue" style={{ borderRadius: 6, margin: 0, fontSize: '0.75rem' }}>
@@ -116,11 +116,11 @@ export const FlashcardImageCycler: React.FC<FlashcardImageCyclerProps> = ({
                         </Button>
                     </>
                 ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8', padding: '12px' }}>
+                    <div style={{ textAlign: 'center', color: '#526b8e', padding: '12px' }}>
                         <PictureOutlined style={{ fontSize: 32, marginBottom: 4 }} />
                         <div style={{ fontSize: '0.8rem' }}>Chưa có hình ảnh minh họa</div>
-                        <div style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
-                            Bấm "AI Tự điền" hoặc dán URL ảnh bên dưới
+                        <div style={{ fontSize: '0.72rem', color: '#536986' }}>
+                            Dùng AI hoặc dán liên kết ảnh bên dưới
                         </div>
                     </div>
                 )}
@@ -129,7 +129,8 @@ export const FlashcardImageCycler: React.FC<FlashcardImageCyclerProps> = ({
             <Form.Item name="imageUrl" style={{ marginTop: 8, marginBottom: 12 }}>
                 <Input
                     size="small"
-                    placeholder="Link URL ảnh (https://...)"
+                    aria-label="Liên kết ảnh minh họa"
+                    placeholder="Dán liên kết ảnh (https://…)"
                     style={{ borderRadius: 8, fontSize: '0.8rem', color: '#64748b' }}
                     onChange={(e) => onChangeImageUrl(e.target.value)}
                 />
