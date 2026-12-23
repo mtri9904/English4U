@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
-import { Input, Button, Empty, Skeleton } from 'antd';
-import { SearchOutlined, DownOutlined, ArrowUpOutlined } from '@ant-design/icons';
+import { Input, Button, Empty, Skeleton, Spin } from 'antd';
+import { SearchOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import './news.css';
 import type { NewsCategory, NewsItem } from '../types/news.types';
 import { fetchNewsFromBackend, NEWS_CATEGORIES } from '../services/news.service';
@@ -8,6 +8,8 @@ import { NewsCard } from '../components/NewsCard';
 import { NewsHeroBanner } from '../components/NewsHeroBanner';
 import { NewsDetailDrawer } from '../components/NewsDetailDrawer';
 import { PageErrorState } from '@/components';
+
+const PAGE_SIZE = 10;
 
 interface CategoryCacheEntry {
     items: NewsItem[];
@@ -31,6 +33,9 @@ export const NewsPage: React.FC = () => {
     // In-memory cache per category/keyword to keep UI smooth while revalidating from API
     const categoryCacheRef = useRef<Map<string, CategoryCacheEntry>>(new Map());
     const requestSeqRef = useRef<number>(0);
+    const endRef = useRef<HTMLDivElement>(null);
+    const busyRef = useRef(false);
+    const [loadMoreFailed, setLoadMoreFailed] = useState(false);
     const filterRef = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -59,17 +64,18 @@ export const NewsPage: React.FC = () => {
         return () => clearTimeout(timer);
     }, [searchKeyword]);
 
-    const PAGE_SIZE = 10;
-
     const loadInitialNews = useCallback(async (category: NewsCategory, search: string) => {
         const cacheKey = `${category}:${search.trim().toLowerCase()}`;
         const cached = categoryCacheRef.current.get(cacheKey);
         const currentSeq = ++requestSeqRef.current;
+        busyRef.current = true;
+        setIsLoadingMore(false);
+        setLoadMoreFailed(false);
 
         // If category is already in memory, show it first to avoid empty screen / layout shifts
         if (cached) {
             setArticles(cached.items);
-            setHasMore(cached.hasMore);
+            setHasMore(false);
             setCurrentPage(cached.page);
             setIsLoading(false);
         } else {
@@ -89,7 +95,7 @@ export const NewsPage: React.FC = () => {
             }
 
             const items = newsData.items || [];
-            const hasMoreItems = items.length >= PAGE_SIZE;
+            const hasMoreItems = items.length === PAGE_SIZE && newsData.total > PAGE_SIZE;
 
             setArticles(items);
             setHasMore(hasMoreItems);
@@ -104,13 +110,16 @@ export const NewsPage: React.FC = () => {
             if (currentSeq !== requestSeqRef.current) {
                 return;
             }
-            if (!cached) {
+            if (cached) {
+                setHasMore(cached.hasMore);
+            } else {
                 setArticles([]);
                 setHasMore(false);
                 setIsError(true);
             }
         } finally {
             if (currentSeq === requestSeqRef.current) {
+                busyRef.current = false;
                 setIsLoading(false);
             }
         }
@@ -120,45 +129,49 @@ export const NewsPage: React.FC = () => {
         loadInitialNews(selectedCategory, debouncedKeyword);
     }, [selectedCategory, debouncedKeyword, loadInitialNews]);
 
-    const handleLoadMore = async () => {
-        if (isLoadingMore || !hasMore) return;
+    const handleLoadMore = useCallback(async () => {
+        if (busyRef.current || !hasMore || isReaderOpen || searchKeyword !== debouncedKeyword) return;
+        busyRef.current = true;
         setIsLoadingMore(true);
+        setLoadMoreFailed(false);
         const seq = requestSeqRef.current;
         const nextPage = currentPage + 1;
 
         try {
-            // Fetch next page from backend API
-            const newsData = await fetchNewsFromBackend(selectedCategory, nextPage, PAGE_SIZE, debouncedKeyword);
+            const { items, total } = await fetchNewsFromBackend(selectedCategory, nextPage, PAGE_SIZE, debouncedKeyword);
             if (seq !== requestSeqRef.current) return;
-            const newItems = newsData.items || [];
 
-            if (newItems.length < PAGE_SIZE) {
-                setHasMore(false);
+            const byId = new Map(articles.map(item => [item.id, item]));
+            for (const item of items) {
+                if (!byId.has(item.id)) byId.set(item.id, item);
             }
-
-            if (newItems.length > 0) {
-                setArticles((prev) => {
-                    const existingIds = new Set(prev.map((a) => a.id));
-                    const uniqueNewItems = newItems.filter((a) => !existingIds.has(a.id));
-                    const combined = [...prev, ...uniqueNewItems];
-
-                    const cacheKey = `${selectedCategory}:${debouncedKeyword.trim().toLowerCase()}`;
-                    categoryCacheRef.current.set(cacheKey, {
-                        items: combined,
-                        hasMore: newItems.length >= PAGE_SIZE,
-                        page: nextPage,
-                    });
-
-                    return combined;
-                });
-                setCurrentPage(nextPage);
-            }
+            const combined = Array.from(byId.values());
+            const more = items.length === PAGE_SIZE && nextPage * PAGE_SIZE < total && combined.length > articles.length;
+            setArticles(combined);
+            setHasMore(more);
+            setCurrentPage(nextPage);
+            categoryCacheRef.current.set(selectedCategory + ':' + debouncedKeyword.trim().toLowerCase(), {
+                items: combined, hasMore: more, page: nextPage,
+            });
         } catch {
-            if (seq === requestSeqRef.current) setHasMore(false);
+            if (seq === requestSeqRef.current) setLoadMoreFailed(true);
         } finally {
-            setIsLoadingMore(false);
+            if (seq === requestSeqRef.current) {
+                busyRef.current = false;
+                setIsLoadingMore(false);
+            }
         }
-    };
+    }, [articles, currentPage, debouncedKeyword, hasMore, isReaderOpen, searchKeyword, selectedCategory]);
+
+    useEffect(() => {
+        const end = endRef.current;
+        if (!end || isLoading || isLoadingMore || loadMoreFailed || !hasMore || isReaderOpen) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) void handleLoadMore();
+        }, { rootMargin: '0px 0px 160px 0px' });
+        observer.observe(end);
+        return () => observer.disconnect();
+    }, [handleLoadMore, hasMore, isLoading, isLoadingMore, isReaderOpen, loadMoreFailed]);
 
     const handleSelectArticle = (article: NewsItem) => {
         setSelectedArticle(article);
@@ -213,10 +226,11 @@ export const NewsPage: React.FC = () => {
                             </div>
                         </section>
                     )}
-                    <div className="news-actions">
-                        {hasMore && <Button size="large" loading={isLoadingMore} onClick={handleLoadMore}>
-                            Xem thêm bài viết <DownOutlined />
-                        </Button>}
+                    <div ref={endRef} className="news-actions">
+                        <span role="status" className="empty:hidden">
+                            {isLoadingMore && <><Spin size="small" /> Đang tải thêm bài viết…</>}
+                            {loadMoreFailed && <>Không tải được bài tiếp theo. <Button type="link" onClick={handleLoadMore}>Thử lại</Button></>}
+                        </span>
                         <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
                             Đầu trang <ArrowUpOutlined />
                         </button>

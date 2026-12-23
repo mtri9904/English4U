@@ -99,22 +99,10 @@ export const fetchNewsFromBackend = async (
             if (response.data && Array.isArray(response.data.items)) {
                 return response.data;
             }
-        } catch {
-            // Handled below
+            throw new Error('Dữ liệu danh sách tin tức không hợp lệ.');
         } finally {
             inFlightRequests.delete(dedupeKey);
         }
-
-        return {
-            items: [],
-            category,
-            total: 0,
-            page,
-            pageSize,
-            isCached: false,
-            dailyQuotaUsed: 0,
-            dailyQuotaRemaining: 480,
-        };
     })();
 
     inFlightRequests.set(dedupeKey, requestPromise);
