@@ -36,15 +36,14 @@ export const ActivityLogTable: React.FC<ActivityLogTableProps> = ({
             dataSource={logs}
             loading={isLoading}
             size="middle" className="interaction-table activity-table" tableLayout="fixed"
-            pagination={{ ...createTablePagination({
+            pagination={createTablePagination({
+                variant: 'admin',
                 current: pageNumber,
-                pageSize: pageSize,
+                pageSize,
                 total: totalCount,
                 onChange: onPageChange,
                 entityLabel: 'hoạt động',
-                showSizeChanger: true,
-                pageSizeOptions: ['10', '20', '50', '100'],
-            }), locale: { items_per_page: '/ trang' }, showTotal: undefined }}
+            })}
             locale={{
                 emptyText: <Empty description="Không có nhật ký hoạt động phù hợp" image={APP_EMPTY_IMAGE} imageStyle={{ height: 90 }} />,
             }}

@@ -5,6 +5,16 @@ export const DEFAULT_PAGE_SIZE_OPTIONS = ['10', '20', '50', '100'];
 export const DEFAULT_PAGE_SIZE = 10;
 export const DEFAULT_ENTITY_LABEL = 'mục';
 
+type PaginationVariant = 'default' | 'admin';
+const ADMIN_PAGE_SIZE_OPTIONS = ['10', '20', '50'];
+
+// Ant Design otherwise shrinks pagination to 24px for middle and small tables.
+const getPaginationSize = (variant: PaginationVariant): PaginationProps['size'] =>
+    variant === 'admin' ? 'default' : undefined;
+
+const getPageSizeOptions = (variant: PaginationVariant) =>
+    variant === 'admin' ? ADMIN_PAGE_SIZE_OPTIONS : DEFAULT_PAGE_SIZE_OPTIONS;
+
 export const renderPaginationTotal = (
     totalNum: number,
     range: [number, number],
@@ -17,6 +27,7 @@ export const renderPaginationTotal = (
 );
 
 export interface AppPaginationProps extends Omit<PaginationProps, 'onChange' | 'align' | 'showTotal'> {
+    variant?: PaginationVariant;
     totalItems?: number;
     entityLabel?: string;
     align?: 'left' | 'center' | 'right' | 'between';
@@ -30,7 +41,8 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
     current = 1,
     pageSize = DEFAULT_PAGE_SIZE,
     showSizeChanger = true,
-    pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+    variant = 'default',
+    pageSizeOptions = getPageSizeOptions(variant),
     entityLabel = DEFAULT_ENTITY_LABEL,
     align = 'right',
     showTotal,
@@ -39,6 +51,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
     onChange,
     ...props
 }) => {
+    const size = getPaginationSize(variant);
     const totalCount = total ?? totalItems ?? 0;
     const resolvedShowTotal =
         typeof showTotal === 'function'
@@ -58,6 +71,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
             >
                 {showTotal !== false && renderPaginationTotal(totalCount, [start, end], entityLabel)}
                 <Pagination
+                    size={size}
                     current={current}
                     pageSize={pageSize}
                     total={totalCount}
@@ -80,6 +94,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
     return (
         <div className={`flex items-center ${justifyClass} py-4 px-4 sm:px-6 ${className || ''}`} style={style}>
             <Pagination
+                size={size}
                 current={current}
                 pageSize={pageSize}
                 total={totalCount}
@@ -94,6 +109,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
 };
 
 export interface TablePaginationOptions {
+    variant?: PaginationVariant;
     current?: number;
     pageSize?: number;
     total?: number;
@@ -112,10 +128,12 @@ export const createTablePagination = ({
     total,
     onChange,
     entityLabel = DEFAULT_ENTITY_LABEL,
-    pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+    variant = 'default',
+    pageSizeOptions = getPageSizeOptions(variant),
     showSizeChanger = true,
 }: TablePaginationOptions = {}): TablePaginationConfig => {
     const config: TablePaginationConfig = {
+        size: getPaginationSize(variant),
         pageSize,
         showSizeChanger,
         pageSizeOptions,

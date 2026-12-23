@@ -307,10 +307,7 @@ export const NotificationManagementPage = () => {
                         total={totalCount}
                         onChange={(p, s) => setFilters({ page: p, pageSize: s })}
                         entityLabel="thông báo"
-                        showTotal={false}
-                        locale={{ items_per_page: '/ trang' }}
-                        align="right"
-                        showSizeChanger={true}
+                        variant="admin"
                     />
                 )}
             </section>

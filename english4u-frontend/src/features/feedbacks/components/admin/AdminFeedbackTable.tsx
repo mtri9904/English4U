@@ -34,14 +34,14 @@ export const AdminFeedbackTable: React.FC<AdminFeedbackTableProps> = ({
                 rowKey="id"
                 loading={isLoading}
                 tableLayout="fixed"
-                pagination={{ ...createTablePagination({
+                pagination={createTablePagination({
+                    variant: 'admin',
                     current: page,
-                    pageSize: pageSize,
+                    pageSize,
                     total: pagedData?.totalCount ?? 0,
                     onChange: onPageChange,
                     entityLabel: 'phản hồi',
-                    showSizeChanger: true,
-                }), locale: { items_per_page: '/ trang' }, showTotal: undefined }}
+                })}
                 locale={{
                     emptyText: (
                         <Empty

@@ -33,6 +33,7 @@ interface RecordsProps<T extends object> {
 }
 
 const themes = {
+    ai: { image: 'admin-ai', color: '#193566' },
     notifications: { image: 'admin-notifications', color: '#104668' },
     feedback: { image: 'admin-feedback', color: '#71304d' },
     students: { image: 'admin-records', color: '#123775' },
@@ -108,10 +109,14 @@ export function AdminRecords<T extends object>(props: RecordsProps<T>) {
                 <Table<T> className={'interaction-table records-table ' + (props.rowKey === 'id' ? 'account-list' : 'attempt-list')} size="middle" rowKey={props.rowKey} tableLayout="fixed"
                     columns={props.columns} dataSource={props.rows} loading={loading}
                     locale={{ emptyText: loading ? 'Đang tải…' : filtered ? 'Không tìm thấy kết quả phù hợp.' : 'Chưa có dữ liệu.' }}
-                    pagination={{ ...createTablePagination({ current: props.page, pageSize: props.pageSize, total: props.total,
-                        onChange: props.onPage, entityLabel: entity, showSizeChanger: true }),
-                        locale: { items_per_page: '/ trang' }, showTotal: undefined,
-                    }} />
+                    pagination={createTablePagination({
+                        variant: 'admin',
+                        current: props.page,
+                        pageSize: props.pageSize,
+                        total: props.total,
+                        onChange: props.onPage,
+                        entityLabel: entity,
+                    })} />
             </>}
         </section>
     </div>;

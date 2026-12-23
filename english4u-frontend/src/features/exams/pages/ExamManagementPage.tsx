@@ -392,7 +392,7 @@ export const ExamManagement = () => {
                                         setFilters({ page, pageSize: size });
                                     },
                                     entityLabel: 'đề thi',
-                                    pageSizeOptions: ['10', '20', '50'],
+                                    variant: 'admin',
                                 })}
                                 locale={{
                                     emptyText: (

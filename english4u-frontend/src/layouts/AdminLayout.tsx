@@ -241,7 +241,6 @@ export const AdminLayout: React.FC = () => {
     const path = location.pathname === '/admin/gamification' ? '/admin/leaderboard' : location.pathname;
     const current = items
         .find(item => path === item.path || path.startsWith(item.path + '/'));
-    const section = groups.find(group => group.items.some(item => item.path === current?.path))?.label;
     const closeMobile = () => { if (isMobile) setCollapsed(true); };
     const renderItem = ({ path, icon: Icon, label }: (typeof items)[number]) => (
         <Tooltip title={compact ? label : null} placement="right" key={path}>
@@ -284,7 +283,6 @@ export const AdminLayout: React.FC = () => {
                     <Button type="text" size="large" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
                         aria-expanded={!collapsed} aria-label={collapsed ? 'Mở menu' : 'Thu gọn menu'}
                         onClick={() => setCollapsed(!collapsed)} />
-                    {section && !path.startsWith('/admin/profile') && <span className="admin-section">{section}</span>}
                     <strong>{path.startsWith('/admin/profile') ? 'Tài khoản' : current?.label ?? 'Tổng quan'}</strong>
                     <div className="admin-controls">
                         <Popover
