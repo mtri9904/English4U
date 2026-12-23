@@ -15,8 +15,7 @@ import {
 } from '../constants/feedback.constants';
 import {
     useCreateFeedbackMutation,
-    useMyFeedbacksQuery,
-    useRecentFeedbacksQuery,
+    useFeedbackListQuery,
     useUploadFeedbackImageMutation,
 } from '../hooks/useFeedbackQueries';
 import { FeedbackDetailDrawer } from './FeedbackDetailDrawer';
@@ -63,14 +62,24 @@ export const FeedbackDrawer: React.FC<FeedbackDrawerProps> = ({
     // Queries & mutations
     const createMutation = useCreateFeedbackMutation();
     const uploadImageMutation = useUploadFeedbackImageMutation();
-    const recent = useRecentFeedbacksQuery({
-        enabled: open && activeTab === 'recent',
-    });
-    const mine = useMyFeedbacksQuery({
-        enabled: open && activeTab === 'my',
-    });
+    const list = useFeedbackListQuery(activeTab === 'my' ? 'my' : 'recent', open && activeTab !== 'create');
+    const items = React.useMemo(() => {
+        const rows = list.data?.pages.flatMap(page => page.items) ?? [];
+        return [...new Map(rows.map(row => [row.id, row])).values()];
+    }, [list.data]);
+    const nextPage = React.useRef<HTMLButtonElement>(null);
+    const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = list;
+    React.useEffect(() => {
+        const button = nextPage.current;
+        if (!open || !button || !hasNextPage || isFetching || isFetchNextPageError ||
+            typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+        });
+        observer.observe(button);
+        return () => observer.disconnect();
+    }, [open, activeTab, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
-    const list = activeTab === 'recent' ? recent : mine;
     const busy = isUploading || createMutation.isPending;
     const formId = React.useId();
 
@@ -294,15 +303,21 @@ export const FeedbackDrawer: React.FC<FeedbackDrawerProps> = ({
                 </form>
             ) : list.isLoading ? (
                 <Flex vertical align="center" justify="center" gap="middle" className="min-h-48 text-slate-600"><Spin />Đang tải phản hồi…</Flex>
-            ) : list.isError ? (
+            ) : list.isError && !list.data ? (
                 <Flex vertical align="center" justify="center" gap="middle" className="min-h-48 text-slate-600">Không thể tải phản hồi.<Button onClick={() => list.refetch()}>Thử lại</Button></Flex>
-            ) : list.data?.length ? (
+            ) : items.length ? (
                 <Flex vertical gap={14}>
                     <Flex justify="space-between" align="center" wrap>
                         <strong className="text-base">{activeTab === 'my' ? 'Phản hồi của tôi' : 'Phản hồi gần đây'}</strong>
-                        <small>{list.data.length} phản hồi</small>
+                        <small>{list.data?.pages[0]?.totalCount} phản hồi</small>
                     </Flex>
-                    {list.data.map(renderFeedbackItem)}
+                    {items.map(renderFeedbackItem)}
+                    {hasNextPage && (
+                        <Button ref={nextPage} loading={list.isFetchingNextPage}
+                            onClick={() => void fetchNextPage({ cancelRefetch: false })}>
+                            {isFetchNextPageError ? 'Tải thêm thất bại. Thử lại' : 'Tải thêm phản hồi'}
+                        </Button>
+                    )}
                 </Flex>
             ) : (
                 <Flex vertical align="center" justify="center" gap="middle" className="min-h-48 text-slate-600">

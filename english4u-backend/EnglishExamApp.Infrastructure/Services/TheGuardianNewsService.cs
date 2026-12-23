@@ -65,19 +65,19 @@ public class TheGuardianNewsService : INewsService
 
     public async Task<NewsListResponseDto> GetNewsListAsync(
         string category = "all",
-        int page = 1,
+        int pageNumber = 1,
         int pageSize = 20,
         string? search = null,
         bool forceRefresh = false)
     {
         category = string.IsNullOrWhiteSpace(category) ? "all" : category.ToLowerInvariant();
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 5, 200);
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var normalizedCategory = CategoryMap.ContainsKey(category) ? category : "all";
         var (_, categoryLabel) = CategoryMap[normalizedCategory];
 
-        if (!forceRefresh && _translations.ReadPage(normalizedCategory, categoryLabel, page, pageSize, search) is { } saved)
+        if (!forceRefresh && _translations.ReadPage(normalizedCategory, categoryLabel, pageNumber, pageSize, search) is { } saved)
             return WithQuota(saved);
 
         // Check if daily quota is available
@@ -87,7 +87,7 @@ public class TheGuardianNewsService : INewsService
                 _dailyRequestCount, MaxSafeDailyLimit);
 
             // Attempt to serve any stale cache or fallback
-            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize, search);
+            return GetFallbackResponse(normalizedCategory, categoryLabel, pageNumber, pageSize, search);
         }
 
         try
@@ -96,7 +96,7 @@ public class TheGuardianNewsService : INewsService
             var baseUrl = _configuration["TheGuardian:BaseUrl"] ?? "https://content.guardianapis.com";
 
             var (section, _) = CategoryMap[normalizedCategory];
-            var url = $"{baseUrl}/search?api-key={apiKey}&page={page}&page-size={pageSize}&show-fields=headline,standfirst,thumbnail,byline,body&order-by=newest";
+            var url = $"{baseUrl}/search?api-key={apiKey}&page={pageNumber}&page-size={pageSize}&show-fields=headline,standfirst,thumbnail,byline,body&order-by=newest";
 
             if (!string.IsNullOrWhiteSpace(section))
             {
@@ -114,7 +114,7 @@ public class TheGuardianNewsService : INewsService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("The Guardian API search error: {StatusCode}. Falling back to official Guardian RSS.", response.StatusCode);
-                return await FetchFromGuardianRssAsync(normalizedCategory, categoryLabel, page, pageSize, search);
+                return await FetchFromGuardianRssAsync(normalizedCategory, categoryLabel, pageNumber, pageSize, search);
             }
 
             var jsonContent = await response.Content.ReadAsStringAsync();
@@ -123,7 +123,7 @@ public class TheGuardianNewsService : INewsService
             var root = doc.RootElement;
             if (!root.TryGetProperty("response", out var respElement))
             {
-                return await FetchFromGuardianRssAsync(normalizedCategory, categoryLabel, page, pageSize, search);
+                return await FetchFromGuardianRssAsync(normalizedCategory, categoryLabel, pageNumber, pageSize, search);
             }
 
             var total = respElement.TryGetProperty("total", out var totalEl) ? totalEl.GetInt32() : 0;
@@ -147,7 +147,7 @@ public class TheGuardianNewsService : INewsService
                 Items = items,
                 Category = normalizedCategory,
                 Total = total > 0 ? total : items.Count,
-                Page = page,
+                PageNumber = pageNumber,
                 PageSize = pageSize,
                 IsCached = false,
                 DailyQuotaUsed = quotaStatus.UsedToday,
@@ -160,7 +160,7 @@ public class TheGuardianNewsService : INewsService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to fetch news from The Guardian API");
-            return GetFallbackResponse(normalizedCategory, categoryLabel, page, pageSize, search);
+            return GetFallbackResponse(normalizedCategory, categoryLabel, pageNumber, pageSize, search);
         }
     }
 
@@ -445,7 +445,7 @@ public class TheGuardianNewsService : INewsService
     private async Task<NewsListResponseDto> FetchFromGuardianRssAsync(
         string category,
         string categoryLabel,
-        int page,
+        int pageNumber,
         int pageSize,
         string? search)
     {
@@ -464,7 +464,7 @@ public class TheGuardianNewsService : INewsService
             var channel = xDoc.Root?.Element("channel");
             if (channel == null)
             {
-                return GetFallbackResponse(category, categoryLabel, page, pageSize, search);
+                return GetFallbackResponse(category, categoryLabel, pageNumber, pageSize, search);
             }
 
             foreach (var itemElem in channel.Elements("item"))
@@ -524,7 +524,7 @@ public class TheGuardianNewsService : INewsService
                 items.Add(article);
             }
 
-            var pagedItems = items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            var pagedItems = items.Skip((int)Math.Min(int.MaxValue, (pageNumber - 1L) * pageSize)).Take(pageSize).ToList();
             var quota = GetQuotaStatus();
 
             var response = new NewsListResponseDto
@@ -532,7 +532,7 @@ public class TheGuardianNewsService : INewsService
                 Items = pagedItems,
                 Category = category,
                 Total = items.Count,
-                Page = page,
+                PageNumber = pageNumber,
                 PageSize = pageSize,
                 IsCached = false,
                 DailyQuotaUsed = quota.UsedToday,
@@ -546,7 +546,7 @@ public class TheGuardianNewsService : INewsService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to parse The Guardian RSS feed from {Url}", rssUrl);
-            return GetFallbackResponse(category, categoryLabel, page, pageSize, search);
+            return GetFallbackResponse(category, categoryLabel, pageNumber, pageSize, search);
         }
     }
 
@@ -558,9 +558,9 @@ public class TheGuardianNewsService : INewsService
         return list;
     }
 
-    private NewsListResponseDto GetFallbackResponse(string category, string label, int page, int pageSize, string? search)
-        => WithQuota(_translations.ReadPage(category, label, page, pageSize, search, fallback: true)
-            ?? new NewsListResponseDto { Category = category, Page = page, PageSize = pageSize, IsCached = true });
+    private NewsListResponseDto GetFallbackResponse(string category, string label, int pageNumber, int pageSize, string? search)
+        => WithQuota(_translations.ReadPage(category, label, pageNumber, pageSize, search, fallback: true)
+            ?? new NewsListResponseDto { Category = category, PageNumber = pageNumber, PageSize = pageSize, IsCached = true });
 
     public Task<NewsTranslateResponseDto> TranslateParagraphAsync(
         NewsTranslateRequestDto request, CancellationToken cancellationToken = default)

@@ -20,7 +20,7 @@ public sealed record GeminiModelDto
 
 public sealed record GeminiModelCatalogRequestDto
 {
-    public int? Page { get; init; }
+    public int? PageNumber { get; init; }
     public int? PageSize { get; init; }
     public string? Search { get; init; }
     public string? Category { get; init; }
@@ -35,7 +35,7 @@ public sealed record GeminiModelCatalogResponseDto
     public string? QuotaMessage { get; init; }
     public string CurrentScoringModel { get; init; } = string.Empty;
     public string CurrentCopilotModel { get; init; } = string.Empty;
-    public int Page { get; init; } = 1;
+    public int PageNumber { get; init; } = 1;
     public int PageSize { get; init; } = 10;
     public int TotalItems { get; init; }
     public int TotalPages { get; init; }

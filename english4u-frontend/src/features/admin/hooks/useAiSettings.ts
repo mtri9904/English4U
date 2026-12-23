@@ -10,7 +10,7 @@ export const useAiModelsCatalogQuery = (params: GeminiModelCatalogRequestDto) =>
     return useQuery({
         queryKey: [
             'admin-ai-models',
-            params.page,
+            params.pageNumber,
             params.pageSize,
             params.search,
             params.category,

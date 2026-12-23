@@ -1,3 +1,4 @@
+import type { PagedResult } from '@/types/api.types';
 export type FeedbackType = 'BUG' | 'IMPROVEMENT' | 'QUESTION' | 'OTHER';
 export type FeedbackPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type FeedbackStatus = 'RECEIVED' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED';
@@ -72,13 +73,7 @@ export interface FeedbackPagedRequest {
     priority?: string;
 }
 
-export interface FeedbackPagedResult {
-    items: FeedbackListItem[];
-    totalCount: number;
-    pageNumber: number;
-    pageSize: number;
-    totalPages: number;
-}
+export type FeedbackPagedResult = PagedResult<FeedbackListItem>;
 
 export interface FeedbackStats {
     total: number;

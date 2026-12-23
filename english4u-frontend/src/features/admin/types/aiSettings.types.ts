@@ -16,7 +16,7 @@ export interface GeminiModelDto {
 }
 
 export interface GeminiModelCatalogRequestDto {
-    page?: number;
+    pageNumber?: number;
     pageSize?: number;
     search?: string;
     category?: string;
@@ -30,7 +30,7 @@ export interface GeminiModelCatalogResponseDto {
     quotaMessage?: string | null;
     currentScoringModel: string;
     currentCopilotModel: string;
-    page: number;
+    pageNumber: number;
     pageSize: number;
     totalItems: number;
     totalPages: number;

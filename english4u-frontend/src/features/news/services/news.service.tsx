@@ -75,11 +75,11 @@ const inFlightArticleRequests = new Map<string, Promise<NewsItem | null>>();
 
 export const fetchNewsFromBackend = async (
     category: NewsCategory = 'all',
-    page = 1,
+    pageNumber = 1,
     pageSize = 20,
     search?: string
 ): Promise<NewsListResponse> => {
-    const dedupeKey = `${category}_${page}_${pageSize}_${search || ''}`;
+    const dedupeKey = `${category}_${pageNumber}_${pageSize}_${search || ''}`;
     const existing = inFlightRequests.get(dedupeKey);
     if (existing) {
         return existing;
@@ -90,7 +90,7 @@ export const fetchNewsFromBackend = async (
             const response = await axiosInstance.get<NewsListResponse>(ApiRouters.NEWS.BASE, {
                 params: {
                     category,
-                    page,
+                    pageNumber,
                     pageSize,
                     search: search?.trim() || undefined,
                 },

@@ -3,7 +3,6 @@ import { ApiRouters } from '@/constants/api-routes';
 import type {
     CreateFeedbackRequest,
     FeedbackDetail,
-    FeedbackListItem,
     FeedbackPagedRequest,
     FeedbackPagedResult,
     FeedbackStats,
@@ -32,12 +31,12 @@ export const feedbackService = {
         );
     },
 
-    getRecentFeedbacks: async (limit: number = 20): Promise<FeedbackListItem[]> => {
-        return callApi<FeedbackListItem[]>(ApiRouters.FEEDBACK.RECENT, { limit }, 'get');
+    getRecentFeedbacks: async (pageNumber: number, pageSize: number): Promise<FeedbackPagedResult> => {
+        return callApi<FeedbackPagedResult>(ApiRouters.FEEDBACK.RECENT, { pageNumber, pageSize }, 'get');
     },
 
-    getMyFeedbacks: async (limit: number = 20): Promise<FeedbackListItem[]> => {
-        return callApi<FeedbackListItem[]>(ApiRouters.FEEDBACK.MY, { limit }, 'get');
+    getMyFeedbacks: async (pageNumber: number, pageSize: number): Promise<FeedbackPagedResult> => {
+        return callApi<FeedbackPagedResult>(ApiRouters.FEEDBACK.MY, { pageNumber, pageSize }, 'get');
     },
 
     getFeedbackById: async (id: string): Promise<FeedbackDetail> => {

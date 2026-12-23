@@ -92,34 +92,37 @@ public sealed class FeedbackService(
         return MapToDetailDto(feedback, user, [initialLog]);
     }
 
-    public async Task<IReadOnlyList<FeedbackListItemDto>> GetRecentFeedbacksAsync(int limit = 30, CancellationToken cancellationToken = default)
-    {
-        var safeLimit = Math.Clamp(limit, 5, 100);
+    public Task<PagedResult<FeedbackListItemDto>> GetRecentFeedbacksAsync(
+        int pageNumber, int pageSize, CancellationToken cancellationToken = default)
+        => GetPageAsync(null, pageNumber, pageSize, cancellationToken);
 
-        var list = await context.Feedbacks
-            .AsNoTracking()
+    public Task<PagedResult<FeedbackListItemDto>> GetMyFeedbacksAsync(
+        Guid userId, int pageNumber, int pageSize, CancellationToken cancellationToken = default)
+        => GetPageAsync(userId, pageNumber, pageSize, cancellationToken);
+
+    private async Task<PagedResult<FeedbackListItemDto>> GetPageAsync(
+        Guid? userId, int pageNumber, int pageSize, CancellationToken cancellationToken)
+    {
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = context.Feedbacks.AsNoTracking();
+        if (userId.HasValue) query = query.Where(f => f.UserId == userId.Value);
+
+        var total = await query.CountAsync(cancellationToken);
+        var offset = (pageNumber - 1L) * pageSize;
+        if (offset >= total) return new([], total, pageNumber, pageSize);
+
+        var list = await query
             .Include(f => f.User)
                 .ThenInclude(u => u.UserRoles)
                     .ThenInclude(ur => ur.Role)
             .OrderByDescending(f => f.CreatedAt)
-            .Take(safeLimit)
+            .ThenByDescending(f => f.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return list.Select(MapToListItemDto).ToList();
-    }
-
-    public async Task<IReadOnlyList<FeedbackListItemDto>> GetMyFeedbacksAsync(Guid userId, CancellationToken cancellationToken = default)
-    {
-        var list = await context.Feedbacks
-            .AsNoTracking()
-            .Include(f => f.User)
-                .ThenInclude(u => u.UserRoles)
-                    .ThenInclude(ur => ur.Role)
-            .Where(f => f.UserId == userId)
-            .OrderByDescending(f => f.CreatedAt)
-            .ToListAsync(cancellationToken);
-
-        return list.Select(MapToListItemDto).ToList();
+        return new(list.Select(MapToListItemDto).ToList(), total, pageNumber, pageSize);
     }
 
     public async Task<FeedbackDetailDto?> GetFeedbackDetailAsync(Guid id, CancellationToken cancellationToken = default)

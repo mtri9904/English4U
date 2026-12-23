@@ -103,7 +103,7 @@ public class NewsBackgroundSyncService : BackgroundService
             try
             {
                 _logger.LogInformation("Background syncing category '{Category}'...", category);
-                var result = await newsService.GetNewsListAsync(category, page: 1, pageSize: 100, search: null, forceRefresh: true);
+                var result = await newsService.GetNewsListAsync(category, pageNumber: 1, pageSize: 100, search: null, forceRefresh: true);
                 _logger.LogInformation("Category '{Category}' synced: {Count} articles in local storage. Quota used: {Used}/{Limit}.",
                     category, result.Items.Count, result.DailyQuotaUsed, quota.SafeDailyLimit);
             }

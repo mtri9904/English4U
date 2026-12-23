@@ -89,17 +89,17 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
         var filteredList = filtered.ToList();
         var totalItems = filteredList.Count;
 
-        var page = request?.Page ?? 1;
+        var pageNumber = request?.PageNumber ?? 1;
         var pageSize = request?.PageSize ?? 10;
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 10;
+        if (pageNumber < 1) pageNumber = 1;
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var totalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
-        var pagedModels = filteredList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var pagedModels = filteredList.Skip((int)Math.Min(int.MaxValue, (pageNumber - 1L) * pageSize)).Take(pageSize).ToList();
 
         return fullCatalog with
         {
-            Page = page,
+            PageNumber = pageNumber,
             PageSize = pageSize,
             TotalItems = totalItems,
             TotalPages = totalPages,

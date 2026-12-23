@@ -23,11 +23,11 @@ public class NewsController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> GetNews(
         [FromQuery] string category = "all",
-        [FromQuery] int page = 1,
+        [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null)
     {
-        var result = await _newsService.GetNewsListAsync(category, page, pageSize, search);
+        var result = await _newsService.GetNewsListAsync(category, pageNumber, pageSize, search);
         return Ok(result);
     }
 

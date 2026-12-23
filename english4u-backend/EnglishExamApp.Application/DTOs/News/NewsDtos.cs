@@ -26,7 +26,7 @@ public class NewsListResponseDto
     public List<NewsArticleDto> Items { get; set; } = new();
     public string Category { get; set; } = string.Empty;
     public int Total { get; set; }
-    public int Page { get; set; } = 1;
+    public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public bool IsCached { get; set; }
     public int DailyQuotaUsed { get; set; }

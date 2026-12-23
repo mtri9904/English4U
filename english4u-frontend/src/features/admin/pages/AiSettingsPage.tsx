@@ -36,7 +36,7 @@ export const AiSettingsPage: React.FC = () => {
         isRefetching: isCatalogRefetching,
         refetch: refetchCatalog,
     } = useAiModelsCatalogQuery({
-        page,
+        pageNumber: page,
         pageSize,
         search: searchText.trim() || undefined,
         category: selectedCategory !== 'all' ? selectedCategory : undefined,
@@ -123,7 +123,7 @@ export const AiSettingsPage: React.FC = () => {
         setRefreshing(true);
         try {
             await Promise.all([
-                aiSettingsService.getGeminiModels({ forceRefresh: true, page, pageSize })
+                aiSettingsService.getGeminiModels({ forceRefresh: true, pageNumber: page, pageSize })
                     .then(() => refetchCatalog({ throwOnError: true })),
                 refetchConfig({ throwOnError: true }),
             ]);

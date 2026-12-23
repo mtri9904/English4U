@@ -92,22 +92,26 @@ public class FeedbackController(
 
     [HttpGet("recent")]
     public async Task<IResult> GetRecentFeedbacks(
-        [FromQuery] int limit = 30,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var list = await feedbackService.GetRecentFeedbacksAsync(limit, cancellationToken);
+        var list = await feedbackService.GetRecentFeedbacksAsync(pageNumber, pageSize, cancellationToken);
         return TypedResults.Ok(list);
     }
 
     [HttpGet("my")]
-    public async Task<IResult> GetMyFeedbacks(CancellationToken cancellationToken)
+    public async Task<IResult> GetMyFeedbacks(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
         if (!currentUser.TryGetUserId(out var userId))
         {
             return TypedResults.Unauthorized();
         }
 
-        var list = await feedbackService.GetMyFeedbacksAsync(userId, cancellationToken);
+        var list = await feedbackService.GetMyFeedbacksAsync(userId, pageNumber, pageSize, cancellationToken);
         return TypedResults.Ok(list);
     }
 

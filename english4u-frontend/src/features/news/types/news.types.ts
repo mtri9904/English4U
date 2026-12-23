@@ -27,7 +27,7 @@ export interface NewsListResponse {
     items: NewsItem[];
     category: string;
     total: number;
-    page: number;
+    pageNumber: number;
     pageSize: number;
     isCached: boolean;
     dailyQuotaUsed: number;

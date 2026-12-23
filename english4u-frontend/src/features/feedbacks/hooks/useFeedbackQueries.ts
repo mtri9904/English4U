@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedbackService } from '../services/feedback.service';
 import type {
     CreateFeedbackRequest,
@@ -14,20 +14,17 @@ export const FEEDBACK_QUERY_KEYS = {
     ADMIN_STATS: ['admin', 'feedbacks', 'stats'] as const,
 };
 
-export const useRecentFeedbacksQuery = (options?: { enabled?: boolean; limit?: number }) => {
-    return useQuery({
-        queryKey: [...FEEDBACK_QUERY_KEYS.RECENT, options?.limit ?? 20],
-        queryFn: () => feedbackService.getRecentFeedbacks(options?.limit ?? 20),
-        enabled: options?.enabled ?? true,
-        staleTime: 10_000,
-    });
-};
-
-export const useMyFeedbacksQuery = (options?: { enabled?: boolean; limit?: number }) => {
-    return useQuery({
-        queryKey: [...FEEDBACK_QUERY_KEYS.MY, options?.limit ?? 20],
-        queryFn: () => feedbackService.getMyFeedbacks(options?.limit ?? 20),
-        enabled: options?.enabled ?? true,
+export const useFeedbackListQuery = (scope: 'recent' | 'my', enabled: boolean, pageSize = 20) => {
+    const mine = scope === 'my';
+    const getPage = mine ? feedbackService.getMyFeedbacks : feedbackService.getRecentFeedbacks;
+    return useInfiniteQuery({
+        queryKey: [...(mine ? FEEDBACK_QUERY_KEYS.MY : FEEDBACK_QUERY_KEYS.RECENT), pageSize],
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) => getPage(pageParam, pageSize),
+        getNextPageParam: last => last.pageNumber * last.pageSize < last.totalCount
+            ? last.pageNumber + 1
+            : undefined,
+        enabled,
         staleTime: 10_000,
     });
 };

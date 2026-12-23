@@ -46,9 +46,9 @@ public sealed partial class NewsTranslationQueue
 
     internal void StorePage(NewsListResponseDto page, string? search, bool pool)
     {
-        var key = pool && page.Page == 1 && string.IsNullOrWhiteSpace(search)
+        var key = pool && page.PageNumber == 1 && string.IsNullOrWhiteSpace(search)
             ? FeedKey(page.Category, 0, 0, null)
-            : FeedKey(page.Category, page.Page, page.PageSize, search);
+            : FeedKey(page.Category, page.PageNumber, page.PageSize, search);
         Store(page.Items, key, page.Total);
     }
 
@@ -136,7 +136,7 @@ public sealed partial class NewsTranslationQueue
                 ORDER BY f.Position LIMIT @size OFFSET @offset
                 """, ("key", key), ("since", fallback ? 0 : Now - 25 * 60), ("now", Now),
                 ("size", size), ("offset", offset));
-            var list = new NewsListResponseDto { Category = category, Page = page, PageSize = size, IsCached = true };
+            var list = new NewsListResponseDto { Category = category, PageNumber = page, PageSize = size, IsCached = true };
             var ids = new List<string>();
             using (var reader = cmd.ExecuteReader())
             {
