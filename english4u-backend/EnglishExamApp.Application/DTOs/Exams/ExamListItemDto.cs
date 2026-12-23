@@ -10,4 +10,10 @@ public sealed record ExamListItemDto(
     bool IsPublished,
     Guid? CreatedBy,
     DateTime CreatedAt,
-    List<string> SkillTypes);
+    List<string> SkillTypes,
+    int VersionNumber = 1,
+    List<ExamVersionDto>? Versions = null);
+
+public sealed record ExamVersionDto(Guid Id, Guid? PreviousVersionId, string Title,
+    int VersionNumber, bool IsPublished, bool IsArchived, DateTime CreatedAt,
+    DateTime? PublishedAt, int Attempts, int ActiveAttempts);

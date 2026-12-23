@@ -5,14 +5,12 @@ using EnglishExamApp.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace EnglishExamApp.Application.Services;
 
 public class ExamService(
     IApplicationDbContext context,
     IWritingVisualExtractionService writingVisualExtractionService,
-    ICloudinaryMediaService cloudinaryMediaService,
     ILogger<ExamService> logger) : IExamService
 {
     private const int MaxReadingPassages = 3;
@@ -23,19 +21,39 @@ public class ExamService(
     private const int MinSpeakingParts = 2;
     private const int MaxSpeakingParts = 3;
 
+    private IQueryable<Exam> Catalog => context.Exams.Where(e => !e.IsArchived &&
+        (e.IsPublished || !context.Exams.Any(v => v.IsPublished &&
+            (v.ExamGroupId ?? v.Id) == (e.ExamGroupId ?? e.Id))));
+
+    private async Task<List<ExamListItemDto>> WithHistoryAsync(List<Exam> exams, CancellationToken ct)
+    {
+        var groups = exams.Select(e => e.ExamGroupId ?? e.Id).ToList();
+        var rows = await context.Exams.AsNoTracking()
+            .Where(e => groups.Contains(e.ExamGroupId ?? e.Id))
+            .OrderByDescending(e => e.VersionNumber)
+            .Select(e => new {
+                Group = e.ExamGroupId ?? e.Id,
+                Version = new ExamVersionDto(e.Id, e.PreviousVersionId, e.Title, e.VersionNumber,
+                    e.IsPublished, e.IsArchived, e.CreatedAt, e.PublishedAt, e.ExamSessions.Count(),
+                    e.ExamSessions.Count(t => t.Status == "InProgress"))
+            }).ToListAsync(ct);
+        var history = rows.ToLookup(r => r.Group, r => r.Version);
+        return exams.Select(e => new ExamListItemDto(
+            e.Id, e.Title, e.Description, e.DurationMinutes, e.TotalPoints, e.ExamType,
+            e.IsPublished, e.CreatedBy, e.CreatedAt,
+            e.ExamSections.OrderBy(s => s.OrderIndex).Select(s => s.SkillType).ToList(),
+            e.VersionNumber, history[e.ExamGroupId ?? e.Id].ToList())).ToList();
+    }
+
     public async Task<List<ExamListItemDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        var exams = await context.Exams
+        var exams = await Catalog
             .AsNoTracking()
             .OrderByDescending(e => e.CreatedAt)
             .Include(e => e.ExamSections)
             .ToListAsync(cancellationToken);
 
-        return exams.Select(e => new ExamListItemDto(
-            e.Id, e.Title, e.Description, e.DurationMinutes,
-            e.TotalPoints, e.ExamType, e.IsPublished, e.CreatedBy, e.CreatedAt,
-            e.ExamSections.OrderBy(s => s.OrderIndex).Select(s => s.SkillType).ToList()))
-        .ToList();
+        return await WithHistoryAsync(exams, cancellationToken);
     }
 
     public async Task<PagedResult<ExamListItemDto>> GetPagedExamsAsync(ExamPagedRequest request, CancellationToken cancellationToken = default)
@@ -43,7 +61,7 @@ public class ExamService(
         var pageNumber = request.PageNumber <= 0 ? 1 : request.PageNumber;
         var pageSize = request.PageSize <= 0 ? 10 : Math.Min(request.PageSize, 100);
 
-        var query = context.Exams
+        var query = Catalog
             .AsNoTracking()
             .Include(e => e.ExamSections)
             .AsQueryable();
@@ -79,18 +97,13 @@ public class ExamService(
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        var items = exams.Select(e => new ExamListItemDto(
-            e.Id, e.Title, e.Description, e.DurationMinutes,
-            e.TotalPoints, e.ExamType, e.IsPublished, e.CreatedBy, e.CreatedAt,
-            e.ExamSections.OrderBy(s => s.OrderIndex).Select(s => s.SkillType).ToList()))
-        .ToList();
-
+        var items = await WithHistoryAsync(exams, cancellationToken);
         return new PagedResult<ExamListItemDto>(items, totalCount, pageNumber, pageSize);
     }
 
     public async Task<ExamStatsDto> GetExamStatsAsync(CancellationToken cancellationToken = default)
     {
-        var query = context.Exams.AsNoTracking();
+        var query = Catalog.AsNoTracking();
         var totalExams = await query.CountAsync(cancellationToken);
         var publishedExams = await query.CountAsync(e => e.IsPublished, cancellationToken);
         var draftExams = totalExams - publishedExams;
@@ -300,188 +313,22 @@ public class ExamService(
 
     public async Task<bool> DeleteAsync(Guid examId, CancellationToken cancellationToken = default)
     {
-        var exam = await context.Exams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, cancellationToken);
-        if (exam is null)
-        {
-            return false;
-        }
-
-        // 1. Direct & guaranteed collection of all media URLs associated with this exam
-        var mediaUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void AddSnippet(string? snippet)
-        {
-            if (string.IsNullOrWhiteSpace(snippet)) return;
-            var unescaped = snippet.Replace(@"\/", "/");
-            var matches = Regex.Matches(unescaped, @"(https?://[^""'\s<>\\)]*cloudinary\.com/[^""'\s<>\\)]+|/uploads/[^""'\s<>\\)]+)", RegexOptions.IgnoreCase);
-            foreach (Match m in matches)
-            {
-                var clean = m.Value.TrimEnd('"', '\'', ')', ',', ';', '>', '}', ']', '\\');
-                if (!string.IsNullOrWhiteSpace(clean))
-                {
-                    mediaUrls.Add(clean);
-                }
-            }
-
-            if (unescaped.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                unescaped.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                unescaped.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
-            {
-                var clean = unescaped.Trim().TrimEnd('"', '\'', ')', ',', ';', '>', '}', ']', '\\');
-                if (clean.Contains("cloudinary.com", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
-                {
-                    mediaUrls.Add(clean);
-                }
-            }
-        }
-
-        // Exam fields
-        AddSnippet(exam.SourcePdfUrl);
-        AddSnippet(exam.Description);
-
-        // Document Uploads linked to this exam
-        var documentUploads = await context.DocumentUploads
-            .AsNoTracking()
-            .Where(u => u.GeneratedExamId == examId)
-            .Select(u => u.FileUrl)
-            .ToListAsync(cancellationToken);
-        foreach (var uploadUrl in documentUploads) AddSnippet(uploadUrl);
-
-        // Section IDs for this exam
-        var sections = await context.ExamSections
-            .AsNoTracking()
-            .Where(s => s.ExamId == examId)
-            .Select(s => new { s.Id, s.Title })
-            .ToListAsync(cancellationToken);
-        var sectionIds = sections.Select(s => s.Id).ToList();
-        foreach (var s in sections) AddSnippet(s.Title);
-
-        // Reading Passages
-        var passages = await context.ReadingPassages
-            .AsNoTracking()
-            .Where(rp => sectionIds.Contains(rp.SectionId))
-            .Select(rp => new { rp.Id, rp.Title, rp.ParagraphsData, rp.AssetsData })
-            .ToListAsync(cancellationToken);
-        var passageIds = passages.Select(p => p.Id).ToList();
-        foreach (var rp in passages)
-        {
-            AddSnippet(rp.Title);
-            AddSnippet(rp.ParagraphsData);
-            AddSnippet(rp.AssetsData);
-        }
-
-        // Listening Parts
-        var listeningParts = await context.ListeningParts
-            .AsNoTracking()
-            .Where(lp => sectionIds.Contains(lp.SectionId))
-            .Select(lp => new { lp.Id, lp.AudioUrl, lp.TranscriptData, lp.ContextDescription })
-            .ToListAsync(cancellationToken);
-        var listeningPartIds = listeningParts.Select(l => l.Id).ToList();
-        foreach (var lp in listeningParts)
-        {
-            AddSnippet(lp.AudioUrl);
-            AddSnippet(lp.TranscriptData);
-            AddSnippet(lp.ContextDescription);
-        }
-
-        // Writing Tasks
-        var writingTasks = await context.WritingTasks
-            .AsNoTracking()
-            .Where(wt => sectionIds.Contains(wt.SectionId))
-            .Select(wt => new { wt.PromptText, wt.AssetsData })
-            .ToListAsync(cancellationToken);
-        foreach (var wt in writingTasks)
-        {
-            AddSnippet(wt.PromptText);
-            AddSnippet(wt.AssetsData);
-        }
-
-        // Speaking Parts & Questions
-        var speakingParts = await context.SpeakingParts
-            .AsNoTracking()
-            .Where(sp => sectionIds.Contains(sp.SectionId))
-            .Select(sp => new { sp.Id, sp.Description })
-            .ToListAsync(cancellationToken);
-        var speakingPartIds = speakingParts.Select(sp => sp.Id).ToList();
-        foreach (var sp in speakingParts) AddSnippet(sp.Description);
-
-        var speakingQuestions = await context.SpeakingQuestions
-            .AsNoTracking()
-            .Where(sq => speakingPartIds.Contains(sq.PartId))
-            .Select(sq => new { sq.AudioPromptUrl, sq.Content, sq.CueCardPoints })
-            .ToListAsync(cancellationToken);
-        foreach (var sq in speakingQuestions)
-        {
-            AddSnippet(sq.AudioPromptUrl);
-            AddSnippet(sq.Content);
-            AddSnippet(sq.CueCardPoints);
-        }
-
-        // Question Groups (by passageIds or listeningPartIds)
-        var questionGroups = await context.QuestionGroups
-            .AsNoTracking()
-            .Where(g => (g.PassageId.HasValue && passageIds.Contains(g.PassageId.Value)) ||
-                        (g.ListeningPartId.HasValue && listeningPartIds.Contains(g.ListeningPartId.Value)))
-            .Select(g => new { g.Id, g.ContentData, g.AssetsData, g.Instruction })
-            .ToListAsync(cancellationToken);
-        var groupIds = questionGroups.Select(g => g.Id).ToList();
-        foreach (var g in questionGroups)
-        {
-            AddSnippet(g.ContentData);
-            AddSnippet(g.AssetsData);
-            AddSnippet(g.Instruction);
-        }
-
-        // Questions
-        var questions = await context.Questions
-            .AsNoTracking()
-            .Where(q => groupIds.Contains(q.GroupId))
-            .Select(q => new { q.Id, q.Content, q.Explanation, q.Provenance, q.EvidenceLocation })
-            .ToListAsync(cancellationToken);
-        var questionIds = questions.Select(q => q.Id).ToList();
-        foreach (var q in questions)
-        {
-            AddSnippet(q.Content);
-            AddSnippet(q.Explanation);
-            AddSnippet(q.Provenance);
-            AddSnippet(q.EvidenceLocation);
-        }
-
-        // Question Options (where question choice images reside)
-        var questionOptions = await context.QuestionOptions
-            .AsNoTracking()
-            .Where(o => questionIds.Contains(o.QuestionId))
-            .Select(o => new { o.ImageUrl, o.OptionText })
-            .ToListAsync(cancellationToken);
-        foreach (var opt in questionOptions)
-        {
-            AddSnippet(opt.ImageUrl);
-            AddSnippet(opt.OptionText);
-        }
-
-        // 2. Perform cleanup on Cloudinary (main account) and local storage
-        if (mediaUrls.Count > 0)
-        {
-            try
-            {
-                logger.LogInformation("[ExamCleanup] Cleaning up {Count} media assets for exam {ExamId}: {Urls}", mediaUrls.Count, examId, string.Join("; ", mediaUrls));
-                await cloudinaryMediaService.DeleteMediaListAsync(mediaUrls, account: "main", cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "[ExamCleanup] Media cleanup encountered an error for exam {ExamId}, proceeding with DB deletion.", examId);
-            }
-        }
-        else
-        {
-            logger.LogInformation("[ExamCleanup] No media assets found for exam {ExamId}.", examId);
-        }
-
-        // 3. Database deletion inside transaction
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-
+        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         try
         {
+            var exam = await context.Exams.AsNoTracking().SingleOrDefaultAsync(e => e.Id == examId, cancellationToken);
+            if (exam is null || exam.IsArchived) return false;
+            var group = exam.ExamGroupId ?? exam.Id;
+            var versions = context.Exams.Where(e => (e.ExamGroupId ?? e.Id) == group);
+            // Shared media must outlive all versions, including archived attempts.
+            if (await versions.AnyAsync(e => e.Id != examId || e.ExamSessions.Any(), cancellationToken))
+            {
+                await versions.ExecuteUpdateAsync(set => set.SetProperty(e => e.IsArchived, true)
+                    .SetProperty(e => e.IsPublished, false), cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return true;
+            }
+
             var utcNow = DateTime.UtcNow;
 
             await context.DocumentUploads
@@ -489,10 +336,6 @@ public class ExamService(
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(upload => upload.GeneratedExamId, (Guid?)null)
                     .SetProperty(upload => upload.UpdatedAt, utcNow), cancellationToken);
-
-            await context.ExamSessions
-                .Where(session => session.ExamId == examId)
-                .ExecuteDeleteAsync(cancellationToken);
 
             await context.QuestionGroups
                 .Where(group => group.Passage != null && group.Passage.Section.ExamId == examId)
@@ -517,6 +360,7 @@ public class ExamService(
 
     public async Task<bool> UpdateStatusAsync(Guid examId, bool isPublished, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         var exam = await context.Exams
             .Include(e => e.ExamSections)
                 .ThenInclude(s => s.ListeningParts)
@@ -544,8 +388,22 @@ public class ExamService(
             }
         }
 
+        if (exam.IsArchived) throw new InvalidOperationException("Hãy khôi phục phiên bản này thành bản nháp trước.");
+        var group = exam.ExamGroupId ?? exam.Id;
+        var siblings = context.Exams.Where(e => (e.ExamGroupId ?? e.Id) == group && e.Id != exam.Id && !e.IsArchived);
+        if (isPublished)
+        {
+            await siblings.Where(e => e.IsPublished).ExecuteUpdateAsync(set => set
+                .SetProperty(e => e.IsArchived, true).SetProperty(e => e.IsPublished, false), cancellationToken);
+            exam.PublishedAt ??= DateTime.UtcNow;
+        }
+        else if (exam.IsPublished && await siblings.AnyAsync(cancellationToken))
+        {
+            exam.IsArchived = true;
+        }
         exam.IsPublished = isPublished;
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
@@ -600,7 +458,10 @@ public class ExamService(
                             sq.Id, sq.Content, sq.CueCardPoints, sq.AudioPromptUrl, sq.OrderIndex
                         )).ToList()
                     )).ToList()
-                )).ToList()
+                )).ToList(),
+                context.Exams.Where(v => (v.ExamGroupId ?? v.Id) == (e.ExamGroupId ?? e.Id)
+                    && !v.IsPublished && !v.IsArchived).Select(v => (Guid?)v.Id).FirstOrDefault(),
+                e.IsArchived, e.VersionNumber
             ))
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -611,7 +472,8 @@ public class ExamService(
     {
         var exam = await context.Exams
             .AsNoTracking()
-            .Where(e => e.IsPublished && e.Id == examId)
+            .Where(e => e.IsPublished && context.Exams.Any(old => old.Id == examId &&
+                (old.ExamGroupId ?? old.Id) == (e.ExamGroupId ?? e.Id)))
             .Include(e => e.ExamSections)
                 .ThenInclude(s => s.ReadingPassages)
                     .ThenInclude(p => p.QuestionGroups)
@@ -633,6 +495,7 @@ public class ExamService(
             return null;
         }
 
+        examId = exam.Id;
         var readingQuestionCount = exam.ExamSections
             .SelectMany(section => section.ReadingPassages)
             .SelectMany(passage => passage.QuestionGroups)
@@ -739,6 +602,8 @@ public class ExamService(
                 CreatedBy = createdBy,
                 CreatedAt = DateTime.UtcNow
             };
+            exam.ExamGroupId = exam.Id;
+            exam.PublishedAt = dto.IsPublished ? DateTime.UtcNow : null;
             context.Exams.Add(exam);
 
             SaveSections(enrichedSections, exam.Id);
@@ -760,7 +625,7 @@ public class ExamService(
         var enrichedSections = await EnrichSectionsAsync(dto.Sections, cancellationToken);
         var objectiveQuestionCount = CalculateObjectiveQuestionCount(enrichedSections);
 
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
 
         try
         {
@@ -785,18 +650,29 @@ public class ExamService(
 
             if (exam is null) return false;
 
-            if (exam.IsPublished)
+            var group = exam.ExamGroupId ?? exam.Id;
+            var versions = await context.Exams.Where(v => (v.ExamGroupId ?? v.Id) == group)
+                .ToListAsync(cancellationToken);
+            if (exam.IsPublished || exam.IsArchived || await context.ExamSessions.AnyAsync(t => t.ExamId == examId, cancellationToken))
             {
-                throw new InvalidOperationException("Đề thi đang ở trạng thái công khai. Vui lòng chuyển đề thi về Bản nháp (tắt công khai) trước khi chỉnh sửa.");
+                if (versions.All(v => v.IsArchived))
+                    throw new InvalidOperationException("Đề thi đã được lưu trữ.");
+                if (versions.Any(v => v.Id != exam.Id && !v.IsArchived && !v.IsPublished))
+                    throw new InvalidOperationException("Đề đã có bản nháp. Vui lòng mở bản nháp mới nhất.");
+                if (!exam.IsPublished) exam.IsArchived = true;
+                exam = new Exam
+                {
+                    Id = Guid.NewGuid(), ExamGroupId = group, PreviousVersionId = exam.Id,
+                    VersionNumber = versions.Max(v => v.VersionNumber) + 1,
+                    CreatedBy = exam.CreatedBy, SourcePdfUrl = exam.SourcePdfUrl
+                };
+                context.Exams.Add(exam);
             }
-
-            var hasActiveSessions = await context.ExamSessions
-                .AsNoTracking()
-                .AnyAsync(s => s.ExamId == examId && (s.Status == null || s.Status == "" || s.Status.ToLower() == "inprogress"), cancellationToken);
-
-            if (hasActiveSessions)
+            else
             {
-                throw new InvalidOperationException("Đề thi đang có học viên làm bài, không thể chỉnh sửa lúc này. Vui lòng đợi học viên hoàn thành phiên thi.");
+                context.QuestionGroups.RemoveRange(exam.ExamSections.SelectMany(section => section.ListeningParts)
+                    .SelectMany(part => part.QuestionGroups));
+                context.ExamSections.RemoveRange(exam.ExamSections);
             }
 
             exam.Title = dto.Title;
@@ -804,21 +680,8 @@ public class ExamService(
             exam.DurationMinutes = dto.DurationMinutes;
             exam.TotalPoints = objectiveQuestionCount;
             exam.ExamType = dto.ExamType;
-            exam.IsPublished = dto.IsPublished;
-
-            var hasSessions = await context.ExamSessions
-                .AsNoTracking()
-                .AnyAsync(s => s.ExamId == examId, cancellationToken);
-
-            if (!hasSessions)
-            {
-                context.ExamSections.RemoveRange(exam.ExamSections);
-                SaveSections(enrichedSections, exam.Id);
-            }
-            else
-            {
-                UpdateExistingSectionsInPlace(exam.ExamSections.ToList(), enrichedSections);
-            }
+            exam.IsPublished = false;
+            SaveSections(enrichedSections, exam.Id);
 
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -1270,126 +1133,6 @@ public class ExamService(
                         IsCorrect = oDto.IsCorrect,
                         OrderIndex = oDto.OrderIndex
                     });
-                }
-            }
-        }
-    }
-
-    private static void UpdateExistingSectionsInPlace(List<ExamSection> existingSections, List<CreateSectionDto> newSections)
-    {
-        foreach (var newSection in newSections)
-        {
-            var existingSection = existingSections.FirstOrDefault(s =>
-                string.Equals(s.SkillType, newSection.SkillType, StringComparison.OrdinalIgnoreCase));
-
-            if (existingSection is null) continue;
-
-            existingSection.Title = newSection.Title;
-            existingSection.OrderIndex = newSection.OrderIndex;
-
-            // Reading
-            if (newSection.ReadingPassages is { Count: > 0 } && existingSection.ReadingPassages is { Count: > 0 })
-            {
-                foreach (var newPassage in newSection.ReadingPassages)
-                {
-                    var existingPassage = existingSection.ReadingPassages.FirstOrDefault(p => p.PassageNumber == newPassage.PassageNumber);
-                    if (existingPassage is null) continue;
-
-                    existingPassage.Title = newPassage.Title;
-                    existingPassage.ParagraphsData = newPassage.ParagraphsData;
-                    existingPassage.AssetsData = newPassage.AssetsData;
-
-                    UpdateQuestionGroupsInPlace(existingPassage.QuestionGroups.ToList(), newPassage.QuestionGroups);
-                }
-            }
-
-            // Listening
-            if (newSection.ListeningParts is { Count: > 0 } && existingSection.ListeningParts is { Count: > 0 })
-            {
-                foreach (var newPart in newSection.ListeningParts)
-                {
-                    var existingPart = existingSection.ListeningParts.FirstOrDefault(p => p.PartNumber == newPart.PartNumber);
-                    if (existingPart is null) continue;
-
-                    existingPart.AudioUrl = newPart.AudioUrl;
-                    existingPart.ContextDescription = newPart.ContextDescription;
-                    existingPart.TranscriptData = newPart.TranscriptData;
-
-                    UpdateQuestionGroupsInPlace(existingPart.QuestionGroups.ToList(), newPart.QuestionGroups);
-                }
-            }
-
-            // Writing
-            if (newSection.WritingTasks is { Count: > 0 } && existingSection.WritingTasks is { Count: > 0 })
-            {
-                foreach (var newTask in newSection.WritingTasks)
-                {
-                    var existingTask = existingSection.WritingTasks.FirstOrDefault(t => t.TaskNumber == newTask.TaskNumber);
-                    if (existingTask is null) continue;
-
-                    existingTask.PromptText = newTask.PromptText;
-                    existingTask.AssetsData = newTask.AssetsData;
-                    existingTask.MinWords = newTask.MinWords;
-                }
-            }
-
-            // Speaking
-            if (newSection.SpeakingParts is { Count: > 0 } && existingSection.SpeakingParts is { Count: > 0 })
-            {
-                foreach (var newPart in newSection.SpeakingParts)
-                {
-                    var existingPart = existingSection.SpeakingParts.FirstOrDefault(p => p.PartNumber == newPart.PartNumber);
-                    if (existingPart is null) continue;
-
-                    existingPart.Description = newPart.Description;
-
-                    if (newPart.Questions is { Count: > 0 } && existingPart.SpeakingQuestions is { Count: > 0 })
-                    {
-                        var existingQuestionsList = existingPart.SpeakingQuestions.OrderBy(q => q.OrderIndex).ToList();
-                        for (var i = 0; i < Math.Min(existingQuestionsList.Count, newPart.Questions.Count); i++)
-                        {
-                            var existingQ = existingQuestionsList[i];
-                            var newQ = newPart.Questions[i];
-                            existingQ.Content = newQ.Content;
-                            existingQ.CueCardPoints = newQ.CueCardPoints;
-                            existingQ.AudioPromptUrl = newQ.AudioPromptUrl;
-                            existingQ.OrderIndex = newQ.OrderIndex;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static void UpdateQuestionGroupsInPlace(List<QuestionGroup> existingGroups, List<CreateQuestionGroupDto> newGroups)
-    {
-        var existingQuestionsByNumber = existingGroups
-            .SelectMany(g => g.Questions)
-            .Where(q => q.QuestionNumber.HasValue)
-            .ToDictionary(q => q.QuestionNumber!.Value);
-
-        foreach (var newGroup in newGroups)
-        {
-            foreach (var newQ in newGroup.Questions)
-            {
-                if (newQ.QuestionNumber.HasValue && existingQuestionsByNumber.TryGetValue(newQ.QuestionNumber.Value, out var existingQ))
-                {
-                    existingQ.Content = newQ.Content;
-                    existingQ.CorrectAnswer = newQ.CorrectAnswer;
-                    existingQ.Explanation = newQ.Explanation;
-                    existingQ.Points = 1;
-
-                    if (newQ.Options is { Count: > 0 } && existingQ.QuestionOptions is { Count: > 0 })
-                    {
-                        var existingOptionsList = existingQ.QuestionOptions.OrderBy(o => o.OrderIndex).ToList();
-                        for (var j = 0; j < Math.Min(existingOptionsList.Count, newQ.Options.Count); j++)
-                        {
-                            existingOptionsList[j].OptionText = newQ.Options[j].OptionText;
-                            existingOptionsList[j].ImageUrl = newQ.Options[j].ImageUrl;
-                            existingOptionsList[j].IsCorrect = newQ.Options[j].IsCorrect;
-                            existingOptionsList[j].OrderIndex = newQ.Options[j].OrderIndex;
-                        }
-                    }
                 }
             }
         }

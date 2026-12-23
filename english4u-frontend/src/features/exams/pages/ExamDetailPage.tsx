@@ -1,4 +1,4 @@
-import { Tag, Empty, Button, FloatButton, Modal, Alert } from 'antd';
+import { Tag, Empty, Button, FloatButton, Alert } from 'antd';
 import { motion } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
@@ -66,21 +66,7 @@ export const ExamDetailPage = () => {
                     type="primary"
                     icon={<EditOutlined />}
                     onClick={() => {
-                        if (exam?.isPublished) {
-                            Modal.warning({
-                                title: 'Không thể chỉnh sửa đề thi đang công khai',
-                                content: (
-                                    <div>
-                                        <p>Đề thi này đang ở trạng thái <strong>Công khai (Xuất bản)</strong>.</p>
-                                        <p>Vui lòng chuyển trạng thái về <strong>Nháp</strong> tại trang Quản lý đề thi trước khi chỉnh sửa để tránh ảnh hưởng đến học viên.</p>
-                                    </div>
-                                ),
-                                okText: 'Đã hiểu',
-                                centered: true,
-                            });
-                            return;
-                        }
-                        navigate(`/admin/exams/edit/${id}`);
+                        navigate(`/admin/exams/edit/${exam?.draftId ?? id}`);
                     }}
                     style={{ fontWeight: 600, borderRadius: '8px', background: '#4f46e5' }}
                 >
@@ -129,7 +115,7 @@ export const ExamDetailPage = () => {
                     ) : null}
                     <span style={{ opacity: 0.9, fontSize: '1rem' }}>⏱ {exam.durationMinutes ?? '—'} phút</span>
                     <span style={{ opacity: 0.9, fontSize: '1rem' }}>{scoreSummaryLabel}</span>
-                    <span style={{ opacity: 0.9, fontSize: '1rem' }}>{exam.isPublished ? '✓ Đã xuất bản' : '✎ Nháp'}</span>
+                    <span style={{ opacity: 0.9, fontSize: '1rem' }}>V{exam.versionNumber} · {exam.isArchived ? 'Đã lưu trữ' : exam.isPublished ? 'Đã xuất bản' : 'Nháp'}</span>
                 </div>
             </div>
 

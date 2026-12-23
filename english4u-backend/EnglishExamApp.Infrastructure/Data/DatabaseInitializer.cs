@@ -10,6 +10,47 @@ namespace EnglishExamApp.Infrastructure.Data;
 
 public static class DatabaseInitializer
 {
+    internal static async Task EnsureExamVersionsAsync(ApplicationDbContext context, bool sqlite)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = sqlite
+                ? "SELECT name FROM pragma_table_info('exams')"
+                : "SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'exams'";
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await using (var reader = await command.ExecuteReaderAsync())
+                while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
+
+            var guid = sqlite ? "TEXT" : "CHAR(36)";
+            foreach (var (name, type) in new Dictionary<string, string>
+            {
+                ["ExamGroupId"] = guid,
+                ["PreviousVersionId"] = guid,
+                ["VersionNumber"] = "INT NOT NULL DEFAULT 1",
+                ["IsArchived"] = "TINYINT NOT NULL DEFAULT 0",
+                ["PublishedAt"] = sqlite ? "TEXT" : "DATETIME(6)"
+            })
+            {
+                if (columns.Contains(name)) continue;
+                command.CommandText = $"ALTER TABLE exams ADD COLUMN {name} {type}";
+                await command.ExecuteNonQueryAsync();
+            }
+            command.CommandText = "UPDATE exams SET ExamGroupId = id WHERE ExamGroupId IS NULL";
+            await command.ExecuteNonQueryAsync();
+            command.CommandText = sqlite
+                ? "SELECT COUNT(*) FROM pragma_index_list('exams') WHERE name='UX_exam_version'"
+                : "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='exams' AND index_name='UX_exam_version'";
+            if (Convert.ToInt32(await command.ExecuteScalarAsync()) == 0)
+            {
+                command.CommandText = "CREATE UNIQUE INDEX UX_exam_version ON exams (ExamGroupId, VersionNumber)";
+                await command.ExecuteNonQueryAsync();
+            }
+        }
+        finally { await context.Database.CloseConnectionAsync(); }
+    }
+
     public static async Task InitializeDatabaseAsync(IServiceProvider serviceProvider)
     {
         using var scope = serviceProvider.CreateScope();
@@ -119,6 +160,8 @@ public static class DatabaseInitializer
         {
             await context.Database.EnsureCreatedAsync();
         }
+
+        await EnsureExamVersionsAsync(context, isSqlite);
 
         if (isSqlite)
         {

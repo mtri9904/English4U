@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NewsTranslation.Tests" />
+    <InternalsVisibleTo Include="ExamVersions.Tests" />
     <ProjectReference Include="..\EnglishExamApp.Application\EnglishExamApp.Application.csproj" />
   </ItemGroup>
 

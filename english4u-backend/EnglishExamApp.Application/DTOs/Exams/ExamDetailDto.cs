@@ -10,7 +10,8 @@ public sealed record ExamDetailDto(
     bool IsPublished,
     Guid? CreatedBy,
     DateTime CreatedAt,
-    IReadOnlyList<SectionDetailDto> Sections);
+    IReadOnlyList<SectionDetailDto> Sections,
+    Guid? DraftId, bool IsArchived, int VersionNumber);
 
 public sealed record SectionDetailDto(
     Guid Id,

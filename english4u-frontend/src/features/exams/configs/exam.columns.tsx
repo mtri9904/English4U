@@ -19,6 +19,7 @@ const iconButtonStyle = {
 
 export interface CreateExamColumnsOptions {
     onView: (id: string) => void;
+    onHistory: (id: string) => void;
     onEdit: (id: string) => void;
     onDelete: (exam: ExamDto) => void;
     onToggleStatus: (id: string, isPublished: boolean) => void;
@@ -28,6 +29,7 @@ export interface CreateExamColumnsOptions {
 
 export const createExamColumns = ({
     onView,
+    onHistory,
     onEdit,
     onDelete,
     onToggleStatus,
@@ -117,13 +119,19 @@ export const createExamColumns = ({
         key: 'isPublished',
         width: 195,
         render: (published: boolean, record: ExamDto) => (
-            <Switch
-                checked={published}
-                checkedChildren="Xuất bản"
-                unCheckedChildren="Nháp"
-                onChange={(checked) => onToggleStatus(record.id, checked)}
-                loading={isStatusUpdating(record.id)}
-            />
+            <Space direction="vertical" size={2}>
+                <Switch
+                    checked={published}
+                    checkedChildren="Xuất bản"
+                    unCheckedChildren="Nháp"
+                    onChange={(checked) => onToggleStatus(record.id, checked)}
+                    loading={isStatusUpdating(record.id)}
+                />
+                <Button type="link" size="small" onClick={() => onHistory(record.id)}>
+                    Lịch sử V{record.versionNumber ?? 1}
+                    {record.isPublished && record.versions?.some(v => !v.isArchived && !v.isPublished) && ' · Có nháp'}
+                </Button>
+            </Space>
         ),
     },
     {
@@ -150,13 +158,13 @@ export const createExamColumns = ({
                         style={{ ...iconButtonStyle, color: '#0ea5e9' }}
                     />
                 </Tooltip>
-                <Tooltip title={record.isPublished ? 'Vui lòng tắt xuất bản để chỉnh sửa' : 'Chỉnh sửa'}>
+                <Tooltip title={record.isPublished ? 'Chỉnh sửa bản nháp' : 'Chỉnh sửa'}>
                     <Button
                         icon={<EditOutlined />}
                         onClick={() => onEdit(record.id)}
                         style={{
                             ...iconButtonStyle,
-                            color: record.isPublished ? '#94a3b8' : '#f59e0b',
+                            color: '#b45309',
                         }}
                     />
                 </Tooltip>

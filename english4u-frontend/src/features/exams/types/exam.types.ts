@@ -1,4 +1,21 @@
+export interface ExamVersion {
+    id: string;
+    title: string;
+    versionNumber: number;
+    isArchived: boolean;
+    isPublished: boolean;
+    attempts: number;
+    activeAttempts: number;
+    createdAt: string;
+    publishedAt?: string;
+    previousVersionId?: string;
+}
+
 export interface ExamDto {
+    versionNumber?: number;
+    draftId?: string;
+    isArchived?: boolean;
+    versions?: ExamVersion[];
     id: string;
     title: string;
     description: string | null;

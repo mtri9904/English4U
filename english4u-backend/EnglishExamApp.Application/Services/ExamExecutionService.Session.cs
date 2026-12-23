@@ -18,11 +18,14 @@ public sealed partial class ExamExecutionService
         bool forceNewAttempt = false,
         CancellationToken cancellationToken = default)
     {
-        using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-start:{userId}:{examId}", cancellationToken);
-
+        // Resolve retakes before locking so old links and current links share one lock.
+        var groupId = await context.Exams.Where(e => e.Id == examId)
+            .Select(e => e.ExamGroupId ?? e.Id).SingleOrDefaultAsync(cancellationToken);
+        using var startLock = await KeyedConcurrencyLock.AcquireAsync($"session-start:{userId}:{groupId}", cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         var exam = await context.Exams
             .AsNoTracking()
-            .Where(item => item.Id == examId && item.IsPublished)
+            .Where(item => (item.ExamGroupId ?? item.Id) == groupId && item.IsPublished)
             .Select(item => new
             {
                 item.Id,
@@ -35,6 +38,7 @@ public sealed partial class ExamExecutionService
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException("Practice exam not found.");
 
+        examId = exam.Id;
         var existingSession = await context.ExamSessions
             .Where(item => item.UserId == userId && item.ExamId == examId)
             .OrderByDescending(item => item.StartedAt)
@@ -82,6 +86,7 @@ public sealed partial class ExamExecutionService
 
         context.ExamSessions.Add(session);
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new PracticeSessionStartDto(
             session.Id,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, FloatButton, Input, InputNumber, Modal, Select, Tag, message } from 'antd';
+import { Alert, Button, Card, FloatButton, Input, InputNumber, Select, Tag, message } from 'antd';
 import {
     ArrowLeftOutlined,
     SaveOutlined,
@@ -125,7 +125,7 @@ export const ExamEditorPage = () => {
                 durationMinutes: initialData.durationMinutes || 60,
                 totalPoints: initialData.totalPoints || 0,
                 examType: initialData.examType || 'IELTS',
-                isPublished: initialData.isPublished,
+                isPublished: false,
                 sections: [{ ...firstSection, orderIndex: 0 }],
             };
             setForm(loadedForm);
@@ -196,16 +196,6 @@ export const ExamEditorPage = () => {
     const handleSubmit = async () => {
         if (!form.title.trim()) {
             message.warning('Vui lòng nhập tên đề thi!');
-            return;
-        }
-
-        if (isEdit && initialData?.isPublished) {
-            Modal.warning({
-                title: 'Không thể chỉnh sửa đề thi đang công khai',
-                content: 'Đề thi này đang ở trạng thái Công khai. Vui lòng chuyển đề thi về Bản nháp tại trang Quản lý trước khi chỉnh sửa.',
-                okText: 'Đã hiểu',
-                centered: true,
-            });
             return;
         }
 
@@ -286,7 +276,7 @@ export const ExamEditorPage = () => {
         const submitData: CreateExamDto = {
             ...form,
             totalPoints: countObjectiveQuestions(normalizedSections),
-            sections: normalizedSections,
+            sections: [...normalizedSections, ...((initialData?.sections ?? []).slice(1) as CreateSectionDto[])],
         };
         const limitErrors = validateExamStructureLimits(submitData);
         if (limitErrors.length > 0) {
@@ -297,7 +287,7 @@ export const ExamEditorPage = () => {
         try {
             if (isEdit && id) {
                 await updateMutation.mutateAsync({ id, data: submitData });
-                message.success('Cập nhật đề thi thành công!');
+                message.success('Đã lưu bản nháp. Bạn có thể xuất bản trong danh sách đề thi.');
             } else {
                 await createMutation.mutateAsync(submitData);
                 message.success('Tạo đề thi thành công!');
@@ -415,12 +405,12 @@ export const ExamEditorPage = () => {
 
     return (
         <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto', background: '#f8fafc', minHeight: '100vh' }}>
-            {isEdit && initialData?.isPublished && (
+            {isEdit && (initialData?.isPublished || initialData?.isArchived) && (
                 <Alert
                     type="warning"
                     showIcon
-                    message="Đề thi đang ở trạng thái Công khai"
-                    description="Đề thi này đang được công khai cho học viên. Để tránh ảnh hưởng đến các phiên thi đang diễn ra, bạn cần chuyển đề thi về trạng thái Nháp (tắt công khai) tại trang Quản lý trước khi lưu chỉnh sửa."
+                    message="Chỉnh sửa trên bản nháp"
+                    description="Khi lưu, hệ thống tạo bản nháp mới. Các lượt thi hiện có vẫn giữ nguyên nội dung."
                     style={{ marginBottom: 16 }}
                 />
             )}

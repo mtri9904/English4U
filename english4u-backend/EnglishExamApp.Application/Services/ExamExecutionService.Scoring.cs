@@ -605,13 +605,15 @@ public sealed partial class ExamExecutionService
             .FirstOrDefaultAsync(item => item.Id == session.UserId, cancellationToken)
             ?? throw new InvalidOperationException("User not found.");
 
+        var groupId = await context.Exams.Where(e => e.Id == session.ExamId)
+            .Select(e => e.ExamGroupId ?? e.Id).SingleAsync(cancellationToken);
         var hasPriorCompletedAttempt = await context.ExamSessions
             .AsNoTracking()
             .AnyAsync(
                 item =>
                     item.Id != session.Id
                     && item.UserId == session.UserId
-                    && item.ExamId == session.ExamId
+                    && (item.Exam.ExamGroupId ?? item.ExamId) == groupId
                     && (item.Status == "Completed" || item.Status == "Scored"),
                 cancellationToken);
 

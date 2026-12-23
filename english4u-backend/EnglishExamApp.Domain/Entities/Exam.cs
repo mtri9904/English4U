@@ -3,6 +3,11 @@ namespace EnglishExamApp.Domain.Entities;
 public class Exam
 {
     public Guid Id { get; set; }
+    public Guid? ExamGroupId { get; set; }
+    public Guid? PreviousVersionId { get; set; }
+    public int VersionNumber { get; set; } = 1;
+    public bool IsArchived { get; set; }
+    public DateTime? PublishedAt { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public int? DurationMinutes { get; set; }

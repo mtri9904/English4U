@@ -1,3 +1,4 @@
+import { ExamVersionDrawer } from '../components/management/ExamVersionDrawer';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Card, Empty, Modal, Table, message } from 'antd';
@@ -245,30 +246,18 @@ export const ExamManagement = () => {
         );
     };
 
+    const [historyId, setHistoryId] = useState<string>();
+    const history = exams.find(e => e.id === historyId);
     const handleEdit = useCallback((id: string) => {
-        const targetExam = exams.find((e) => e.id === id);
-        if (targetExam?.isPublished) {
-            Modal.warning({
-                title: 'Không thể chỉnh sửa đề thi đang công khai',
-                content: (
-                    <div>
-                        <p>Đề thi này đang ở trạng thái <strong>Công khai (Xuất bản)</strong>.</p>
-                        <p>Vui lòng tắt công khai (chuyển sang trạng thái <strong>Nháp</strong>) trước khi chỉnh sửa để tránh ảnh hưởng đến học viên.</p>
-                    </div>
-                ),
-                okText: 'Đã hiểu',
-                centered: true,
-            });
-            return;
-        }
-        navigate(`/admin/exams/edit/${id}`);
+        const existing = exams.find(e => e.id === id)?.versions?.find(v => !v.isArchived && !v.isPublished);
+        navigate(`/admin/exams/edit/${existing?.id ?? id}`);
     }, [exams, navigate]);
 
     const handleToggleStatus = useCallback((id: string, isPublished: boolean) => {
         updateStatusMutation.mutate(
             { id, isPublished },
             {
-                onSuccess: () => message.success(isPublished ? 'Đã công khai đề thi.' : 'Đã chuyển đề thi về bản nháp.'),
+                onSuccess: () => message.success(isPublished ? 'Đã công khai đề thi.' : 'Đã ngừng công khai đề thi.'),
                 onError: (error: any) => {
                     const msg = error?.response?.data?.message || 'Cập nhật trạng thái thất bại.';
                     message.error(msg);
@@ -283,7 +272,7 @@ export const ExamManagement = () => {
             icon: <ExclamationCircleFilled />,
             content: (
                 <span>
-                    Bạn có chắc muốn xóa <strong>{exam.title}</strong>? Hành động này không thể hoàn tác.
+                    Gỡ <strong>{exam.title}</strong> khỏi kho đề? Đề có lượt thi hoặc nhiều phiên bản sẽ được lưu trữ cùng toàn bộ lịch sử. Đề còn lại sẽ bị xóa vĩnh viễn.
                 </span>
             ),
             okText: 'Xóa',
@@ -293,7 +282,7 @@ export const ExamManagement = () => {
             onOk: async () => {
                 try {
                     await deleteMutation.mutateAsync(exam.id);
-                    message.success('Đã xóa đề thi thành công.');
+                    message.success('Đã gỡ đề khỏi kho.');
                 } catch (error: any) {
                     const apiMessage =
                         error?.response?.data?.message ||
@@ -315,6 +304,7 @@ export const ExamManagement = () => {
         () =>
             createExamColumns({
                 onView: (id) => navigate(`/admin/exams/${id}`),
+                onHistory: setHistoryId,
                 onEdit: handleEdit,
                 onDelete: handleDelete,
                 onToggleStatus: handleToggleStatus,
@@ -328,6 +318,14 @@ export const ExamManagement = () => {
 
     return (
         <>
+            <ExamVersionDrawer
+                history={history}
+                publishing={updateStatusMutation.isPending}
+                onClose={() => setHistoryId(undefined)}
+                onEdit={handleEdit}
+                onView={id => navigate(`/admin/exams/${id}`)}
+                onPublish={id => handleToggleStatus(id, true)}
+            />
             <motion.div
                 variants={containerVariants}
                 initial="hidden"
