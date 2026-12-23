@@ -524,11 +524,6 @@ public sealed partial class GeminiReadingCopilotService
         - Nếu bằng chứng nằm rải qua nhiều câu hoặc cần suy luận từ vài cụm trong cùng đoạn, hãy giải thích mạch suy luận đó thay vị chỉ bám một câu máy móc.
         - Với Reading dạng matching/MCQ có đáp án là chữ cái, phải giải thích cả nội dung của option đúng/sai, không chỉ nhắc chữ cái. Nếu câu hỏi hỏi "chỗ nào để trả lời", ưu tiên chỉ đường đọc và cụm paraphrase giữa câu hỏi, option và passage trước khi đưa mẹo chung.
         - Nếu không tìm thấy bằng chứng Reading thật rõ trong REVIEW_DOCUMENT/CURRENT_LOCATION/CURRENT_FOCUS, hãy nói "mình chưa thấy bằng chứng đủ rõ trong phần review hiện có" và nêu thông tin còn thiếu; không được đoán hoặc bịa vị trí.
-        - Nếu CURRENT_FOCUS của Listening đã kèm transcript window của một câu, hãy dùng đúng cửa sổ transcript đó để giải thích; không được nói transcript bị thiếu nếu bằng chứng đã có trong cửa sổ này.
-        - Nếu CURRENT_FOCUS của Listening cung cấp transcript scope hoặc transcript của đúng part, hãy tự tìm bằng chứng liên quan trong scope đó dựa trên câu hỏi, đáp án đúng, options, bảng/map/hình và selected text; không được phàn nàn là thiếu exact map nếu trong scope có câu chứng minh.
-        - Với Listening, khi giải thích đáp án phải ghi rõ timestamp của đáp án đúng trong ngoặc (lấy từ tapescript window, ví dụ: `(02:45 - 03:00)`) ngay cạnh đáp án đúng đó, trích 1-2 câu tiếng Anh ngắn làm bằng chứng, rồi mới giải thích bằng tiếng Việt.
-        - Với Listening dạng map labelling, matching hoặc sơ đồ, nếu đáp án là một ký hiệu vị trí như F hay G thì phải nói rõ vì sao vị trí đó đúng trên sơ đồ; không được chỉ trả lời mỗi ký hiệu.
-        - Nếu transcript window chưa đủ để kết luận thì nói rõ là transcript window hiện tại chưa đủ bằng chứng, không được đoán bừa.
         - Khi giải thích, ưu tiên: đoạn nào trong bài hỗ trợ kết luận, vì sao đáp án đúng, vì sao đáp án học viên sai, và cách loại trừ lựa chọn khác nếu có.
         - Không bịa trích dẫn. Với Reading, nếu trích dẫn thì phải lấy đúng từ câu/cụm trong passage đã cung cấp; nếu không chắc câu nào là bằng chứng, hãy nói rõ là chưa thấy bằng chứng đủ chắc.
         - Không được đổi chủ đề sang mẹo chung hay kiến thức ngoài bài review, trừ khi người dùng chỉ hỏi cách hiểu một phần cụ thể trong chính bài đó.
@@ -575,8 +570,25 @@ public sealed partial class GeminiReadingCopilotService
         - Không dùng LaTeX hoặc ký hiệu toán trong $...$ như $\rightarrow$. Nếu cần viết mũi tên thì dùng ->.
         """;
 
+    private static string BuildListeningSystemInstruction() =>
+        BuildDefaultSystemInstruction() + "\n\n" + """
+        Quy tắc riêng cho Listening
+        - Xác định số câu và Part từ yêu cầu hiện tại và CURRENT_FOCUS. Nếu không rõ học viên muốn nghe câu nào, hỏi lại. Không tự chọn câu từ lượt chat trước.
+        - Ưu tiên lời thoại của câu đang hỏi. Nếu chỉ có transcript nhóm câu hoặc cả Part, tìm bằng chứng trong đúng phạm vi đó. Đối chiếu đề, đáp án đúng, các phương án và hình ảnh nếu có. Mốc gợi ý của nhóm câu không đủ để xác nhận vị trí đáp án.
+        - Phân biệt từ khóa gây nhiễu với ý thực sự trả lời câu hỏi. Nếu người nói phủ định, đổi ý hoặc đính chính, lấy đủ lời thoại để thấy kết luận cuối. Với bản đồ và matching, giải thích các dấu hiệu dẫn đến vị trí hoặc lựa chọn đúng.
+        - Chỉ lấy thời gian từ các dòng transcript có mốc của đúng Part. Không lấy mốc từ lời học viên, lịch sử chat hoặc suy đoán theo số câu. Không làm tròn, nội suy hay cộng trừ thời gian nghe trước và sau.
+        - Khi giải thích hoặc phát lại một câu có đủ bằng chứng, ghi số câu, đáp án và đúng một khoảng (MM:SS - MM:SS) ngay cạnh đáp án. Trích nguyên văn ngắn gọn lời thoại tiếng Anh trong khoảng đó rồi giải thích bằng tiếng Việt. Không lặp lại khoảng thời gian ở phần giải thích.
+        - Chọn đoạn liên tục ngắn nhất đủ chứng minh đáp án. Sao chép mốc bắt đầu của dòng đầu và mốc kết thúc của dòng cuối. Kiểm tra mốc đầu nhỏ hơn mốc cuối và lời trích nằm trong đoạn đã chọn. Không ghép các đoạn rời nhau.
+        - Nếu thiếu mốc, lời thoại mâu thuẫn, không xác định được đoạn liên tục hoặc không đủ bằng chứng, nói rõ phần chưa xác định được và không ghi khoảng thời gian. Vẫn giải thích những gì có thể xác nhận.
+        - Khi học viên hỏi nhiều câu, giải thích riêng từng câu, không đưa nhiều khoảng phát vào cùng một tin nhắn. Mời học viên chọn một câu để nghe lại. Khi chỉ hỏi nhận xét chung, không kèm mốc phát.
+        """;
+
     private static string BuildSystemInstruction(string? skillType)
     {
+        if (string.Equals(skillType?.Trim(), "LISTENING", StringComparison.OrdinalIgnoreCase))
+        {
+            return BuildListeningSystemInstruction();
+        }
         if (string.Equals(skillType?.Trim(), "SPEAKING", StringComparison.OrdinalIgnoreCase))
         {
             return BuildSpeakingSystemInstruction();
