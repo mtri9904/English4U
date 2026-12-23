@@ -1,117 +1,43 @@
 import type { ColumnsType } from 'antd/es/table';
-import { Space, Typography, Tag } from 'antd';
-import { getFeatureIcon, getCategoryTagColor } from '../constants/aiSettings.constants';
+import { Tag } from 'antd';
 import type { GeminiModelDto, AiFeatureConfigDto } from '../types/aiSettings.types';
+import { formatLimit } from '../utils/formatLimit';
 
-const { Text } = Typography;
-
-const getSortValue = (v: number | null | undefined): number => {
-    if (v === -1) return Number.MAX_SAFE_INTEGER;
-    return v ?? -Infinity;
-};
-
-export const createAiCatalogColumns = (features: AiFeatureConfigDto[]): ColumnsType<GeminiModelDto> => [
-    {
-        title: 'Model',
-        key: 'model',
-        width: 250,
-        render: (_, record: GeminiModelDto) => (
-            <Space direction="vertical" size={2}>
-                <Text strong style={{ fontSize: 14 }}>
-                    {record.displayName}
-                </Text>
-                <Text type="secondary" code style={{ fontSize: 12 }}>
-                    {record.id}
-                </Text>
-            </Space>
-        ),
-    },
-    {
-        title: 'Phân loại (Category)',
-        dataIndex: 'category',
-        key: 'category',
-        width: 170,
-        render: (cat?: string) => {
-            const category = cat || 'Text-out models';
-            const color = getCategoryTagColor(category);
-            return <Tag color={color}>{category}</Tag>;
+export function createAiCatalogColumns(features: AiFeatureConfigDto[]): ColumnsType<GeminiModelDto> {
+    const labels = new Map(features.map(f => [f.key, f.name]));
+    return [
+        {
+            title: 'Model', key: 'model', width: '27%',
+            render: (_, model) => <div className="[overflow-wrap:anywhere]">
+                <strong>{model.displayName || model.id}</strong>
+                <small className="mt-1 block text-[13px] text-slate-600">{model.id}</small>
+                {model.category && <Tag className="mt-1">{model.category}</Tag>}
+            </div>,
         },
-    },
-    {
-        title: 'RPM (Req/phút)',
-        dataIndex: 'rpm',
-        key: 'rpm',
-        width: 140,
-        sorter: (a: GeminiModelDto, b: GeminiModelDto) => getSortValue(a.rpm) - getSortValue(b.rpm),
-        render: (val: number | null | undefined) => {
-            if (val == null) return <Text type="secondary">-</Text>;
-            if (val === -1) return <Tag color="purple">Unlimited</Tag>;
-            const color = val >= 6000 ? 'green' : val >= 1000 ? 'cyan' : 'orange';
-            return <Tag color={color}>{val.toLocaleString()}</Tag>;
+        ...(['rpm', 'tpm', 'rpd'] as const).map(key => ({
+            title: key.toUpperCase(), key, width: '12%',
+            render: (_: unknown, model: GeminiModelDto) => <div className="tabular-nums">
+                <span className="text-xs text-slate-600 @[900px]:hidden">{key.toUpperCase()}<br /></span>
+                <strong>{formatLimit(model[key])}</strong>
+            </div>,
+        })),
+        {
+            title: 'Token tối đa', key: 'tokens', width: '14%',
+            render: (_, model) => <div className="text-[13px] tabular-nums">
+                Vào · {formatLimit(model.inputTokenLimit)}<br />Ra · {formatLimit(model.outputTokenLimit)}
+            </div>,
         },
-    },
-    {
-        title: 'TPM (Tokens/phút)',
-        dataIndex: 'tpm',
-        key: 'tpm',
-        width: 140,
-        sorter: (a: GeminiModelDto, b: GeminiModelDto) => getSortValue(a.tpm) - getSortValue(b.tpm),
-        render: (val: number | null | undefined) => {
-            if (val == null) return <Text type="secondary">-</Text>;
-            if (val === -1) return <Tag color="purple">Unlimited</Tag>;
-            if (val >= 1000000) return <Text strong>{(val / 1000000).toLocaleString()}M</Text>;
-            return <Text strong>{(val / 1000).toLocaleString()}k</Text>;
+        {
+            title: 'Tính năng sử dụng', key: 'features',
+            render: (_, model) => {
+                const primary = model.activeFeatures ?? [];
+                const fallback = model.fallbackFeatures ?? [];
+                if (!primary.length && !fallback.length) return <span className="text-slate-500">Chưa sử dụng</span>;
+                return <div className="grid gap-1 text-[13px]">
+                    {primary.map(key => <span key={key}><b className="text-blue-700">Chính</b> · {labels.get(key) ?? key}</span>)}
+                    {fallback.map(key => <span key={key}><b className="text-slate-600">Dự phòng</b> · {labels.get(key) ?? key}</span>)}
+                </div>;
+            },
         },
-    },
-    {
-        title: 'RPD (Req/ngày)',
-        dataIndex: 'rpd',
-        key: 'rpd',
-        width: 140,
-        sorter: (a: GeminiModelDto, b: GeminiModelDto) => getSortValue(a.rpd) - getSortValue(b.rpd),
-        render: (val: number | null | undefined) => {
-            if (val == null) return <Text type="secondary">-</Text>;
-            if (val === -1) return <Tag color="purple">Unlimited</Tag>;
-            return <Text>{val.toLocaleString()}</Text>;
-        },
-    },
-    {
-        title: 'Tính năng đang dùng',
-        key: 'activeFeatures',
-        width: 200,
-        render: (_, record: GeminiModelDto) => {
-            const assigned = record.activeFeatures || [];
-            const backups = record.fallbackFeatures ?? [];
-            if (!assigned.length && !backups.length) return <Text type="secondary">-</Text>;
-            return (
-                <Space size={[4, 6]} wrap>
-                    {[...assigned, ...backups].map((key: string) => {
-                        const feat = features.find((f: AiFeatureConfigDto) => f.key === key);
-                        return (
-                            <Tag key={key} color={backups.includes(key) ? 'default' : 'blue'} icon={getFeatureIcon(key)}>
-                                {backups.includes(key) && 'Dự phòng · '}
-                                {feat ? feat.name.split('(')[0].trim() : key}
-                            </Tag>
-                        );
-                    })}
-                </Space>
-            );
-        },
-    },
-    {
-        title: 'Token Giới hạn',
-        key: 'tokens',
-        width: 160,
-        render: (_, record: GeminiModelDto) => (
-            <Space direction="vertical" size={2}>
-                <Text style={{ fontSize: 12 }}>
-                    In: <b>{(record.inputTokenLimit ?? 0).toLocaleString()}</b>
-                </Text>
-                <Text style={{ fontSize: 12 }}>
-                    Out: <b>{(record.outputTokenLimit ?? 0).toLocaleString()}</b>
-                </Text>
-            </Space>
-        ),
-    },
-];
-
+    ];
+}

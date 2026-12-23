@@ -35,7 +35,8 @@ export const useUpdateAiFeaturesMutation = () => {
     return useMutation({
         mutationFn: (payload: AiFeaturesConfigurationUpdateDto) =>
             aiSettingsService.updateFeaturesConfig(payload),
-        onSuccess: () => {
+        onSuccess: (updated) => {
+            if (updated?.features) queryClient.setQueryData(['admin-ai-features-config'], updated);
             message.success('Cập nhật cấu hình AI Model thành công! Cấu hình đã được áp dụng tức thì.');
             queryClient.invalidateQueries({ queryKey: ['admin-ai-features-config'] });
             queryClient.invalidateQueries({ queryKey: ['admin-ai-models'] });

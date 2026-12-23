@@ -1,22 +1,9 @@
+import { formatLimit } from '../../utils/formatLimit';
 import React from 'react';
-import { Card, Space, Typography, Tag, Select, Tooltip } from 'antd';
-import {
-    CrownOutlined,
-    SafetyCertificateOutlined,
-    CheckCircleOutlined,
-    RightOutlined,
-    BulbOutlined,
-    ThunderboltOutlined,
-    InfoCircleOutlined,
-} from '@ant-design/icons';
-import {
-    getFeatureIcon,
-    getFeatureMeta,
-    getCategoryTagColor,
-} from '../../constants/aiSettings.constants';
+import { Button, Select, Tag } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined, CloseOutlined } from '@ant-design/icons';
+import { getFeatureMeta, getFeatureIcon } from '../../constants/aiSettings.constants';
 import type { AiFeatureConfigDto, GeminiModelDto } from '../../types/aiSettings.types';
-
-const { Text, Paragraph } = Typography;
 
 const reviewStatuses: Record<string, string> = {
     ok: 'Hợp lệ',
@@ -27,10 +14,12 @@ const reviewStatuses: Record<string, string> = {
 
 export interface ModelSelectOption {
     value: string;
-    label: React.ReactNode;
+    label: string;
+    displayName: string;
 }
 
 export interface AiFeatureCardProps {
+    disabled: boolean;
     feature: AiFeatureConfigDto;
     primaryModel: string;
     fallbackModels: string[];
@@ -41,7 +30,7 @@ export interface AiFeatureCardProps {
 }
 
 export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
-    feature,
+    disabled, feature,
     primaryModel,
     fallbackModels,
     modelLookup,
@@ -52,313 +41,73 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
     const meta = getFeatureMeta(feature.key);
     const activeModelMeta = modelLookup.get(primaryModel.toLowerCase());
 
-    const formatLimit = (val?: number | null) => {
-        if (!val || val <= 0) return 'N/A';
-        return val >= 1000 ? `${(val / 1000).toLocaleString()}k` : val.toLocaleString();
+    const picker = {
+        showSearch: true,
+        disabled,
+        style: { width: '100%' },
+        filterOption: (input: string, option?: ModelSelectOption) =>
+            [option?.value, option?.displayName].join(' ').toLowerCase().includes(input.trim().toLowerCase()),
+        notFoundContent: 'Không tìm thấy model',
+        optionRender: ({ data }: { data: ModelSelectOption }) => {
+            const model = modelLookup.get(data.value.toLowerCase());
+            return <div className="whitespace-normal [overflow-wrap:anywhere]">
+                <strong>{data.displayName}</strong>
+                <div className="text-[13px] text-slate-600">{data.value} · {formatLimit(model?.rpm)} RPM · {formatLimit(model?.tpm)} TPM</div>
+            </div>;
+        },
+        virtual: false,
     };
-
-    return (
-        <Card
-            hoverable
-            style={{
-                height: '100%',
-                borderRadius: 14,
-                border: '1px solid #e8e8e8',
-                display: 'flex',
-                flexDirection: 'column',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
-                overflow: 'hidden',
-                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-            }}
-            styles={{
-                header: {
-                    padding: '16px 20px',
-                    borderBottom: '1px solid #f0f0f0',
-                    background: `linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(250, 250, 250, 0.6) 100%)`,
-                    borderTop: `4px solid ${meta.accentColor}`,
-                },
-                body: {
-                    padding: '18px 20px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flex: 1,
-                },
-            }}
-            title={
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-                    <div
-                        style={{
-                            width: 44,
-                            height: 44,
-                            minWidth: 44,
-                            borderRadius: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            background: `linear-gradient(135deg, ${meta.accentColor}18, ${meta.accentColor}08)`,
-                            border: `1px solid ${meta.accentColor}30`,
-                            fontSize: 22,
-                            boxShadow: `0 2px 6px ${meta.accentColor}15`,
-                        }}
-                    >
-                        {getFeatureIcon(feature.key)}
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: 2 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <Text strong style={{ fontSize: 15, color: '#1f1f1f' }}>
-                                {feature.name}
-                            </Text>
-                            <Tag
-                                color={meta.tagColor}
-                                style={{
-                                    margin: 0,
-                                    fontSize: 11,
-                                    fontWeight: 500,
-                                    borderRadius: 6,
-                                    padding: '0 7px',
-                                }}
-                            >
-                                {meta.tag}
-                            </Tag>
-                        </div>
-                        <Text type="secondary" style={{ fontSize: 12, fontFamily: 'monospace' }}>
-                            {feature.key}
-                        </Text>
-                    </div>
+    const move = (index: number, offset: number) => {
+        const next = [...fallbackModels];
+        next.splice(index + offset, 0, ...next.splice(index, 1));
+        onFallbacksChange(next);
+    };
+    return <article className="min-w-0 [overflow-wrap:anywhere]">
+        <header className="flex items-start gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-xl text-blue-700">{getFeatureIcon(feature.key)}</span>
+            <div><h2 className="text-xl font-bold tracking-tight">{feature.name}</h2>
+                <p className="mt-1 text-slate-600">{feature.description}</p></div>
+        </header>
+        <section className="my-5 border-y border-slate-200 py-5">
+            <label htmlFor="primary-model" className="mb-2 block font-bold">Model chính</label>
+            <Select<string, ModelSelectOption> {...picker} id="primary-model" size="large" value={primaryModel || undefined}
+                placeholder="Chọn model chính" options={modelSelectOptions} onChange={onPrimaryChange} />
+            {activeModelMeta ? <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#f3f7fe] p-3">
+                {(['rpm','tpm','rpd'] as const).map(key => <div key={key}>
+                    <dt className="text-xs font-medium text-slate-600">{key.toUpperCase()}</dt>
+                    <dd className="mt-1 text-base font-bold tabular-nums">{formatLimit(activeModelMeta[key])}</dd>
+                </div>)}
+            </dl> : primaryModel && <p className="mt-2 text-amber-800">Model này chưa có trong danh mục hiện tại.</p>}
+            {activeModelMeta && <p className="mt-2 text-[13px] text-slate-600">
+                {activeModelMeta.category && activeModelMeta.category + ' · '}Token đầu vào {formatLimit(activeModelMeta.inputTokenLimit)} · Đầu ra {formatLimit(activeModelMeta.outputTokenLimit)}
+            </p>}
+            <p className="mt-2 text-[13px] text-slate-600">{meta.recommended}</p>
+        </section>
+        <h3 className="font-bold">Thứ tự dự phòng</h3>
+        <p className="mb-3 mt-1 text-slate-600">Khi cần chuyển model, hệ thống thử lần lượt từ trên xuống.</p>
+        <ol className="divide-y divide-slate-100">
+            {fallbackModels.map((model, index) => <li key={model} className="flex items-center gap-2 py-2">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{index + 1}</span>
+                <span className="min-w-0 flex-1 font-medium">{model}</span>
+                <div className="flex">
+                    <Button type="text" aria-label={'Đưa lên ' + model} disabled={disabled || !index} icon={<ArrowUpOutlined />} onClick={() => move(index, -1)} />
+                    <Button type="text" aria-label={'Đưa xuống ' + model} disabled={disabled || index === fallbackModels.length - 1} icon={<ArrowDownOutlined />} onClick={() => move(index, 1)} />
+                    <Button type="text" danger aria-label={'Bỏ ' + model} disabled={disabled} icon={<CloseOutlined />}
+                        onClick={() => onFallbacksChange(fallbackModels.filter(id => id !== model))} />
                 </div>
-            }
-            extra={
-                activeModelMeta ? (
-                    <Tooltip title={`Model đang hoạt động: ${activeModelMeta.displayName} (${activeModelMeta.category || 'Multi-modal'})`}>
-                        <Tag
-                            color="success"
-                            icon={<CheckCircleOutlined />}
-                            style={{
-                                margin: 0,
-                                borderRadius: 8,
-                                padding: '3px 9px',
-                                fontWeight: 500,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                            }}
-                        >
-                            {activeModelMeta.rpm === -1
-                                ? 'Unlimited RPM'
-                                : activeModelMeta.rpm
-                                ? `${activeModelMeta.rpm.toLocaleString()} RPM`
-                                : 'Đang kích hoạt'}
-                        </Tag>
-                    </Tooltip>
-                ) : (
-                    <Tag color="default" style={{ margin: 0, borderRadius: 8 }}>
-                        Đang cấu hình
-                    </Tag>
-                )
-            }
-        >
-            {/* Description */}
-            <Paragraph
-                type="secondary"
-                style={{
-                    fontSize: 13,
-                    lineHeight: 1.55,
-                    marginBottom: 12,
-                    minHeight: 40,
-                }}
-            >
-                {feature.description}
-            </Paragraph>
-
-            {feature.reviewUsageToday && (
-                <section style={{ marginBottom: 16, fontSize: 13 }}>
-                    <Text strong>Lượt rà soát hôm nay (UTC+7)</Text>
-                    {feature.reviewUsageToday.length === 0 && <div>Chưa có lượt gọi nào hoàn tất.</div>}
-                    {feature.reviewUsageToday.map(row => (
-                        <div key={row.model} style={{ borderTop: '1px solid #e2e8f0', marginTop: 6, paddingTop: 6 }}>
-                            <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{row.model}</div>
-                            <span>{row.succeeded}/{row.attempts} lượt hợp lệ · Lần gần nhất </span>
-                            <Text type={row.lastStatus === 'ok' ? 'success' : 'danger'}>
-                                {reviewStatuses[row.lastStatus] ?? row.lastStatus}
-                            </Text>
-                        </div>
-                    ))}
-                </section>
-            )}
-
-            {/* AI Recommendation Pill */}
-            <div
-                style={{
-                    padding: '8px 12px',
-                    background: '#fcf8e3',
-                    border: '1px solid #ffe58f',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    color: '#873800',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    marginBottom: 18,
-                    lineHeight: 1.45,
-                }}
-            >
-                <BulbOutlined style={{ color: '#d48806', marginTop: 2, flexShrink: 0 }} />
-                <span>{meta.recommended}</span>
-            </div>
-
-            {/* Configuration Selectors */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
-                {/* 1. Primary Model Section */}
-                <div
-                    style={{
-                        padding: '14px',
-                        background: '#f8faff',
-                        border: '1px solid #d6e4ff',
-                        borderRadius: 10,
-                        transition: 'border-color 0.2s',
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <Space size={6}>
-                            <CrownOutlined style={{ color: '#1890ff', fontSize: 14 }} />
-                            <Text strong style={{ fontSize: 13, color: '#0958d9' }}>
-                                Model Chính (Primary Execution)
-                            </Text>
-                        </Space>
-                        <Tooltip title="Model nhận lệnh đầu tiên khi học sinh tương tác tính năng này.">
-                            <InfoCircleOutlined style={{ color: '#8c8c8c', fontSize: 12, cursor: 'pointer' }} />
-                        </Tooltip>
-                    </div>
-
-                    <Select
-                        style={{ width: '100%' }}
-                        value={primaryModel}
-                        onChange={onPrimaryChange}
-                        options={modelSelectOptions}
-                        showSearch
-                        size="middle"
-                        placeholder="Chọn Model chính..."
-                        filterOption={(input, option) => {
-                            const optValue = String(option?.value ?? '').toLowerCase();
-                            return optValue.includes(input.toLowerCase());
-                        }}
-                    />
-
-                    {/* Primary Model Live Metadata Preview */}
-                    {activeModelMeta && (
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                flexWrap: 'wrap',
-                                marginTop: 10,
-                                paddingTop: 8,
-                                borderTop: '1px dashed #d6e4ff',
-                            }}
-                        >
-                            <Tag color={getCategoryTagColor(activeModelMeta.category)} style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                {activeModelMeta.category || 'Multi-modal'}
-                            </Tag>
-
-                            <Tag color="blue" icon={<ThunderboltOutlined />} style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                {activeModelMeta.rpm === -1
-                                    ? 'Unlimited RPM'
-                                    : activeModelMeta.rpm
-                                    ? `${activeModelMeta.rpm.toLocaleString()} RPM`
-                                    : 'Quota N/A'}
-                            </Tag>
-
-                            {activeModelMeta.tpm && (
-                                <Tag color="cyan" style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                    {activeModelMeta.tpm === -1 ? 'Unlimited TPM' : `${(activeModelMeta.tpm / 1000).toLocaleString()}k TPM`}
-                                </Tag>
-                            )}
-
-                            {activeModelMeta.rpd && (
-                                <Tag color="purple" style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                    {activeModelMeta.rpd === -1 ? 'Unlimited RPD' : `${activeModelMeta.rpd.toLocaleString()} RPD`}
-                                </Tag>
-                            )}
-
-                            {activeModelMeta.inputTokenLimit && (
-                                <span style={{ fontSize: 11, color: '#8c8c8c', marginLeft: 'auto' }}>
-                                    Context: {formatLimit(activeModelMeta.inputTokenLimit)} in / {formatLimit(activeModelMeta.outputTokenLimit)} out
-                                </span>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                {/* 2. Fallback Models Section */}
-                <div
-                    style={{
-                        padding: '14px',
-                        background: '#fafafa',
-                        border: '1px solid #f0f0f0',
-                        borderRadius: 10,
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                        <Space size={6}>
-                            <SafetyCertificateOutlined style={{ color: '#52c41a', fontSize: 14 }} />
-                            <Text strong style={{ fontSize: 13, color: '#262626' }}>
-                                Model Dự phòng (Fallback Failover)
-                            </Text>
-                        </Space>
-                        <Tag color={fallbackModels.length > 0 ? 'green' : 'default'} style={{ margin: 0, borderRadius: 6, fontSize: 11 }}>
-                            {fallbackModels.length > 0 ? `${fallbackModels.length} dự phòng` : 'Chưa có dự phòng'}
-                        </Tag>
-                    </div>
-
-                    <Select
-                        mode="multiple"
-                        style={{ width: '100%' }}
-                        placeholder="Chọn các model dự phòng khi model chính quá tải (429 Rate Limit)..."
-                        value={fallbackModels}
-                        onChange={onFallbacksChange}
-                        options={modelSelectOptions.filter(
-                            (opt: ModelSelectOption) => opt.value !== primaryModel
-                        )}
-                        maxTagCount="responsive"
-                        showSearch
-                        filterOption={(input, option) => {
-                            const optValue = String(option?.value ?? '').toLowerCase();
-                            return optValue.includes(input.toLowerCase());
-                        }}
-                    />
-
-                    {/* Failover Chain Flow */}
-                    {fallbackModels.length > 0 && (
-                        <div
-                            style={{
-                                marginTop: 10,
-                                paddingTop: 8,
-                                borderTop: '1px dashed #e8e8e8',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                overflowX: 'auto',
-                                fontSize: 11,
-                                color: '#595959',
-                            }}
-                        >
-                            <span style={{ fontWeight: 600, color: '#0958d9' }}>Chuỗi chuyển hướng:</span>
-                            <Tag color="blue" style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                {primaryModel}
-                            </Tag>
-                            {fallbackModels.map((fb, idx) => (
-                                <React.Fragment key={fb}>
-                                    <RightOutlined style={{ fontSize: 9, color: '#bfbfbf' }} />
-                                    <Tag color="default" style={{ margin: 0, fontSize: 11, borderRadius: 4 }}>
-                                        {idx + 1}. {fb}
-                                    </Tag>
-                                </React.Fragment>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-        </Card>
-    );
+            </li>)}
+        </ol>
+        <Select<string, ModelSelectOption> {...picker} aria-label="Thêm model dự phòng" value={undefined}
+            placeholder="Thêm model dự phòng" options={modelSelectOptions.filter(o => o.value !== primaryModel && !fallbackModels.includes(o.value))}
+            onChange={id => onFallbacksChange([...fallbackModels, id])} />
+        {feature.reviewUsageToday && <section className="mt-5 border-t border-slate-200 pt-4">
+            <h3 className="mb-2 font-bold">Lượt rà soát hôm nay</h3>
+            {!feature.reviewUsageToday.length && <p>Chưa có lượt gọi nào hoàn tất.</p>}
+            {feature.reviewUsageToday.map(row => <div key={row.model} className="py-2">
+                <strong>{row.model}</strong>
+                <div>{row.succeeded}/{row.attempts} lượt hợp lệ · Gần nhất <Tag color={row.lastStatus === 'ok' ? 'success' : 'error'}>
+                    {reviewStatuses[row.lastStatus] ?? row.lastStatus}</Tag></div>
+            </div>)}
+        </section>}
+    </article>;
 };

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Card, Tabs, Tag, message } from 'antd';
+import React, { useState, useMemo } from 'react';
+import { Alert, Tabs, message } from 'antd';
 import { AppstoreOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import {
     AiSettingsHeader,
@@ -27,11 +27,11 @@ export const AiSettingsPage: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
     const [onlyActiveFeatures, setOnlyActiveFeatures] = useState<boolean>(false);
     const [activeTab, setActiveTab] = useState('features');
-    const [formValues, setFormValues] = useState<Record<string, { primary: string; fallbacks: string[] }>>({});
+    const [drafts, setDrafts] = useState<Record<string, { primary: string; fallbacks: string[] }>>({});
 
     // 1. Fetch live models & quotas with server-side pagination and filters
     const {
-        data: catalogData,
+        data: catalogData, isError: catalogFailed,
         isLoading: isCatalogLoading,
         isRefetching: isCatalogRefetching,
         refetch: refetchCatalog,
@@ -45,7 +45,7 @@ export const AiSettingsPage: React.FC = () => {
 
     // 2. Fetch features config
     const {
-        data: configData,
+        data: configData, isError: configFailed,
         isLoading: isConfigLoading,
         refetch: refetchConfig,
     } = useAiFeaturesConfigQuery();
@@ -53,19 +53,10 @@ export const AiSettingsPage: React.FC = () => {
     // 3. Mutation to update configuration
     const updateMutation = useUpdateAiFeaturesMutation();
 
-    // Sync form values on initial load or refetch
-    useEffect(() => {
-        if (configData?.features) {
-            const initialMap: Record<string, { primary: string; fallbacks: string[] }> = {};
-            configData.features.forEach((f: AiFeatureConfigDto) => {
-                initialMap[f.key] = {
-                    primary: f.primaryModel,
-                    fallbacks: [...f.fallbackModels],
-                };
-            });
-            setFormValues(initialMap);
-        }
-    }, [configData]);
+    const [refreshing, setRefreshing] = useState(false);
+    const saved = useMemo(() => Object.fromEntries((configData?.features ?? []).map(f =>
+        [f.key, { primary: f.primaryModel, fallbacks: f.fallbackModels }])), [configData]);
+    const formValues = Object.fromEntries(Object.entries(saved).map(([key, value]) => [key, drafts[key] ?? value]));
 
     const models = useMemo<GeminiModelDto[]>(() => catalogData?.models ?? [], [catalogData?.models]);
     const allAvailableModels = useMemo<GeminiModelDto[]>(
@@ -90,8 +81,8 @@ export const AiSettingsPage: React.FC = () => {
     }, [allAvailableModels]);
 
     const handlePrimaryChange = (featureKey: string, newPrimary: string) => {
-        setFormValues((prev) => {
-            const current = prev[featureKey] || { primary: '', fallbacks: [] };
+        setDrafts((prev) => {
+            const current = prev[featureKey] ?? saved[featureKey];
             const updatedFallbacks = current.fallbacks.filter((m) => m !== newPrimary);
             return {
                 ...prev,
@@ -104,8 +95,8 @@ export const AiSettingsPage: React.FC = () => {
     };
 
     const handleFallbacksChange = (featureKey: string, newFallbacks: string[]) => {
-        setFormValues((prev) => {
-            const current = prev[featureKey] || { primary: '', fallbacks: [] };
+        setDrafts((prev) => {
+            const current = prev[featureKey] ?? saved[featureKey];
             return {
                 ...prev,
                 [featureKey]: {
@@ -125,63 +116,46 @@ export const AiSettingsPage: React.FC = () => {
             })
         );
 
-        updateMutation.mutate({ features: updateItems });
+        updateMutation.mutate({ features: updateItems }, { onSuccess: () => setDrafts({}) });
     };
 
-    const handleRefreshAll = () => {
-        aiSettingsService
-            .getGeminiModels({ forceRefresh: true, page, pageSize })
-            .then(() => {
-                refetchCatalog();
-                refetchConfig();
-                message.info('Đang làm mới dữ liệu từ Google...');
-            })
-            .catch((err: unknown) => {
-                const error = err as Error;
-                message.error(`Lỗi khi làm mới: ${error?.message || 'Không xác định'}`);
-            });
+    const handleRefreshAll = async () => {
+        setRefreshing(true);
+        try {
+            await Promise.all([
+                aiSettingsService.getGeminiModels({ forceRefresh: true, page, pageSize })
+                    .then(() => refetchCatalog({ throwOnError: true })),
+                refetchConfig({ throwOnError: true }),
+            ]);
+            message.success('Đã làm mới dữ liệu AI.');
+        } catch {
+            message.error('Không thể làm mới dữ liệu AI.');
+        } finally {
+            setRefreshing(false);
+        }
     };
 
-    const modelSelectOptions = useMemo<ModelSelectOption[]>(() => {
-        return allAvailableModels.map((m: GeminiModelDto) => {
-            const rpmLabel = m.rpm ? `${m.rpm.toLocaleString()} RPM` : '';
-            const tpmLabel = m.tpm ? `${(m.tpm / 1000).toLocaleString()}k TPM` : '';
-            const quotaInfo = [rpmLabel, tpmLabel].filter(Boolean).join(' • ');
-
-            return {
-                value: m.id,
-                label: (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span>
-                            <b>{m.displayName}</b> <span style={{ color: '#8c8c8c', fontSize: 12 }}>({m.id})</span>
-                        </span>
-                        {quotaInfo && (
-                            <Tag color="cyan" style={{ marginLeft: 8, fontSize: 11 }}>
-                                {quotaInfo}
-                            </Tag>
-                        )}
-                    </div>
-                ),
-            };
-        });
-    }, [allAvailableModels]);
+    const modelSelectOptions = useMemo<ModelSelectOption[]>(() => allAvailableModels.map(model => ({
+        value: model.id, label: model.id, displayName: model.displayName,
+    })), [allAvailableModels]);
 
     const isGlobalLoading = isCatalogLoading || isConfigLoading;
 
     return (
-        <div style={{ padding: '4px 0 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {/* Header Card */}
+        <div className="interaction-page">
             <AiSettingsHeader
                 projectId={catalogData?.projectId}
                 hasQuotaAccess={catalogData?.hasQuotaAccess}
                 quotaMessage={catalogData?.quotaMessage}
-                isRefreshing={isCatalogRefetching}
-                disabled={isGlobalLoading}
+                isRefreshing={refreshing || isGlobalLoading || isCatalogRefetching || updateMutation.isPending}
+                primaryCount={configData && new Set(features.map(f => f.primaryModel).filter(Boolean)).size}
+                fallbackCount={features.filter(f => f.fallbackModels.length).length}
+                featureCount={configData?.features.length}
                 onRefresh={handleRefreshAll}
             />
 
-            {/* Main Tabs Card */}
-            <Card style={{ borderRadius: 12, border: '1px solid #f0f0f0' }}>
+            {(catalogFailed || configFailed) && <Alert showIcon type="error" message={catalogFailed ? 'Không tải được danh sách model. Hãy thử làm mới.' : 'Không tải được cấu hình tính năng. Hãy thử làm mới.'} />}
+            <section className="min-w-0 rounded-2xl border border-[#dfe7f2] bg-white px-4 pb-5 @[850px]:px-6">
                 <Tabs
                     activeKey={activeTab}
                     onChange={setActiveTab}
@@ -190,7 +164,7 @@ export const AiSettingsPage: React.FC = () => {
                             key: 'features',
                             label: (
                                 <span>
-                                    <AppstoreOutlined /> Cấu hình Model theo Tính năng ({features.length})
+                                    <AppstoreOutlined /> Tính năng ({features.length})
                                 </span>
                             ),
                             children: (
@@ -203,7 +177,7 @@ export const AiSettingsPage: React.FC = () => {
                                     isSaving={updateMutation.isPending}
                                     onPrimaryChange={handlePrimaryChange}
                                     onFallbacksChange={handleFallbacksChange}
-                                    onReset={() => refetchConfig()}
+                                    onReset={() => setDrafts({})}
                                     onSaveAll={handleSaveAll}
                                 />
                             ),
@@ -212,7 +186,7 @@ export const AiSettingsPage: React.FC = () => {
                             key: 'catalog',
                             label: (
                                 <span>
-                                    <ThunderboltOutlined /> Bảng Hạn mức & Catalog Models ({catalogData?.totalItems ?? allAvailableModels.length})
+                                    <ThunderboltOutlined /> Hạn mức model
                                 </span>
                             ),
                             children: (
@@ -237,7 +211,7 @@ export const AiSettingsPage: React.FC = () => {
                                         }}
                                     />
 
-                                    <AiCatalogTable
+                                    {!catalogFailed && <AiCatalogTable
                                         models={models}
                                         features={features}
                                         isLoading={isCatalogLoading || isCatalogRefetching}
@@ -248,13 +222,13 @@ export const AiSettingsPage: React.FC = () => {
                                             setPage(p);
                                             setPageSize(ps);
                                         }}
-                                    />
+                                    />}
                                 </div>
                             ),
                         },
                     ]}
                 />
-            </Card>
+            </section>
         </div>
     );
 };

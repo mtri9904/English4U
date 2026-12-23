@@ -32,16 +32,17 @@ export const AiCatalogTable: React.FC<AiCatalogTableProps> = ({
             rowKey="id"
             loading={isLoading}
             pagination={createTablePagination({
+                variant: 'admin',
                 current: page,
                 pageSize,
                 total: totalItems,
                 onChange: onPageChange,
-                pageSizeOptions: ['10', '20', '50', '100'],
                 entityLabel: 'model',
-                showSizeChanger: true,
             })}
-            bordered
-            scroll={{ x: 1000 }}
+            size="middle"
+            tableLayout="fixed"
+            className="ai-catalog"
+            locale={{ emptyText: isLoading ? 'Đang tải…' : 'Không tìm thấy model phù hợp.' }}
         />
     );
 };
