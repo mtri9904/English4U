@@ -81,6 +81,7 @@ export const HighlightableMarkdown = ({
     onDeleteHighlight,
 }: HighlightableMarkdownProps) => {
     const rootRef = useRef<HTMLDivElement | null>(null);
+    const menuRef = useRef<HTMLDivElement | null>(null);
     const [selectionMenu, setSelectionMenu] = useState<{
         startOffset: number;
         endOffset: number;
@@ -106,31 +107,42 @@ export const HighlightableMarkdown = ({
         };
     }, [sourceHighlights, text]);
 
-    const handleMouseUp = () => {
-        if (!onCreateHighlight) {
-            return;
-        }
+    useEffect(() => {
+        if (!selectionMenu) return;
 
-        window.setTimeout(() => {
-            const root = rootRef.current;
-            if (!root) {
-                return;
-            }
-
-            const selection = getSelectionOffsetsInsideRoot(root);
-            if (!selection) {
+        const handlePointerDown = (event: PointerEvent) => {
+            if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
                 setSelectionMenu(null);
-                return;
             }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setSelectionMenu(null);
+                const selection = window.getSelection();
+                if (selection?.anchorNode && rootRef.current?.contains(selection.anchorNode)) {
+                    selection.removeAllRanges();
+                }
+            }
+        };
+        document.addEventListener('pointerdown', handlePointerDown, true);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown, true);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [selectionMenu]);
 
-            setSelectionMenu({
-                startOffset: selection.startOffset,
-                endOffset: selection.endOffset,
-                selectedText: selection.selectedText,
-                left: selection.rect.left + (selection.rect.width / 2),
-                top: Math.max(12, selection.rect.top - 44),
-            });
-        }, 0);
+    const handleMouseUp = () => {
+        if (!onCreateHighlight || !rootRef.current) return;
+
+        const selection = getSelectionOffsetsInsideRoot(rootRef.current);
+        setSelectionMenu(selection ? {
+            startOffset: selection.startOffset,
+            endOffset: selection.endOffset,
+            selectedText: selection.selectedText,
+            left: selection.rect.left + (selection.rect.width / 2),
+            top: Math.max(12, selection.rect.top - 44),
+        } : null);
     };
 
     const createHighlight = (color: RunnerHighlightColor) => {
@@ -169,6 +181,7 @@ export const HighlightableMarkdown = ({
             </div>
             {selectionMenu ? createPortal(
                 <div
+                    ref={menuRef}
                     style={{
                         position: 'fixed',
                         left: selectionMenu.left,
