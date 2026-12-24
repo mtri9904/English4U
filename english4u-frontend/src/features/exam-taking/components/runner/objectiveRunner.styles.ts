@@ -81,9 +81,10 @@ export const objectiveRunnerStyles = `
 .runner-mock-audio-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 3px;
     width: 100%;
-    padding: 8px 12px;
+    line-height: 15px;
+    padding: 5px 12px;
     border-radius: 16px;
     border: 1px solid #bfdbfe;
     background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
@@ -116,7 +117,7 @@ export const objectiveRunnerStyles = `
 .runner-mock-audio-track {
     position: relative;
     width: 100%;
-    height: 8px;
+    height: 5px;
     border-radius: 999px;
     overflow: hidden;
     background: #dbeafe;
@@ -272,6 +273,24 @@ export const objectiveRunnerStyles = `
 }
 
 .runner-header-submit .runner-submit-short { display: none; }
+@container exam-header (max-width: 640px) {
+    .runner-header-meta:has(.runner-mock-audio-card) { min-width: 0; flex-shrink: 1; }
+    .runner-audio-slot:has(.runner-mock-audio-card) { min-width: 0; flex-shrink: 1; }
+    .runner-mock-audio-state, .runner-page-toolbar:has(.runner-mock-audio-card) .runner-skill-chip { display: none; }
+    .runner-mock-audio-card { padding-inline: 5px; }
+    .runner-mock-audio-meta { gap: 2px; }
+}
+@container exam-header (max-width: 390px) {
+    .runner-page-toolbar:has(.runner-mock-audio-card) .runner-title-block { display: none; }
+    .runner-page-toolbar:has(.runner-mock-audio-card) .runner-submit-full { display: none; }
+    .runner-page-toolbar:has(.runner-mock-audio-card) .runner-submit-short { display: inline; }
+}
+@container exam-header (max-width: 250px) {
+    .runner-mock-audio-head { display: none; }
+    .runner-mock-audio-meta { flex-direction: column; gap: 0; font-variant-numeric: tabular-nums; }
+    .runner-mock-audio-card { padding: 4px 2px; border-radius: 8px; }
+    .runner-header-meta:has(.runner-mock-audio-card) { gap: 3px; }
+}
 @container exam-header (max-width: 230px) {
     .runner-header-submit .runner-submit-full { display: none; }
     .runner-header-submit .runner-submit-short { display: inline; }
@@ -286,6 +305,13 @@ export const objectiveRunnerStyles = `
     .runner-title-block, .runner-timer-chip .anticon { display: none; }
     .runner-header-meta { margin-left: auto; }
     .runner-page-toolbar .runner-back-button { width: 32px; flex-basis: 32px; }
+}
+@container exam-header (max-width: 195px) {
+    .runner-page-toolbar:has(.runner-mock-audio-card) { gap: 2px; }
+    .runner-header-meta:has(.runner-mock-audio-card) .runner-timer-chip { padding-inline: 0; border: none; }
+    .runner-header-meta:has(.runner-mock-audio-card) .runner-header-submit { padding-inline: 3px; }
+    .runner-mock-audio-meta { font-size: 10px; }
+    .runner-mock-audio-card { padding-inline: 0; border: none; }
 }
 `;
 
