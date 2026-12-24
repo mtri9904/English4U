@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { Button, Card, Col, Empty, Row, Space } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -27,7 +28,7 @@ export const ClientSpeakingSessionPage = () => {
     const {
         session,
         isLoading,
-        isError,
+        error,
         promptEntries,
         activePrompt,
         activeQuestionId,
@@ -74,11 +75,12 @@ export const ClientSpeakingSessionPage = () => {
         return <PageLoadingState type="spin" tip="Đang tải phiên thi Speaking..." />;
     }
 
-    if (isError || !session) {
+    if (!session) {
         return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(75vh)', width: '100%' }}>
                 <PageErrorState
-                    title="Không tìm thấy phiên thi Speaking"
+                    title={isAxiosError(error) && error.response?.status === 404
+                        ? 'Không tìm thấy phiên làm bài' : 'Chưa tải được phiên làm bài'}
                     backUrl="/app/my-exams"
                     backText="Quay về Bài thi của tôi"
                 />

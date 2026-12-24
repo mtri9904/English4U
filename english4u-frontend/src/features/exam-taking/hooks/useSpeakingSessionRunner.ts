@@ -25,7 +25,7 @@ import {
 
 export const useSpeakingSessionRunner = (sessionId: string) => {
     const navigate = useNavigate();
-    const { data: session, isLoading, isError } = usePracticeSessionQuery(sessionId);
+    const { data: session, isLoading, error } = usePracticeSessionQuery(sessionId);
     const updateAnswersMutation = useUpdatePracticeSessionAnswersMutation();
     const uploadSpeakingRecordingMutation = useUploadPracticeSpeakingRecordingMutation();
 
@@ -727,7 +727,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     return {
         session,
         isLoading,
-        isError,
+        error,
         promptEntries,
         activePrompt,
         activeQuestionId,

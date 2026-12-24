@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useMemo, type FC } from 'react';
 import { Alert, Button, Card, Space } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -20,7 +21,7 @@ export { ListeningBody } from '../components/runner/ListeningBody';
 const ObjectiveRunnerPage = ({ expectedSkill }: { expectedSkill: 'READING' | 'LISTENING' }) => {
     const navigate = useNavigate();
     const { sessionId = '' } = useParams();
-    const { data: session, isLoading, isError, refetch } = usePracticeSessionQuery(sessionId);
+    const { data: session, isLoading, error, refetch } = usePracticeSessionQuery(sessionId);
 
     const sections = useMemo(() => {
         if (!session) return [];
@@ -45,6 +46,7 @@ const ObjectiveRunnerPage = ({ expectedSkill }: { expectedSkill: 'READING' | 'LI
     const {
         answerMap,
         autosaveLabel,
+        flushAnswers,
         activeItemIndex,
         headerSlot,
         listeningAttemptMode,
@@ -71,12 +73,13 @@ const ObjectiveRunnerPage = ({ expectedSkill }: { expectedSkill: 'READING' | 'LI
         return <PageLoadingState type="spin" tip="Đang tải phiên làm bài..." />;
     }
 
-    if (isError || !session) {
+    if (!session) {
         return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(75vh)', width: '100%' }}>
                 <PageErrorState
-                    title="Không tìm thấy phiên làm bài"
-                    subTitle="Không thể tải phiên làm bài hoặc phiên đã kết thúc."
+                    title={isAxiosError(error) && error.response?.status === 404
+                        ? 'Không tìm thấy phiên làm bài' : 'Chưa tải được phiên làm bài'}
+                    subTitle="Hãy thử tải lại hoặc quay về danh sách bài thi."
                     onRetry={() => refetch()}
                     backUrl="/app/my-exams"
                     backText="Quay về Bài thi của tôi"
@@ -140,7 +143,7 @@ const ObjectiveRunnerPage = ({ expectedSkill }: { expectedSkill: 'READING' | 'LI
                     audioProgressPercent={audioProgressPercent}
                     mockCountdownLabel={mockCountdownLabel}
                     onBack={() => navigate('/app/my-exams')}
-                    onSubmit={() => navigate(`/app/sessions/${sessionId}/submit`)}
+                    onSubmit={async () => { if (await flushAnswers()) navigate(`/app/sessions/${sessionId}/submit`); }}
                 />,
                 headerSlot,
             ) : null}

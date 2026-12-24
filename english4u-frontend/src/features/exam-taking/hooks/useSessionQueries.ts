@@ -62,11 +62,9 @@ export const useUpdatePracticeSessionAnswersMutation = () => {
 
     return useMutation({
         mutationFn: sessionService.updateAnswers,
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all });
-            if ((variables.data.answers?.length ?? 0) > 0) {
-                queryClient.invalidateQueries({ queryKey: sessionQueryKeys.detail(variables.sessionId) });
-            }
+        onSuccess: () => {
+            // Refetch on the next visit, never replace an active draft after a save.
+            void queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all, refetchType: 'none' });
         },
     });
 };

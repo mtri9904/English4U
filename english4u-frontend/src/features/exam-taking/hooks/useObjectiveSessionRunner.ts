@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useAnswerAutosave } from '../hooks/useAnswerAutosave';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     usePracticeSessionHighlightsQuery,
-    useUpdatePracticeSessionAnswersMutation,
     useUpdatePracticeSessionHighlightsMutation,
 } from './useSessionQueries';
 import type { PracticeSessionDto } from '../types/session.types';
@@ -49,12 +49,12 @@ export const useObjectiveSessionRunner = ({
         sessionId,
         !!sessionId && session?.status === 'InProgress',
     );
-    const updateAnswersMutation = useUpdatePracticeSessionAnswersMutation();
+    const { state: saveState, queueAnswer, flushAnswers, autosaveLabel } =
+        useAnswerAutosave(sessionId, session, 'questionId');
     const updateHighlightsMutation = useUpdatePracticeSessionHighlightsMutation();
 
     const [answerMap, setAnswerMap] = useState<Record<string, string>>({});
     const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
-    const [autosaveLabel, setAutosaveLabel] = useState('Chưa lưu');
     const [activeItemIndex, setActiveItemIndex] = useState(0);
     const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
     const [listeningAttemptMode, setListeningAttemptModeState] = useState<ListeningAttemptMode>('practice');
@@ -64,9 +64,6 @@ export const useObjectiveSessionRunner = ({
     const [, setPracticeAudioPlaying] = useState(false);
     const [highlights, setHighlights] = useState<RunnerHighlight[]>([]);
 
-    const dirtyAnswersRef = useRef<Record<string, string>>({});
-    const timerValueRef = useRef<number | null>(null);
-    const lastPersistedTimeRef = useRef<number | null>(null);
     const hasRedirectedOnTimeoutRef = useRef(false);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const lastStoredAudioSecondRef = useRef<number>(-1);
@@ -76,18 +73,16 @@ export const useObjectiveSessionRunner = ({
     const serverHighlightsHydratedRef = useRef<string | null>(null);
 
     useEffect(() => {
-        if (!session) {
-            return;
-        }
-
-        setAnswerMap(buildInitialAnswers(session));
+        if (!session || saveState.initialized) return;
+        saveState.initialized = true;
+        hasRedirectedOnTimeoutRef.current = false;
+        setAnswerMap({ ...buildInitialAnswers(session), ...saveState.dirty });
         skipNextHighlightPersistRef.current = true;
         serverHighlightsHydratedRef.current = null;
         setHighlights(parseStoredHighlights(window.localStorage.getItem(getHighlightStorageKey(session.sessionId))));
         setTimeRemaining(session.timeRemaining ?? null);
-        timerValueRef.current = session.timeRemaining ?? null;
-        lastPersistedTimeRef.current = session.timeRemaining ?? null;
-        setAutosaveLabel('Đã đồng bộ với server');
+        saveState.timer = session.timeRemaining ?? null;
+        saveState.saved = session.timeRemaining ?? null;
         if (expectedSkill === 'LISTENING') {
             setAudioCurrentTime(getListeningAudioPositionSeconds(session.sessionId));
             setAudioDuration(0);
@@ -139,7 +134,7 @@ export const useObjectiveSessionRunner = ({
     }, []);
 
     useEffect(() => {
-        timerValueRef.current = timeRemaining;
+        saveState.timer = timeRemaining;
     }, [timeRemaining]);
 
     useEffect(() => {
@@ -163,59 +158,6 @@ export const useObjectiveSessionRunner = ({
         });
     }, [navigationItemsCount]);
 
-    const flushAnswers = useCallback((includeTimerOnly = false) => {
-        if (!sessionId) {
-            return;
-        }
-
-        const dirtyAnswers = Object.entries(dirtyAnswersRef.current).map(([questionId, answerText]) => ({
-            questionId,
-            answerText: answerText || null,
-        }));
-
-        const nextTimeRemaining = timerValueRef.current;
-        const shouldPersistTimer = nextTimeRemaining !== lastPersistedTimeRef.current;
-
-        if (!includeTimerOnly && dirtyAnswers.length === 0 && !shouldPersistTimer) {
-            return;
-        }
-
-        if (includeTimerOnly && !shouldPersistTimer) {
-            return;
-        }
-
-        const payload = {
-            sessionId,
-            data: {
-                timeRemaining: nextTimeRemaining,
-                answers: includeTimerOnly ? [] : dirtyAnswers,
-            },
-        };
-
-        if (!includeTimerOnly) {
-            dirtyAnswersRef.current = {};
-        }
-
-        lastPersistedTimeRef.current = nextTimeRemaining;
-        setAutosaveLabel('Đang lưu...');
-        updateAnswersMutation.mutate(payload, {
-            onSuccess: () => {
-                setAutosaveLabel('Đã lưu tự động');
-            },
-            onError: () => {
-                setAutosaveLabel('Lưu tạm thất bại');
-            },
-        });
-    }, [sessionId, updateAnswersMutation]);
-
-    useEffect(() => {
-        const timeout = window.setInterval(() => {
-            flushAnswers(true);
-        }, 15000);
-
-        return () => window.clearInterval(timeout);
-    }, [flushAnswers]);
-
     useEffect(() => {
         if (!session || session.status !== 'InProgress' || timeRemaining == null) {
             return;
@@ -228,11 +170,6 @@ export const useObjectiveSessionRunner = ({
                 }
 
                 const nextValue = Math.max(0, current - 1);
-                if (nextValue === 0 && !hasRedirectedOnTimeoutRef.current) {
-                    hasRedirectedOnTimeoutRef.current = true;
-                    flushAnswers();
-                    navigate(`/app/sessions/${sessionId}/submit?auto=1`, { replace: true });
-                }
                 return nextValue;
             });
         }, 1000);
@@ -240,14 +177,23 @@ export const useObjectiveSessionRunner = ({
         return () => window.clearInterval(interval);
     }, [session, session?.status, timeRemaining, navigate, sessionId, flushAnswers]);
 
-    useEffect(() => () => {
-        flushAnswers();
-    }, [flushAnswers]);
+    useEffect(() => {
+        if (session?.status !== 'InProgress' || timeRemaining !== 0) return;
+        const submit = async () => {
+            if (hasRedirectedOnTimeoutRef.current) return;
+            hasRedirectedOnTimeoutRef.current = true;
+            if (await flushAnswers()) {
+                if (saveState.mounted) navigate(`/app/sessions/${sessionId}/submit?auto=1`, { replace: true });
+            } else hasRedirectedOnTimeoutRef.current = false;
+        };
+        void submit();
+        const retry = window.setInterval(submit, 15000);
+        return () => window.clearInterval(retry);
+    }, [session?.status, sessionId, timeRemaining, flushAnswers, navigate, saveState]);
 
     const handleAnswerChange = (questionId: string, nextValue: string) => {
         setAnswerMap((current) => ({ ...current, [questionId]: nextValue }));
-        dirtyAnswersRef.current = { ...dirtyAnswersRef.current, [questionId]: nextValue };
-        setAutosaveLabel('Chưa lưu');
+        queueAnswer(questionId, nextValue);
     };
 
     const handleCreateHighlight = (highlight: RunnerHighlightPatch) => {
@@ -295,18 +241,6 @@ export const useObjectiveSessionRunner = ({
             });
         });
     };
-
-    useEffect(() => {
-        if (Object.keys(dirtyAnswersRef.current).length === 0) {
-            return;
-        }
-
-        const timeout = window.setTimeout(() => {
-            flushAnswers();
-        }, 900);
-
-        return () => window.clearTimeout(timeout);
-    }, [answerMap, flushAnswers]);
 
     useEffect(() => {
         if (expectedSkill !== 'LISTENING' || !sessionId || !sharedListeningAudioUrl) {
@@ -434,6 +368,7 @@ export const useObjectiveSessionRunner = ({
     return {
         answerMap,
         autosaveLabel,
+        flushAnswers,
         activeItemIndex,
         headerSlot,
         listeningAttemptMode,

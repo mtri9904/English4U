@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useCallback, type FC } from 'react';
+import { isAxiosError } from 'axios';
+import { useAnswerAutosave } from '../hooks/useAnswerAutosave';
+import { useEffect, useMemo, useRef, useState, type FC } from 'react';
 import { Alert, Button, Card, Empty, Space } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import {
     usePracticeSessionQuery,
-    useUpdatePracticeSessionAnswersMutation,
 } from '@/features/exam-taking/hooks/useSessionQueries';
 import { getSessionRunnerPath, isWritingSkill } from '../utils/sessionRouting.utils';
 import { writingRunnerStyles } from '../components/writing/writingRunner.styles';
@@ -17,29 +18,24 @@ import { WritingTaskSwitcherBar } from '../components/writing/WritingTaskSwitche
 export const ClientWritingSessionPage: FC = () => {
     const navigate = useNavigate();
     const { sessionId = '' } = useParams();
-    const { data: session, isLoading, isError, refetch } = usePracticeSessionQuery(sessionId);
-    const updateAnswersMutation = useUpdatePracticeSessionAnswersMutation();
+    const { data: session, isLoading, error, refetch } = usePracticeSessionQuery(sessionId);
+    const { state: saveState, queueAnswer, flushAnswers, autosaveLabel, isPending } =
+        useAnswerAutosave(sessionId, session, 'writingTaskId');
 
     const [answerMap, setAnswerMap] = useState<Record<string, string>>({});
     const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
-    const [autosaveLabel, setAutosaveLabel] = useState('Chưa lưu');
     const [activeTaskIndex, setActiveTaskIndex] = useState(0);
     const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
-    const dirtyAnswersRef = useRef<Record<string, string>>({});
-    const timerValueRef = useRef<number | null>(null);
-    const lastPersistedTimeRef = useRef<number | null>(null);
     const hasRedirectedOnTimeoutRef = useRef(false);
 
     useEffect(() => {
-        if (!session) {
-            return;
-        }
-
-        setAnswerMap(buildInitialWritingAnswers(session));
+        if (!session || saveState.initialized) return;
+        saveState.initialized = true;
+        hasRedirectedOnTimeoutRef.current = false;
+        setAnswerMap({ ...buildInitialWritingAnswers(session), ...saveState.dirty });
         setTimeRemaining(session.timeRemaining ?? null);
-        timerValueRef.current = session.timeRemaining ?? null;
-        lastPersistedTimeRef.current = session.timeRemaining ?? null;
-        setAutosaveLabel('Đã đồng bộ với server');
+        saveState.timer = session.timeRemaining ?? null;
+        saveState.saved = session.timeRemaining ?? null;
     }, [session]);
 
     useEffect(() => {
@@ -47,7 +43,7 @@ export const ClientWritingSessionPage: FC = () => {
     }, []);
 
     useEffect(() => {
-        timerValueRef.current = timeRemaining;
+        saveState.timer = timeRemaining;
     }, [timeRemaining]);
 
     const writingTasks = useMemo(() => {
@@ -71,59 +67,6 @@ export const ClientWritingSessionPage: FC = () => {
         });
     }, [writingTasks.length]);
 
-    const flushAnswers = useCallback((includeTimerOnly = false) => {
-        if (!sessionId) {
-            return;
-        }
-
-        const dirtyAnswers = Object.entries(dirtyAnswersRef.current).map(([writingTaskId, answerText]) => ({
-            writingTaskId,
-            answerText: answerText || null,
-        }));
-
-        const nextTimeRemaining = timerValueRef.current;
-        const shouldPersistTimer = nextTimeRemaining !== lastPersistedTimeRef.current;
-
-        if (!includeTimerOnly && dirtyAnswers.length === 0 && !shouldPersistTimer) {
-            return;
-        }
-
-        if (includeTimerOnly && !shouldPersistTimer) {
-            return;
-        }
-
-        const payload = {
-            sessionId,
-            data: {
-                timeRemaining: nextTimeRemaining,
-                answers: includeTimerOnly ? [] : dirtyAnswers,
-            },
-        };
-
-        if (!includeTimerOnly) {
-            dirtyAnswersRef.current = {};
-        }
-
-        lastPersistedTimeRef.current = nextTimeRemaining;
-        setAutosaveLabel('Đang lưu...');
-        updateAnswersMutation.mutate(payload, {
-            onSuccess: () => {
-                setAutosaveLabel('Đã lưu tự động');
-            },
-            onError: () => {
-                setAutosaveLabel('Lưu tạm thất bại');
-            },
-        });
-    }, [sessionId, updateAnswersMutation]);
-
-    useEffect(() => {
-        const timeout = window.setInterval(() => {
-            flushAnswers(true);
-        }, 15000);
-
-        return () => window.clearInterval(timeout);
-    }, [flushAnswers]);
-
     useEffect(() => {
         if (!session || session.status !== 'InProgress' || timeRemaining == null) {
             return;
@@ -136,11 +79,6 @@ export const ClientWritingSessionPage: FC = () => {
                 }
 
                 const nextValue = Math.max(0, current - 1);
-                if (nextValue === 0 && !hasRedirectedOnTimeoutRef.current) {
-                    hasRedirectedOnTimeoutRef.current = true;
-                    flushAnswers();
-                    navigate(`/app/sessions/${sessionId}/submit?auto=1`, { replace: true });
-                }
                 return nextValue;
             });
         }, 1000);
@@ -148,26 +86,23 @@ export const ClientWritingSessionPage: FC = () => {
         return () => window.clearInterval(interval);
     }, [session, session?.status, timeRemaining, navigate, sessionId, flushAnswers]);
 
-    useEffect(() => () => {
-        flushAnswers();
-    }, [flushAnswers]);
-
     useEffect(() => {
-        if (Object.keys(dirtyAnswersRef.current).length === 0) {
-            return;
-        }
-
-        const timeout = window.setTimeout(() => {
-            flushAnswers();
-        }, 900);
-
-        return () => window.clearTimeout(timeout);
-    }, [answerMap, flushAnswers]);
+        if (session?.status !== 'InProgress' || timeRemaining !== 0) return;
+        const submit = async () => {
+            if (hasRedirectedOnTimeoutRef.current) return;
+            hasRedirectedOnTimeoutRef.current = true;
+            if (await flushAnswers()) {
+                if (saveState.mounted) navigate(`/app/sessions/${sessionId}/submit?auto=1`, { replace: true });
+            } else hasRedirectedOnTimeoutRef.current = false;
+        };
+        void submit();
+        const retry = window.setInterval(submit, 15000);
+        return () => window.clearInterval(retry);
+    }, [session?.status, sessionId, timeRemaining, flushAnswers, navigate, saveState]);
 
     const handleAnswerChange = (writingTaskId: string, nextValue: string) => {
         setAnswerMap((current) => ({ ...current, [writingTaskId]: nextValue }));
-        dirtyAnswersRef.current = { ...dirtyAnswersRef.current, [writingTaskId]: nextValue };
-        setAutosaveLabel('Chưa lưu');
+        queueAnswer(writingTaskId, nextValue);
     };
 
     const handleTaskChange = (index: number) => {
@@ -185,25 +120,7 @@ export const ClientWritingSessionPage: FC = () => {
             return;
         }
 
-        setAutosaveLabel('Đang lưu...');
-        try {
-            await updateAnswersMutation.mutateAsync({
-                sessionId,
-                data: {
-                    timeRemaining: timerValueRef.current,
-                    answers: writingTasks.map((task) => ({
-                        writingTaskId: task.id,
-                        answerText: answerMap[task.id] || null,
-                    })),
-                },
-            });
-            dirtyAnswersRef.current = {};
-            lastPersistedTimeRef.current = timerValueRef.current;
-            setAutosaveLabel('Đã lưu tự động');
-        } catch {
-            setAutosaveLabel('Lưu tạm thất bại');
-        }
-
+        if (!await flushAnswers() || !saveState.mounted) return;
         navigate(`/app/sessions/${sessionId}/submit?auto=1`);
     };
 
@@ -211,11 +128,12 @@ export const ClientWritingSessionPage: FC = () => {
         return <PageLoadingState type="spin" tip="Đang tải phiên thi Writing..." />;
     }
 
-    if (isError || !session) {
+    if (!session) {
         return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(75vh)', width: '100%' }}>
                 <PageErrorState
-                    title="Không tìm thấy phiên thi Writing"
+                    title={isAxiosError(error) && error.response?.status === 404
+                        ? 'Không tìm thấy phiên làm bài' : 'Chưa tải được phiên làm bài'}
                     onRetry={() => refetch()}
                     backUrl="/app/my-exams"
                     backText="Quay về Bài thi của tôi"
@@ -261,7 +179,7 @@ export const ClientWritingSessionPage: FC = () => {
                 skillType={session.skillType}
                 timerText={timerText}
                 autosaveLabel={autosaveLabel}
-                isPending={updateAnswersMutation.isPending}
+                isPending={isPending}
                 onBack={() => navigate('/app/my-exams')}
                 onFinish={handleFinish}
             />
