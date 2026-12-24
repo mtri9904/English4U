@@ -93,6 +93,32 @@ public static class ListeningEvidence
     private static string Normalize(string text) =>
         Regex.Replace(text.ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim();
 
+    private static int[]? FindUniqueQuote(Source source, string quote)
+    {
+        var words = quote.Split(' ');
+        if (words.Length < 3) return null;
+
+        // Retain subtitle boundaries even when a phrase crosses multiple lines.
+        var tokens = new List<(string Word, int Id)>();
+        for (int id = source.First; id <= source.Last; id++)
+            foreach (var word in Normalize(source.Segments[id - 1]?.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                tokens.Add((word, id));
+
+        int[]? match = null;
+        for (int i = 0; i <= tokens.Count - words.Length; i++)
+        {
+            int j = 0;
+            while (j < words.Length && tokens[i + j].Word == words[j]) j++;
+            if (j != words.Length) continue;
+            if (match != null) return null;
+            var first = tokens[i].Id;
+            var count = tokens[i + j - 1].Id - first + 1;
+            if (count > 8) return null;
+            match = Enumerable.Range(first, count).ToArray();
+        }
+        return match;
+    }
+
     private static IEnumerable<ListeningClip> Validate(string raw, Dictionary<int, Source> sources)
     {
         var start = raw.IndexOf('[');
@@ -103,31 +129,22 @@ public static class ListeningEvidence
         catch (JsonException) { yield break; }
         foreach (var item in items)
         {
-            if (item is not { SegmentIds: { Length: > 0 and <= 8 } ids, Answer: not null, Quote: not null } ||
-                !sources.TryGetValue(item.QuestionNumber, out var source) ||
-                ids[0] < source.First || ids[^1] > source.Last || ids.Any(id => id < 1 || id > source.Segments.Length) ||
-                !ids.SequenceEqual(Enumerable.Range(ids[0], ids.Length))) continue;
+            if (item is not { Answer: not null, Quote: not null } ||
+                !sources.TryGetValue(item.QuestionNumber, out var source)) continue;
             var quote = Normalize(item.Quote);
             var answer = Normalize(item.Answer);
             if (quote.Length < 3 || answer.Length == 0 ||
                 !source.Answer.Split('|').Any(key => Normalize(key) == answer)) continue;
 
-            // An utterance can straddle two subtitle lines. Extend only if the exact
-            // quote spans the boundary and cannot be found solely on the adjacent line.
-            bool Contains(int first, int last)
+            var ids = item.SegmentIds;
+            if (ids is not { Length: > 0 and <= 8 } ||
+                ids[0] < source.First || ids[0] > source.Last || ids[^1] > source.Last ||
+                !ids.SequenceEqual(Enumerable.Range(ids[0], ids.Length)) ||
+                !(" " + Normalize(string.Join(" ", ids.Select(id => source.Segments[id - 1]?.Text))) + " ")
+                    .Contains(" " + quote + " ", StringComparison.Ordinal))
             {
-                var window = string.Join(" ", source.Segments[(first - 1)..last].Select(s => s?.Text));
-                return (" " + Normalize(window) + " ").Contains(" " + quote + " ");
-            }
-            if (!Contains(ids[0], ids[^1]))
-            {
-                if (ids.Length >= 8) continue;
-                var left = ids[0] - 1;
-                var right = ids[^1] + 1;
-                var extendLeft = left >= source.First && Contains(left, ids[^1]) && !Contains(left, left);
-                var extendRight = right <= source.Last && Contains(ids[0], right) && !Contains(right, right);
-                if (extendLeft == extendRight) continue;
-                ids = extendLeft ? [left, .. ids] : [.. ids, right];
+                ids = FindUniqueQuote(source, quote);
+                if (ids == null) continue;
             }
             var lines = source.Segments[(ids[0] - 1)..ids[^1]];
             if (lines.Any(s => s is not { StartTime: >= 0, EndTime: > 0 } || s.EndTime <= s.StartTime ||

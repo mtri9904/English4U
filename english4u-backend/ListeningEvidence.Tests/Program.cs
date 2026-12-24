@@ -44,9 +44,39 @@ if (multi.Count != 2) throw new Exception("Separate evidence for one question wa
 var crossing = one.Replace("half price", "half price. Reserve a seat");
 if (await Run("Q1", $"[{crossing}]", "", 1) is not [{ SegmentIds: [2,3] }])
     throw new Exception("Quote across subtitle lines was lost.");
+foreach (var wrong in new[] { "[2]", "[0]", "[99]", "[1,3]", "[]", "null" })
+{
+    var citation = two.Replace("[3]", wrong);
+    if (await Run("Q2", $"[{citation}]", "", 1) is not [{ SegmentIds: [3], Start: 7.1, End: 9.8 }])
+        throw new Exception("Failed to recover unique quote: " + wrong);
+}
+if (await Run("Q1", $"[{crossing.Replace("[2]", "[99]")}]", "", 1) is not [{ SegmentIds: [2,3] }])
+    throw new Exception("Failed to recover a multi-line quote.");
+var original = session;
+void SetTranscript(string value)
+{
+    var section = original.Exam.Sections.Single();
+    session = original with { Exam = original.Exam with { Sections = [section with
+        { ListeningParts = [part with { TranscriptData = value }] }] } };
+}
+var misplaced = two.Replace("[3]", "[1]");
+foreach (var invalid in new[] {
+    transcript.Replace("half price.", "half price. Reserve a seat."),
+    transcript.Replace("Reserve a seat.", "Reserve a seat. Reserve a seat."),
+    transcript.Replace("9.8", "6.1"), transcript.Replace("9.8", "80") })
+{
+    SetTranscript(invalid);
+    if ((await Run("Q2", $"[{misplaced}]", "[]", 2)).Count != 0)
+        throw new Exception("Ambiguous quote or invalid timing accepted.");
+}
+SetTranscript(transcript.Replace("Reserve a seat.", "I think the bedsit sounds the best option."));
+var bedsit = misplaced.Replace("reserve a seat", "BEDSIT sounds the best option!");
+if (await Run("Q2", $"[{bedsit}]", "", 1) is not [{ SegmentIds: [3] }])
+    throw new Exception("Bedsit quote recovery failed.");
+session = original;
 foreach (var bad in new[] { "invalid", one.Replace("[2]", "[0]"), one.Replace("[2]", "[1,3]"),
-    one.Replace("half price", "reserve a seat"), one.Replace("[2]", "[99]"), one.Replace("half price", "made up"),
-    one.Replace("\"A\"", "\"B\""), one.Replace("[2]", "[4]").Replace("half price","questions 3") })
+    one.Replace("[2]", "[99]"), one.Replace("half price", "made up"),
+    one.Replace("\"A\"", "\"B\""), one.Replace("[2]", "[4]").Replace("half price","questions 3 to 4") })
 {
     if ((await Run("Q1", $"[{bad}]", "[]", 2)).Count != 0) throw new Exception(bad);
 }
