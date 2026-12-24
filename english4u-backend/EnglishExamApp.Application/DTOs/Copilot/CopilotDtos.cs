@@ -11,7 +11,14 @@ public sealed record CopilotChatContextDto(
     int? FocusedQuestionNumber = null,
     string? SelectedText = null,
     string? SelectedTextLabel = null,
-    IReadOnlyList<CopilotContextImageDto>? ContextImages = null);
+    IReadOnlyList<CopilotContextImageDto>? ContextImages = null,
+    Guid? SessionId = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IncludeEvidence { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool EvidenceOnly { get; init; }
+}
 
 public sealed record CopilotContextImageDto(
     string Url,

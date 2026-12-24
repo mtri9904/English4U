@@ -107,7 +107,11 @@ public sealed partial class GeminiReadingCopilotService
                             }
                         }
 
-                        var emittedText = GeminiModelOutputSanitizer.Sanitize(rawText);
+                        // The chat sanitizer removes bracketed lines, including citations.
+                        var marker = context.IncludeEvidence ? rawText.IndexOf("[EVIDENCE]", StringComparison.OrdinalIgnoreCase) : -1;
+                        var emittedText = context.EvidenceOnly ? rawText
+                            : marker >= 0 ? GeminiModelOutputSanitizer.Sanitize(rawText[..marker]) + rawText[marker..]
+                            : GeminiModelOutputSanitizer.Sanitize(rawText);
                         if (!string.IsNullOrWhiteSpace(emittedText))
                         {
                             await onTextDelta(emittedText, cancellationToken);
@@ -315,17 +319,15 @@ public sealed partial class GeminiReadingCopilotService
                     {
                         new
                         {
-                            text = BuildSystemInstruction(context.SkillType)
+                            text = context.EvidenceOnly ? "Return the requested JSON array only." : BuildSystemInstruction(context.SkillType)
                         }
                     }
                 }
                 : null,
             contents,
-            generationConfig = new
-            {
-                temperature = _temperature,
-                maxOutputTokens = _maxOutputTokens
-            }
+            generationConfig = context.EvidenceOnly
+                ? (object)new { temperature = 0, maxOutputTokens = _maxOutputTokens, responseMimeType = "application/json" }
+                : new { temperature = _temperature, maxOutputTokens = _maxOutputTokens }
         };
     }
 
@@ -573,14 +575,12 @@ public sealed partial class GeminiReadingCopilotService
     private static string BuildListeningSystemInstruction() =>
         BuildDefaultSystemInstruction() + "\n\n" + """
         Quy tắc riêng cho Listening
-        - Xác định số câu và Part từ yêu cầu hiện tại và CURRENT_FOCUS. Nếu không rõ học viên muốn nghe câu nào, hỏi lại. Không tự chọn câu từ lượt chat trước.
-        - Ưu tiên lời thoại của câu đang hỏi. Nếu chỉ có transcript nhóm câu hoặc cả Part, tìm bằng chứng trong đúng phạm vi đó. Đối chiếu đề, đáp án đúng, các phương án và hình ảnh nếu có. Mốc gợi ý của nhóm câu không đủ để xác nhận vị trí đáp án.
-        - Phân biệt từ khóa gây nhiễu với ý thực sự trả lời câu hỏi. Nếu người nói phủ định, đổi ý hoặc đính chính, lấy đủ lời thoại để thấy kết luận cuối. Với bản đồ và matching, giải thích các dấu hiệu dẫn đến vị trí hoặc lựa chọn đúng.
-        - Chỉ lấy thời gian từ các dòng transcript có mốc của đúng Part. Không lấy mốc từ lời học viên, lịch sử chat hoặc suy đoán theo số câu. Không làm tròn, nội suy hay cộng trừ thời gian nghe trước và sau.
-        - Khi giải thích hoặc phát lại một câu có đủ bằng chứng, ghi số câu, đáp án và đúng một khoảng (MM:SS - MM:SS) ngay cạnh đáp án. Trích nguyên văn ngắn gọn lời thoại tiếng Anh trong khoảng đó rồi giải thích bằng tiếng Việt. Không lặp lại khoảng thời gian ở phần giải thích.
-        - Chọn đoạn liên tục ngắn nhất đủ chứng minh đáp án. Sao chép mốc bắt đầu của dòng đầu và mốc kết thúc của dòng cuối. Kiểm tra mốc đầu nhỏ hơn mốc cuối và lời trích nằm trong đoạn đã chọn. Không ghép các đoạn rời nhau.
-        - Nếu thiếu mốc, lời thoại mâu thuẫn, không xác định được đoạn liên tục hoặc không đủ bằng chứng, nói rõ phần chưa xác định được và không ghi khoảng thời gian. Vẫn giải thích những gì có thể xác nhận.
-        - Khi học viên hỏi nhiều câu, giải thích riêng từng câu, không đưa nhiều khoảng phát vào cùng một tin nhắn. Mời học viên chọn một câu để nghe lại. Khi chỉ hỏi nhận xét chung, không kèm mốc phát.
+        - Giải thích riêng từng câu học viên hỏi, theo thứ tự yêu cầu. Trích dẫn lời thoại đúng Part, phân biệt câu hỏi và lời trả lời.
+        - Không suy đoán mốc thời gian. Không ghi timestamp hay ID trong lời giải.
+        - Nếu có chỉ mục bằng chứng, bắt buộc kết thúc bằng [EVIDENCE] và mảng JSON theo yêu cầu. Ví dụ cấu trúc
+          [EVIDENCE][{"questionNumber":1,"segmentIds":[7,8],"answer":"B","quote":"exact transcript words"}]
+        - Không sao chép ví dụ. Chỉ chọn ID đủ chứng minh KEY. Với yêu cầu sửa JSON, chỉ xuất mảng JSON.
+        - Nếu không có chỉ mục, chỉ trả lời bằng văn bản.
         """;
 
     private static string BuildSystemInstruction(string? skillType)
