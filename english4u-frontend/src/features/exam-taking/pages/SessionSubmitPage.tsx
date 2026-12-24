@@ -1,3 +1,4 @@
+import { useWritingStatus } from '../hooks/useWritingStatus';
 import { useEffect, useRef, useState } from 'react';
 import {
     Card,
@@ -59,13 +60,6 @@ import { useWritingReviewCopilot } from '../hooks/useWritingReviewCopilot';
 
 const CLIENT_LAYOUT_CONTENT_GUTTER = 24;
 
-const WRITING_SCORING_STAGES = [
-    'Đang gửi bài viết đến AI để bắt đầu chấm điểm...',
-    'AI đang đọc đề bài và bài viết của học viên...',
-    'AI đang đánh giá bố cục, từ vựng và ngữ pháp...',
-    'AI đang tổng hợp điểm số và feedback chi tiết...',
-];
-
 export const ClientSessionSubmitPage = () => {
     const navigate = useNavigate();
     const { sessionId = '' } = useParams();
@@ -75,7 +69,6 @@ export const ClientSessionSubmitPage = () => {
     const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
     const [objectiveReviewLayout, setObjectiveReviewLayout] = useState({ open: false, reservedWidth: 0 });
     const [pendingListeningRestart, setPendingListeningRestart] = useState(false);
-    const [writingScoringPhaseIndex, setWritingScoringPhaseIndex] = useState(0);
 
     const { data: session, isLoading, isError, isFetchedAfterMount, refetch } = usePracticeSessionQuery(sessionId);
     const submitMutation = useSubmitReadingListeningMutation();
@@ -100,12 +93,12 @@ export const ClientSessionSubmitPage = () => {
     const canSubmitNow = !!session && (session.status === 'InProgress' || canRetryWritingScore) && isSupportedRunnerSkill(session.skillType);
     const activeSubmitLoading = isWritingSession ? submitWritingMutation.isPending : submitMutation.isPending;
     const writingScoreReady = isWritingSession && result?.writingScore != null;
-    const writingScoringFinished = isWritingSession && session?.status === 'Completed';
-    const showWritingScoringView = isWritingSession
-        && (
-            (activeSubmitLoading && !writingScoringFinished)
-            || (session?.status === 'Submitted' && !writingScoreReady)
-        );
+    const { status: writingStatus, reconnect } = useWritingStatus(sessionId,
+        canRetryWritingScore && !activeSubmitLoading && !awaitingWritingAnswers && !isError);
+    const writingStopped = writingStatus?.state === 'Failed' || writingStatus?.state === 'Inactive'
+        || writingStatus?.state === 'Disconnected';
+    const retryWriting = writingStatus?.state === 'Disconnected' ? reconnect : () => handleSubmit();
+    const showWritingScoringView = isWritingSession && (activeSubmitLoading || (canRetryWritingScore && !writingStopped));
     const canUseWritingCopilot = isWritingSession && writingScoreReady && !showWritingScoringView;
 
     const {
@@ -136,9 +129,8 @@ export const ClientSessionSubmitPage = () => {
     });
 
     useEffect(() => {
-        const canAutoSubmitWriting = isWritingSkill(session?.skillType) && session?.status === 'Submitted' && session.result?.writingScore == null;
         const canAutoSubmitSpeaking = isSpeakingSkill(session?.skillType) && session?.status === 'Submitted' && session.result?.speakingScore == null;
-        if (awaitingWritingAnswers || isError || !autoSubmit || autoSubmitTriggeredRef.current || !session || (!canAutoSubmitWriting && !canAutoSubmitSpeaking && session.status !== 'InProgress') || !isSupportedRunnerSkill(session.skillType)) {
+        if (awaitingWritingAnswers || isError || !autoSubmit || autoSubmitTriggeredRef.current || !session || (!canAutoSubmitSpeaking && session.status !== 'InProgress') || !isSupportedRunnerSkill(session.skillType)) {
             return;
         }
 
@@ -158,10 +150,10 @@ export const ClientSessionSubmitPage = () => {
                 : submitMutation;
         mutation.mutate(sessionId, {
             onSuccess: () => {
-                refetch();
+                if (!isWritingSkill(session.skillType)) refetch();
                 message.success(
                     isWritingSkill(session.skillType)
-                        ? 'Writing đã chấm xong.'
+                        ? 'Đã nhận bài Writing.'
                         : isSpeakingSkill(session.skillType)
                             ? 'Speaking đã chấm xong.'
                             : 'Đã tự động nộp bài.',
@@ -184,39 +176,6 @@ export const ClientSessionSubmitPage = () => {
             setObjectiveReviewLayout({ open: false, reservedWidth: 0 });
         }
     }, [showObjectiveReview, session?.sessionId]);
-
-    useEffect(() => {
-        if (!showWritingScoringView) {
-            setWritingScoringPhaseIndex(0);
-            return;
-        }
-
-        const interval = window.setInterval(() => {
-            setWritingScoringPhaseIndex((current) => current + 1);
-        }, 1600);
-
-        return () => window.clearInterval(interval);
-    }, [showWritingScoringView]);
-
-    useEffect(() => {
-        if (!isWritingSession || activeSubmitLoading || session?.status !== 'Submitted' || result?.writingScore != null) {
-            return;
-        }
-
-        const interval = window.setInterval(() => {
-            refetch();
-        }, 5000);
-
-        return () => window.clearInterval(interval);
-    }, [activeSubmitLoading, isWritingSession, refetch, result?.writingScore, session?.status]);
-
-    useEffect(() => {
-        if (!isWritingSession || session?.status !== 'Completed') {
-            return;
-        }
-
-        submitWritingMutation.reset();
-    }, [isWritingSession, session?.status, submitWritingMutation]);
 
     if (isLoading || awaitingWritingAnswers) {
         return <PageLoadingState type="spin" tip="Đang tải dữ liệu kết quả bài thi..." />;
@@ -351,10 +310,7 @@ export const ClientSessionSubmitPage = () => {
             }
 
             submitWritingMutation.mutate(sessionId, {
-                onSuccess: () => {
-                    refetch();
-                    message.success('Đã chấm xong Writing.');
-                },
+                onSuccess: () => message.success('Đã nhận bài Writing.'),
                 onError: (error: any) => {
                     refetch();
                     const backendMessage = error?.response?.data?.message;
@@ -385,6 +341,7 @@ export const ClientSessionSubmitPage = () => {
                 headerSlot={headerSlot}
                 session={session}
                 showWritingScoringView={showWritingScoringView}
+                reconnectWriting={writingStatus?.state === 'Disconnected'}
                 canSubmitNow={canSubmitNow}
                 canRetryWritingScore={canRetryWritingScore}
                 activeSubmitLoading={activeSubmitLoading}
@@ -392,7 +349,7 @@ export const ClientSessionSubmitPage = () => {
                 canUseWritingCopilot={canUseWritingCopilot}
                 writingCopilotOpen={writingCopilotOpen}
                 onBack={() => navigate('/app/my-exams')}
-                onSubmit={handleSubmit}
+                onSubmit={canRetryWritingScore ? retryWriting : handleSubmit}
                 onRestart={() => {
                     if (session.skillType.trim().toUpperCase() === 'LISTENING') {
                         setPendingListeningRestart(true);
@@ -414,17 +371,16 @@ export const ClientSessionSubmitPage = () => {
                 }}
             >
                 <Space direction="vertical" size={20} style={{ width: '100%' }}>
-                    {showWritingScoringView ? (
+                    {isWritingSession && (showWritingScoringView || canRetryWritingScore) && (
                         <WritingScoringLoadingCard
-                            activeSubmitLoading={activeSubmitLoading}
-                            writingScoringPhaseIndex={writingScoringPhaseIndex}
-                            writingScoringStages={WRITING_SCORING_STAGES}
-                            submittedWritingTasks={submittedWritingTasks}
+                            state={activeSubmitLoading ? 'Sending' : writingStatus?.state}
+                            completed={writingStatus?.completed ?? 0}
                             totalTasks={writingTasks.length}
+                            onRetry={retryWriting}
                         />
-                    ) : null}
+                    )}
 
-                    {!showWritingScoringView ? (
+                    {!showWritingScoringView && !canRetryWritingScore ? (
                         <Row gutter={[16, 16]}>
                             <Col xs={24} lg={mainColLg}>
                                 <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -439,7 +395,7 @@ export const ClientSessionSubmitPage = () => {
                                         summaryInfoCards={summaryInfoCards}
                                         activeSubmitLoading={activeSubmitLoading}
                                         onBackToRunner={() => navigate(getSessionRunnerPath(session.sessionId, session.skillType))}
-                                        onSubmit={handleSubmit}
+                                        onSubmit={canRetryWritingScore ? retryWriting : handleSubmit}
                                     />
 
                                     {isWritingSession && !showWritingScoringView && writingFeedbacks.length > 0 ? (

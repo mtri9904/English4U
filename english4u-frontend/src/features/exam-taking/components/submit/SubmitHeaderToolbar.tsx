@@ -10,6 +10,7 @@ interface SubmitHeaderToolbarProps {
     headerSlot: HTMLElement | null;
     session: PracticeSessionDto;
     showWritingScoringView: boolean;
+    reconnectWriting?: boolean;
     canSubmitNow: boolean;
     canRetryWritingScore: boolean;
     activeSubmitLoading: boolean;
@@ -26,6 +27,7 @@ export const SubmitHeaderToolbar: React.FC<SubmitHeaderToolbarProps> = ({
     headerSlot,
     session,
     showWritingScoringView,
+    reconnectWriting,
     canSubmitNow,
     canRetryWritingScore,
     activeSubmitLoading,
@@ -260,7 +262,7 @@ export const SubmitHeaderToolbar: React.FC<SubmitHeaderToolbarProps> = ({
                         loading={activeSubmitLoading}
                         onClick={onSubmit}
                     >
-                        {canRetryWritingScore ? 'Chấm lại' : 'Nộp bài'}
+                        {reconnectWriting ? 'Kết nối lại' : canRetryWritingScore ? 'Chấm lại' : 'Nộp bài'}
                     </Button>
                 ) : (
                     <Button

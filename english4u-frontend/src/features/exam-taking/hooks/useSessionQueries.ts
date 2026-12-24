@@ -110,11 +110,7 @@ export const useSubmitWritingMutation = () => {
 
     return useMutation({
         mutationFn: sessionService.submitWriting,
-        onSuccess: (result) => {
-            queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all });
-            queryClient.invalidateQueries({ queryKey: sessionQueryKeys.detail(result.sessionId) });
-            queryClient.invalidateQueries({ queryKey: userKeys.profile });
-        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all }),
     });
 };
 

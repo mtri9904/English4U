@@ -59,6 +59,7 @@ export const ApiRouters = {
         HIGHLIGHTS: (sessionId: string | number) => `/practice/sessions/${sessionId}/highlights`,
         SPEAKING_RECORDINGS: (sessionId: string | number) => `/practice/sessions/${sessionId}/speaking-recordings`,
         SUBMIT_READING_LISTENING: (sessionId: string | number) => `/practice/sessions/${sessionId}/submit-reading-listening`,
+        WRITING_STATUS: (sessionId: string | number) => `/practice/sessions/${sessionId}/writing-status`,
         SUBMIT_WRITING: (sessionId: string | number) => `/practice/sessions/${sessionId}/submit-writing`,
         SUBMIT_SPEAKING: (sessionId: string | number) => `/practice/sessions/${sessionId}/submit-speaking`,
         RESCORE_SPEAKING: (sessionId: string | number) => `/practice/sessions/${sessionId}/rescore-speaking`,
