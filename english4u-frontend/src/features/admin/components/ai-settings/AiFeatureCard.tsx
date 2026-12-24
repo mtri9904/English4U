@@ -1,7 +1,8 @@
 import { formatLimit } from '../../utils/formatLimit';
 import React from 'react';
+import { Reorder, useReducedMotion } from 'framer-motion';
 import { Button, Select, Tag } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined, CloseOutlined } from '@ant-design/icons';
+import { ArrowDownOutlined, ArrowUpOutlined, CloseOutlined, HolderOutlined } from '@ant-design/icons';
 import { getFeatureMeta, getFeatureIcon } from '../../constants/aiSettings.constants';
 import type { AiFeatureConfigDto, GeminiModelDto } from '../../types/aiSettings.types';
 
@@ -38,6 +39,7 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
     onPrimaryChange,
     onFallbacksChange,
 }) => {
+    const reducedMotion = useReducedMotion();
     const meta = getFeatureMeta(feature.key);
     const activeModelMeta = modelLookup.get(primaryModel.toLowerCase());
 
@@ -84,19 +86,29 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
             <p className="mt-2 text-[13px] text-slate-600">{meta.recommended}</p>
         </section>
         <h3 className="font-bold">Thứ tự dự phòng</h3>
-        <p className="mb-3 mt-1 text-slate-600">Khi cần chuyển model, hệ thống thử lần lượt từ trên xuống.</p>
-        <ol className="divide-y divide-slate-100">
-            {fallbackModels.map((model, index) => <li key={model} className="flex items-center gap-2 py-2">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{index + 1}</span>
-                <span className="min-w-0 flex-1 font-medium">{model}</span>
-                <div className="flex">
+        <p className="mb-3 mt-1 text-slate-600">K?o t?ng d?ng ?? ??i th? t?. H? th?ng th? l?n l??t t? tr?n xu?ng.</p>
+        <Reorder.Group as="ol" axis="y" values={fallbackModels} onReorder={onFallbacksChange}
+            aria-label="Th? t? model d? ph?ng" className="divide-y divide-slate-100">
+            {fallbackModels.map((model, index) => <Reorder.Item key={model} value={model}
+                dragListener={!disabled && fallbackModels.length > 1}
+                dragMomentum={false}
+                layout="position"
+                transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+                whileDrag={{ backgroundColor: '#eff6ff', borderRadius: 8 }}
+                className="relative flex items-center gap-1 bg-white hover:bg-slate-50 sm:gap-2">
+                <div className={`flex min-w-0 flex-1 select-none items-center gap-1 py-3 sm:gap-2 ${disabled || fallbackModels.length < 2 ? '' : 'touch-none cursor-grab active:cursor-grabbing'}`}>
+                    <HolderOutlined aria-hidden className="text-base text-slate-500" />
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{index + 1}</span>
+                    <span className="min-w-0 flex-1 font-medium">{model}</span>
+                </div>
+                <div className="flex shrink-0" onPointerDown={event => event.stopPropagation()}>
                     <Button type="text" aria-label={'Đưa lên ' + model} disabled={disabled || !index} icon={<ArrowUpOutlined />} onClick={() => move(index, -1)} />
                     <Button type="text" aria-label={'Đưa xuống ' + model} disabled={disabled || index === fallbackModels.length - 1} icon={<ArrowDownOutlined />} onClick={() => move(index, 1)} />
                     <Button type="text" danger aria-label={'Bỏ ' + model} disabled={disabled} icon={<CloseOutlined />}
                         onClick={() => onFallbacksChange(fallbackModels.filter(id => id !== model))} />
                 </div>
-            </li>)}
-        </ol>
+            </Reorder.Item>)}
+        </Reorder.Group>
         <Select<string, ModelSelectOption> {...picker} aria-label="Thêm model dự phòng" value={undefined}
             placeholder="Thêm model dự phòng" options={modelSelectOptions.filter(o => o.value !== primaryModel && !fallbackModels.includes(o.value))}
             onChange={id => onFallbacksChange([...fallbackModels, id])} />
