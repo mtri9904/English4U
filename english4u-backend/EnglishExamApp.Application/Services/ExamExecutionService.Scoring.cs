@@ -16,6 +16,7 @@ public sealed partial class ExamExecutionService
     {
         using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
 
+        await using var tx = await LockSessionAsync(userId, sessionId, cancellationToken);
         var session = await context.ExamSessions
             .AsSplitQuery()
             .Include(item => item.Exam)
@@ -38,6 +39,7 @@ public sealed partial class ExamExecutionService
         }
 
         var result = await GradeSessionAsync(session, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return result;
     }
 
@@ -67,7 +69,7 @@ public sealed partial class ExamExecutionService
             return await BuildWritingSessionResultAsync(sessionId, session.ExamId, session.Status, writingTasks.Count, cancellationToken);
         }
 
-        var answersByTaskId = session.UserAnswers
+        var answersByTaskId = LatestAnswers(session.UserAnswers)
             .Where(answer => answer.WritingTaskId != null)
             .ToDictionary(answer => answer.WritingTaskId!.Value);
 
@@ -330,7 +332,7 @@ public sealed partial class ExamExecutionService
 
         await ReallocateChooseNAnswersAsync(session, objectiveQuestions, cancellationToken);
 
-        var answersByQuestionId = session.UserAnswers
+        var answersByQuestionId = LatestAnswers(session.UserAnswers)
             .Where(answer => answer.QuestionId != null && answer.Question is not null)
             .ToDictionary(answer => answer.QuestionId!.Value);
         var chooseNCorrectTokensByQuestionId = await GetChooseNCorrectTokensByQuestionIdAsync(session.ExamId, cancellationToken);
@@ -707,7 +709,7 @@ public sealed partial class ExamExecutionService
             .Where(q => chooseNQuestionIds.Contains(q.Id))
             .ToListAsync(cancellationToken);
 
-        var chooseNAnswers = session.UserAnswers
+        var chooseNAnswers = LatestAnswers(session.UserAnswers)
             .Where(ua => ua.QuestionId != null && chooseNQuestionIds.Contains(ua.QuestionId.Value))
             .ToList();
 

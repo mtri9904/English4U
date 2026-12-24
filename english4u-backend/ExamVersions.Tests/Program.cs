@@ -44,11 +44,37 @@ await db.SaveChangesAsync();
 var done = await runner.StartPracticeSessionAsync(other.Id, original);
 var question = await db.Questions.FirstAsync();
 await runner.UpdatePracticeSessionAnswersAsync(other.Id, done.SessionId, new(300, [new(question.Id, null, null, "A")]));
+// Existing databases may predate the unique index.
+await db.Database.ExecuteSqlRawAsync("DROP INDEX UX_user_answers_session_question");
+db.UserAnswers.Add(new UserAnswer {
+    Id = Guid.NewGuid(), SessionId = done.SessionId, QuestionId = question.Id,
+    AnswerText = "B", SubmittedAt = DateTime.UtcNow.AddMinutes(-1)
+});
+await db.SaveChangesAsync();
+db.ChangeTracker.Clear();
+var recovered = await runner.GetPracticeSessionAsync(other.Id, done.SessionId);
+Check(recovered!.Answers.Single().AnswerText == "A", "recover latest duplicate answer");
+await runner.UpdatePracticeSessionAnswersAsync(other.Id, done.SessionId, new(299, [new(question.Id, null, null, null)]));
+Check((await runner.GetPracticeSessionAsync(other.Id, done.SessionId))!.Answers.Single().AnswerText == null,
+    "cleared answer stays cleared");
+await runner.UpdatePracticeSessionAnswersAsync(other.Id, done.SessionId, new(298, [new(question.Id, null, null, "A")]));
+Check(await db.UserAnswers.CountAsync(x => x.SessionId == done.SessionId) == 2, "save reuses latest row");
 var score = await runner.SubmitReadingListeningAsync(other.Id, done.SessionId);
 Check(score.CorrectQuestions == 1, "score V1");
 var active = await runner.StartPracticeSessionAsync(user.Id, original);
 var duplicate = await runner.StartPracticeSessionAsync(user.Id, original, true);
 Check(duplicate.SessionId == active.SessionId, "rapid double start reuses the same session");
+var concurrentOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
+    .UseSqlite(db.Database.GetDbConnection()).Options;
+await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Task.Run(async () =>
+{
+    await using var writerDb = new ApplicationDbContext(concurrentOptions);
+    var writer = new ExamExecutionService(writerDb, null!, null!, NullLogger<ExamExecutionService>.Instance);
+    await writer.UpdatePracticeSessionAnswersAsync(user.Id, active.SessionId,
+        new(290, [new(question.Id, null, null, $"choice-{i}")]));
+})));
+Check(await db.UserAnswers.CountAsync(a => a.SessionId == active.SessionId && a.QuestionId == question.Id) == 1,
+    "eight concurrent autosaves create one answer without unique index");
 db.ChangeTracker.Clear();
 await exams.UpdateExamAsync(original, Reading("B"));
 var row = (await exams.GetAllAsync()).Single();

@@ -322,6 +322,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<UserAnswer>(entity =>
         {
             entity.ToTable("user_answers");
+            entity.HasIndex(e => new { e.SessionId, e.QuestionId })
+                .HasDatabaseName("UX_user_answers_session_question").IsUnique();
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id").HasMaxLength(36);
             entity.Property(e => e.SessionId).HasColumnName("sessionId").HasMaxLength(36);

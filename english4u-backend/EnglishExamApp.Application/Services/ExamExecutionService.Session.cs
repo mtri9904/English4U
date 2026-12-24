@@ -516,11 +516,44 @@ public sealed partial class ExamExecutionService
         return new MyPracticeStatsDto(totalPracticedExams, inProgressCount, completedCount, averageScore);
     }
 
+    private static IEnumerable<UserAnswer> LatestAnswers(IEnumerable<UserAnswer> rows) =>
+        rows.GroupBy(row => (row.SessionId, row.QuestionId, row.WritingTaskId, row.SpeakingQuestionId))
+            .Select(group => group.OrderByDescending(row => row.SubmittedAt).ThenByDescending(row => row.Id).First());
+
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockSessionAsync(
+        Guid userId, Guid sessionId, CancellationToken cancellationToken)
+    {
+        if (context.Database.ProviderName != "Pomelo.EntityFrameworkCore.MySql")
+            return await context.Database.BeginTransactionAsync(cancellationToken);
+
+        var tx = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
+        try
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM exam_sessions WHERE id = {sessionId} AND userId = {userId} FOR UPDATE", cancellationToken);
+            return tx;
+        }
+        catch
+        {
+            await tx.DisposeAsync();
+            throw;
+        }
+    }
+
     public async Task UpdatePracticeSessionAnswersAsync(
         Guid userId,
         Guid sessionId,
         UpdatePracticeSessionAnswersDto dto,
         CancellationToken cancellationToken = default)
+    {
+        using var guard = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
+        await using var tx = await LockSessionAsync(userId, sessionId, cancellationToken);
+        await SaveAnswersAsync(userId, sessionId, dto, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
+
+    private async Task SaveAnswersAsync(Guid userId, Guid sessionId, UpdatePracticeSessionAnswersDto dto,
+        CancellationToken cancellationToken)
     {
         var session = await context.ExamSessions
             .FirstOrDefaultAsync(item => item.Id == sessionId && item.UserId == userId, cancellationToken)
@@ -588,9 +621,9 @@ public sealed partial class ExamExecutionService
             return;
         }
 
-        var existingAnswers = await context.UserAnswers
+        var existingAnswers = LatestAnswers(await context.UserAnswers
             .Where(answer => answer.SessionId == sessionId && answer.QuestionId != null && validQuestionIds.Contains(answer.QuestionId.Value))
-            .ToDictionaryAsync(answer => answer.QuestionId!.Value, cancellationToken);
+            .ToListAsync(cancellationToken)).ToDictionary(answer => answer.QuestionId!.Value);
 
         var now = DateTime.UtcNow;
         foreach (var input in inputs.Where(item => item.QuestionId.HasValue && validQuestionIds.Contains(item.QuestionId.Value)))
@@ -616,9 +649,9 @@ public sealed partial class ExamExecutionService
             });
         }
 
-        var existingWritingAnswers = await context.UserAnswers
+        var existingWritingAnswers = LatestAnswers(await context.UserAnswers
             .Where(answer => answer.SessionId == sessionId && answer.WritingTaskId != null && validWritingTaskIds.Contains(answer.WritingTaskId.Value))
-            .ToDictionaryAsync(answer => answer.WritingTaskId!.Value, cancellationToken);
+            .ToListAsync(cancellationToken)).ToDictionary(answer => answer.WritingTaskId!.Value);
 
         foreach (var input in writingInputs.Where(item => item.WritingTaskId.HasValue && validWritingTaskIds.Contains(item.WritingTaskId.Value)))
         {
@@ -643,10 +676,10 @@ public sealed partial class ExamExecutionService
             });
         }
 
-        var existingSpeakingAnswers = await context.UserAnswers
+        var existingSpeakingAnswers = LatestAnswers(await context.UserAnswers
             .Where(answer => answer.SessionId == sessionId && answer.SpeakingQuestionId != null && validSpeakingQuestionIds.Contains(answer.SpeakingQuestionId.Value))
             .Include(answer => answer.UserAudioRecords)
-            .ToDictionaryAsync(answer => answer.SpeakingQuestionId!.Value, cancellationToken);
+            .ToListAsync(cancellationToken)).ToDictionary(answer => answer.SpeakingQuestionId!.Value);
 
         foreach (var input in speakingInputs.Where(item => item.SpeakingQuestionId.HasValue && validSpeakingQuestionIds.Contains(item.SpeakingQuestionId.Value)))
         {
@@ -804,7 +837,7 @@ public sealed partial class ExamExecutionService
         }
 
         var normalizedAnswer = string.IsNullOrWhiteSpace(dto.AnswerText) ? null : dto.AnswerText.Trim();
-        var answer = session.UserAnswers
+        var answer = LatestAnswers(session.UserAnswers)
             .FirstOrDefault(item => item.SpeakingQuestionId == dto.SpeakingQuestionId);
 
         if (answer is null)
@@ -1097,7 +1130,7 @@ public sealed partial class ExamExecutionService
             .OrderBy(item => item.Question!.QuestionNumber)
             .ToListAsync(cancellationToken);
 
-        var objectiveAnswers = answers
+        var objectiveAnswers = LatestAnswers(answers)
             .Where(item => item.Question is not null)
             .Select(item =>
             {
@@ -1128,7 +1161,7 @@ public sealed partial class ExamExecutionService
             .OrderBy(item => item.WritingTask!.TaskNumber)
             .ToListAsync(cancellationToken);
 
-        var writingAnswerDtos = writingAnswers
+        var writingAnswerDtos = LatestAnswers(writingAnswers)
             .Select(item => new PracticeSessionAnswerDto(
                 Guid.Empty,
                 item.WritingTaskId,
@@ -1164,7 +1197,7 @@ public sealed partial class ExamExecutionService
             .ThenBy(item => item.SpeakingQuestion!.OrderIndex)
             .ToListAsync(cancellationToken);
 
-        var speakingAnswerDtos = speakingAnswers
+        var speakingAnswerDtos = LatestAnswers(speakingAnswers)
             .Select(item =>
             {
                 var audioRecord = item.UserAudioRecords
