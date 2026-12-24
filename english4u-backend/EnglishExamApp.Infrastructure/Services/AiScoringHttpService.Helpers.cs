@@ -450,7 +450,7 @@ public sealed partial class AiScoringHttpService
             var translated = GeminiGenerateContentResponseParser.DeserializeScoreResponse(responseBody, JsonOptions);
             return translated is null
                 ? result
-                : AiScoreResponseNormalizer.NormalizeWriting(sessionId, answerId, translated);
+                : AiScoreResponseNormalizer.MergeWritingTranslation(result, translated);
         }
         catch (Exception ex)
         {

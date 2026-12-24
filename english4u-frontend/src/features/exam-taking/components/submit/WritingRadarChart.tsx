@@ -134,16 +134,6 @@ export const WritingRadarChart: React.FC<WritingRadarChartProps> = ({ feedbacks,
                     </g>
                 ))}
             </svg>
-            {!compact && (
-                <dl style={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '6px 12px', margin: '0 auto 12px', textAlign: 'left', fontSize: 13 }}>
-                    {points.map(({ label, code }) => (
-                        <React.Fragment key={label}>
-                            <dt style={{ color: '#92400e', fontWeight: 700 }}>{code}</dt>
-                            <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{label.replace(/ \([A-Z]{2,3}\)$/, '')}</dd>
-                        </React.Fragment>
-                    ))}
-                </dl>
-            )}
         </div>
     );
 };

@@ -140,6 +140,21 @@ public sealed partial class ExamExecutionService
                 : speakingQuestionCount > 0
                     ? await BuildSpeakingSessionResultAsync(sessionId, header.ExamId, header.Status, speakingQuestionCount, cancellationToken)
                     : null;
+        if (writingTaskCount > 0 && result?.WritingScore != null)
+        {
+            var repaired = answers.Select(x => x.WritingTaskId.HasValue ? WritingBands.RepairLegacy(x) : x).ToList();
+            if (!answers.SequenceEqual(repaired))
+            {
+                answers = repaired;
+                var tasks = answers.Where(x => x.WritingTaskId.HasValue).ToArray();
+                if (tasks.Length == writingTaskCount)
+                {
+                    var band = WritingBands.Weighted(tasks.Select(t => (t.ScoreEarned, t.WritingTaskNumber)));
+                    result = result with { WritingScore = band, TotalBandScore = IeltsScoringCalculator.CalculateOverallBand(
+                        result.ReadingScore, result.ListeningScore, band, result.SpeakingScore) };
+                }
+            }
+        }
         var answerMap = answers
             .Where(answer => answer.QuestionId != Guid.Empty)
             .ToDictionary(answer => answer.QuestionId, answer => answer.AnswerText);

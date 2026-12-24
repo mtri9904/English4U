@@ -17,6 +17,7 @@ export const WRITING_CRITERIA = [
 
 export const WRITING_CRITERIA_LABELS: Record<string, string> = {
     'Task Achievement': 'Đáp ứng yêu cầu đề bài (TA)',
+    'Task Response': 'Trả lời yêu cầu đề bài (TR)',
     'Coherence and Cohesion': 'Tính mạch lạc & liên kết (CC)',
     'Lexical Resource': 'Vốn từ vựng (LR)',
     'Grammatical Range and Accuracy': 'Độ đa dạng & chính xác ngữ pháp (GRA)',

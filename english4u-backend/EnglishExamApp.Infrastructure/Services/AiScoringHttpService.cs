@@ -133,7 +133,7 @@ public sealed partial class AiScoringHttpService(
             if (string.IsNullOrWhiteSpace(answer.AnswerText))
                 throw new InvalidOperationException("Missing writing answer.");
 
-            if (!saved.TryGetValue(answer.Id, out var result))
+            if (!saved.TryGetValue(answer.Id, out var result) || !AiScoreResponseNormalizer.HasWritingRubrics(result))
             {
                 result = await RequestGeminiWritingScoreAsync(sessionId, answer, cancellationToken)
                     ?? throw new InvalidOperationException("Missing Writing score.");
@@ -166,9 +166,8 @@ public sealed partial class AiScoringHttpService(
             return;
         }
 
-        var weightedScore = IeltsScoringCalculator.RoundBand(
-            scoredItems.Sum(item => item.Result.OverallBand * item.Weight) /
-            scoredItems.Sum(item => item.Weight));
+        var weightedScore = WritingBands.Weighted(scoredItems.Select(item =>
+            (item.Result.OverallBand, item.Answer.WritingTask?.TaskNumber)));
 
         await UpdateScoringResult(
             sessionId,

@@ -42,7 +42,6 @@ import {
     getWritingAnswerMap,
     getWritingFeedbacks,
     getWritingTaskChartData,
-    getWritingTaskFeedbackSections,
     getWritingTasks,
     parseWritingAssets,
 } from '../utils/sessionReview.utils';
@@ -232,7 +231,6 @@ export const ClientSessionSubmitPage = () => {
     const writingFeedbacks = getWritingFeedbacks(session);
     const orderedWritingFeedbacks = getWeightedWritingFeedbackByCriteria(session);
     const writingTaskChartData = getWritingTaskChartData(session);
-    const writingTaskFeedbackSections = getWritingTaskFeedbackSections(session);
     const writingTaskSubmissions = writingTasks.map((task, index) => {
         const answerText = writingAnswerMap[task.id] ?? '';
         return {
@@ -442,7 +440,7 @@ export const ClientSessionSubmitPage = () => {
                             canUseWritingCopilot={canUseWritingCopilot}
                             onFocusWritingCopilotTask={handleFocusWritingCopilotTask}
                             writingFeedbacks={writingFeedbacks}
-                            writingTaskFeedbackSections={writingTaskFeedbackSections}
+                            writingTaskFeedbackSections={writingTaskChartData}
                             writingCorrections={writingCorrections}
                         />
                     ) : null}

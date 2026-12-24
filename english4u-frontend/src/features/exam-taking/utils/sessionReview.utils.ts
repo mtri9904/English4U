@@ -142,26 +142,26 @@ export const getWritingFeedbacks = (session?: PracticeSessionDto | null) => (
         .flatMap((answer) => answer.feedbacks ?? [])
 );
 
-export const matchWritingFeedbackCriteria = (feedbacks: PracticeSessionFeedbackDto[], criteria: string) => (
-    feedbacks.find((feedback) => feedback.criteria === criteria)
-    ?? feedbacks.find((feedback) => feedback.criteria.toLowerCase().includes(criteria.toLowerCase().split(' ')[0]))
-);
-
-export const orderWritingFeedbacksByCriteria = (feedbacks: PracticeSessionFeedbackDto[]) => (
-    WRITING_CRITERIA.map((criteria) => (
-        matchWritingFeedbackCriteria(feedbacks, criteria)
-        ?? { criteria, bandScore: 0, comment: null, improvements: null }
-    ))
-);
-
-export const calculateFeedbackAverageBand = (feedbacks: PracticeSessionFeedbackDto[]) => {
-    const validFeedbacks = feedbacks.filter((feedback) => feedback.bandScore > 0);
-    if (validFeedbacks.length === 0) {
-        return null;
-    }
-
-    return roundIeltsBand(validFeedbacks.reduce((total, feedback) => total + feedback.bandScore, 0) / validFeedbacks.length);
+const writingKeys: Record<string, string> = {
+    'task achievement/response': 'Task Achievement',
+    'task response': 'Task Achievement',
+    ta: 'Task Achievement', tr: 'Task Achievement',
+    cc: 'Coherence and Cohesion', lr: 'Lexical Resource', gra: 'Grammatical Range and Accuracy',
 };
+
+export const matchWritingFeedbackCriteria = (feedbacks: PracticeSessionFeedbackDto[], criteria: string) =>
+    feedbacks.find(feedback => {
+        const key = feedback.criteria.trim().toLowerCase();
+        return (writingKeys[key] ?? key).toLowerCase() === criteria.toLowerCase();
+    });
+
+export const orderWritingFeedbacksByCriteria = (feedbacks: PracticeSessionFeedbackDto[], taskNumber: number) =>
+    WRITING_CRITERIA.flatMap(criteria => {
+        const feedback = matchWritingFeedbackCriteria(feedbacks, criteria);
+        if (!feedback) return [];
+        const name = criteria === 'Task Achievement' && taskNumber === 2 ? 'Task Response' : criteria;
+        return [{ ...feedback, criteria: name }];
+    });
 
 export const getWeightedWritingFeedbackByCriteria = (session?: PracticeSessionDto | null): PracticeSessionFeedbackDto[] => (
     WRITING_CRITERIA.map((criteria) => {
@@ -192,30 +192,15 @@ export const getWeightedWritingFeedbackByCriteria = (session?: PracticeSessionDt
 
 export const getWritingTaskChartData = (session?: PracticeSessionDto | null) => (
     (session?.answers ?? [])
-        .filter((answer) => answer.writingTaskId && (answer.feedbacks?.length ?? 0) > 0)
+        .filter(answer => answer.writingTaskId && answer.feedbacks?.length)
         .sort((left, right) => (left.writingTaskNumber ?? 0) - (right.writingTaskNumber ?? 0))
         .map((answer, index) => {
-            const feedbacks = orderWritingFeedbacksByCriteria(answer.feedbacks ?? []);
+            const taskNumber = answer.writingTaskNumber ?? index + 1;
             return {
                 key: answer.writingTaskId ?? `writing-task-${index}`,
-                taskNumber: answer.writingTaskNumber ?? index + 1,
-                band: answer.scoreEarned > 0 ? roundIeltsBand(answer.scoreEarned) : calculateFeedbackAverageBand(feedbacks),
-                feedbacks,
-            };
-        })
-);
-
-export const getWritingTaskFeedbackSections = (session?: PracticeSessionDto | null) => (
-    (session?.answers ?? [])
-        .filter((answer) => answer.writingTaskId && (answer.feedbacks?.length ?? 0) > 0)
-        .sort((left, right) => (left.writingTaskNumber ?? 0) - (right.writingTaskNumber ?? 0))
-        .map((answer, index) => {
-            const feedbacks = orderWritingFeedbacksByCriteria(answer.feedbacks ?? []);
-            return {
-                key: answer.writingTaskId ?? `writing-task-feedback-${index}`,
-                taskNumber: answer.writingTaskNumber ?? index + 1,
-                band: answer.scoreEarned > 0 ? roundIeltsBand(answer.scoreEarned) : calculateFeedbackAverageBand(feedbacks),
-                feedbacks,
+                taskNumber,
+                band: answer.scoreEarned,
+                feedbacks: orderWritingFeedbacksByCriteria(answer.feedbacks ?? [], taskNumber),
             };
         })
 );

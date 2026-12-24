@@ -4,45 +4,51 @@ namespace EnglishExamApp.Infrastructure.Services;
 
 internal static class AiScoreResponseNormalizer
 {
-    private static readonly string[] WritingCriteria =
-    [
-        "Task Achievement/Response",
-        "Coherence and Cohesion",
-        "Lexical Resource",
-        "Grammatical Range and Accuracy"
-    ];
-
     public static bool HasWritingRubrics(AiScoreResponse? score) =>
-        score?.Rubrics is { Count: 4 } rubrics && WritingCriteria.All(name =>
-            rubrics.Any(r => r is { Band: >= 0 and <= 9 } && string.Equals(r.Criteria, name, StringComparison.OrdinalIgnoreCase)));
+        score?.Rubrics is { Count: 4 } rows && rows.All(r => r is not null) &&
+        WritingBands.Complete(rows.Select(r => (r.Criteria, r.Band)));
 
     public static AiScoreResponse NormalizeWriting(Guid sessionId, Guid answerId, AiScoreResponse result)
     {
-        var rubrics = (result.Rubrics ?? [])
-            .Where(rubric => !string.IsNullOrWhiteSpace(rubric.Criteria))
-            .Select(rubric => rubric with { Band = IeltsScoringCalculator.RoundBand(rubric.Band) })
-            .ToList();
+        if (!HasWritingRubrics(result))
+            throw new InvalidOperationException("Expected four distinct Writing criteria with valid scores.");
 
-        foreach (var criteria in WritingCriteria)
+        var rubrics = result.Rubrics.Select(r => r with
         {
-            if (rubrics.Any(rubric => rubric.Criteria.Equals(criteria, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
-            rubrics.Add(new AiRubricScore(criteria, 0, "AI không trả rubric này.", "Cần chấm lại để có nhận xét đầy đủ."));
-        }
-
-        var overallBand = rubrics.Count > 0
-            ? IeltsScoringCalculator.RoundBand(rubrics.Average(rubric => rubric.Band))
-            : IeltsScoringCalculator.RoundBand(result.OverallBand);
-
+            Criteria = WritingBands.Criterion(r.Criteria)!,
+            Band = IeltsScoringCalculator.RoundBand(r.Band)
+        }).ToList();
         return result with
         {
-            SessionId = string.IsNullOrWhiteSpace(result.SessionId) ? sessionId.ToString() : result.SessionId,
-            AnswerId = string.IsNullOrWhiteSpace(result.AnswerId) ? answerId.ToString() : result.AnswerId,
-            OverallBand = overallBand,
+            SessionId = sessionId.ToString(),
+            AnswerId = answerId.ToString(),
+            OverallBand = WritingBands.Average(rubrics.Select(r => r.Band)),
             Rubrics = rubrics
+        };
+    }
+
+    public static AiScoreResponse MergeWritingTranslation(AiScoreResponse original, AiScoreResponse translated)
+    {
+        if (!HasWritingRubrics(translated)) return original;
+        var byName = translated.Rubrics.ToDictionary(r => WritingBands.Criterion(r.Criteria)!);
+        static string Text(string? translatedText, string originalText) =>
+            string.IsNullOrWhiteSpace(translatedText) ? originalText : translatedText;
+        return original with
+        {
+            OverallFeedback = string.IsNullOrWhiteSpace(translated.OverallFeedback)
+                ? original.OverallFeedback : translated.OverallFeedback,
+            Rubrics = original.Rubrics.Select(r =>
+            {
+                var text = byName[WritingBands.Criterion(r.Criteria)!];
+                return r with { Comment = Text(text.Comment, r.Comment), Improvements = Text(text.Improvements, r.Improvements) };
+            }).ToList(),
+            DetailedCorrections = original.DetailedCorrections?.Select(c =>
+            {
+                var match = translated.DetailedCorrections?.FirstOrDefault(t =>
+                    t.StartIndex == c.StartIndex && t.EndIndex == c.EndIndex &&
+                    t.OriginalText == c.OriginalText && t.CorrectedText == c.CorrectedText);
+                return string.IsNullOrWhiteSpace(match?.Explanation) ? c : c with { Explanation = match.Explanation };
+            }).ToList()
         };
     }
 
