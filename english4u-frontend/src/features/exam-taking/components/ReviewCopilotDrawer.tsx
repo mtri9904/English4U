@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Alert, Button, Space, Typography } from 'antd';
-import { CloseOutlined } from '@ant-design/icons';
+import { ArrowDownOutlined, CloseOutlined } from '@ant-design/icons';
 import type { CopilotChatMessage, CopilotFocusPayload, CopilotReplayAction, ReviewCopilotContext } from '../types/copilot.types';
 import { COPILOT_PANEL_FIXED_TOP } from '../constants/reviewCopilot.constants';
 import { useCopilotDrawerResize } from '../hooks/useCopilotDrawerResize';
@@ -30,6 +30,7 @@ export interface ReviewCopilotDrawerProps {
     onClearSelection: () => void;
     selectionChipLabel?: string;
     onReservedWidthChange?: (nextWidth: number) => void;
+    activeReplay?: CopilotReplayAction | null;
     onPlayReplayAction?: (action: CopilotReplayAction) => void;
 }
 
@@ -52,9 +53,17 @@ export const ReviewCopilotDrawer = ({
     onClearSelection,
     selectionChipLabel,
     onReservedWidthChange,
+    activeReplay,
     onPlayReplayAction,
 }: ReviewCopilotDrawerProps) => {
-    const scrollAnchorRef = useRef<HTMLDivElement | null>(null);
+    const thread = useRef<HTMLDivElement>(null);
+    const following = useRef(true);
+    const [showLatest, setShowLatest] = useState(false);
+    const goToLatest = () => {
+        following.current = true;
+        setShowLatest(false);
+        if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+    };
     const composerRef = useRef<any>(null);
 
     const {
@@ -66,10 +75,11 @@ export const ReviewCopilotDrawer = ({
     const canSend = draftMessage.trim().length > 0 && !loadingContext && !isStreaming && !!context;
 
     useEffect(() => {
-        scrollAnchorRef.current?.scrollIntoView({
-            behavior: messages.length > 0 ? 'smooth' : 'auto',
-            block: 'end',
-        });
+        if (open) goToLatest();
+    }, [open, context?.sessionId, messages.length]);
+
+    useEffect(() => {
+        if (following.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
     }, [messages, isStreaming, loadingContext]);
 
     useEffect(() => {
@@ -131,13 +141,13 @@ export const ReviewCopilotDrawer = ({
                     width: actualPanelWidth,
                     minWidth: actualPanelWidth,
                     maxWidth: actualPanelWidth,
-                    height: `calc(100vh - ${COPILOT_PANEL_FIXED_TOP}px)`,
+                    height: `calc(100dvh - ${COPILOT_PANEL_FIXED_TOP}px)`,
                     borderLeft: '1px solid #dbeafe',
                     borderTop: '1px solid #dbeafe',
                     borderRadius: '24px 0 0 0',
                     overflow: 'hidden',
                     overflowX: 'hidden',
-                    background: 'linear-gradient(180deg, #f8fbff 0%, #ffffff 55%)',
+                    background: '#fff',
                     boxShadow: '0 18px 42px rgba(15, 23, 42, 0.16)',
                     pointerEvents: 'auto',
                 }}
@@ -180,17 +190,21 @@ export const ReviewCopilotDrawer = ({
                         backdropFilter: 'blur(12px)',
                     }}
                 >
-                    <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-                            <div style={{ minWidth: 0 }}>
-                                <Title level={5} style={{ margin: 0 }}>Hỏi AI</Title>
-                            </div>
-                            <Button type="text" icon={<CloseOutlined />} onClick={onClose} aria-label="Đóng AI Copilot" />
+                    <div className="flex items-center gap-3">
+                        <img src="/images/ai-tutor.svg" alt="" width={40} height={40} className="shrink-0" />
+                        <div className="flex-1">
+                            <Title level={5} style={{ margin: 0 }}>Hỏi AI</Title>
+                            <div className="text-xs text-slate-600">Xem lại bài làm{context?.skillType && ' · ' + context.skillType}</div>
                         </div>
-                    </Space>
+                        <Button type="text" icon={<CloseOutlined />} onClick={onClose} aria-label="Đóng Hỏi AI" />
+                    </div>
                 </div>
 
-                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: 18 }}>
+                <div ref={thread} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-5"
+                    onScroll={({ currentTarget: el }) => {
+                        following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 48;
+                        setShowLatest(!following.current);
+                    }}>
                     {loadingContext ? (
                         <div
                             style={{
@@ -211,16 +225,17 @@ export const ReviewCopilotDrawer = ({
                             onSendMessage={onSendMessage}
                         />
                     ) : (
-                        <Space direction="vertical" size={14} style={{ width: '100%' }}>
+                        <div className="flex flex-col gap-6">
                             {messages.map((msg) => (
                                 <CopilotMessageItem
                                     key={msg.id}
                                     message={msg}
                                     skillType={context?.skillType}
+                                    activeReplay={activeReplay}
                                     onPlayReplayAction={onPlayReplayAction}
                                 />
                             ))}
-                        </Space>
+                        </div>
                     )}
 
                     {errorMessage ? (
@@ -232,7 +247,11 @@ export const ReviewCopilotDrawer = ({
                         />
                     ) : null}
 
-                    <div ref={scrollAnchorRef} />
+                    {showLatest && messages.length > 0 && (
+                        <div className="sticky bottom-0 flex justify-center">
+                            <Button shape="round" icon={<ArrowDownOutlined />} onClick={goToLatest}>Tin mới nhất</Button>
+                        </div>
+                    )}
                 </div>
 
                 <CopilotChatComposer

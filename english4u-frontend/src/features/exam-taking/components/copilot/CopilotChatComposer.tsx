@@ -1,9 +1,9 @@
 import { type ForwardedRef, forwardRef } from 'react';
-import { Button, Input, Space, Typography } from 'antd';
-import { CloseOutlined, PushpinOutlined, ScissorOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
+import { Button, Input, Space } from 'antd';
+import { CloseOutlined, PushpinOutlined, ScissorOutlined, ArrowUpOutlined, StopOutlined } from '@ant-design/icons';
 import type { CopilotFocusPayload } from '../../types/copilot.types';
 
-const { Text } = Typography;
+
 
 interface CopilotChatComposerProps {
     draftMessage: string;
@@ -45,10 +45,11 @@ export const CopilotChatComposer = forwardRef((
     const hasContextCards = hasSelection || hasFocus;
 
     return (
-        <div
+        <div className="border border-slate-300 shadow-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"
             style={{
-                padding: 16,
-                borderTop: '1px solid #e2e8f0',
+                margin: 14,
+                padding: 12,
+                borderRadius: 18,
                 background: '#ffffff',
                 position: 'relative',
                 zIndex: 1,
@@ -92,7 +93,7 @@ export const CopilotChatComposer = forwardRef((
                                     size="small"
                                     type="text"
                                     icon={<CloseOutlined />}
-                                    onClick={() => onRemoveFocus(focus)}
+                                    aria-label="Bỏ câu đã ghim" onClick={() => onRemoveFocus(focus)}
                                     style={{ color: '#92400e' }}
                                 />
                             </div>
@@ -120,7 +121,7 @@ export const CopilotChatComposer = forwardRef((
                                     size="small"
                                     type="text"
                                     icon={<CloseOutlined />}
-                                    onClick={onClearSelection}
+                                    aria-label="Bỏ đoạn trích" onClick={onClearSelection}
                                     style={{ color: '#1d4ed8' }}
                                 />
                             </div>
@@ -132,48 +133,33 @@ export const CopilotChatComposer = forwardRef((
                     ref={ref}
                     value={draftMessage}
                     disabled={loadingContext || !hasContext || isStreaming}
-                    autoSize={{ minRows: 3, maxRows: 7 }}
-                    placeholder="Hỏi bất kỳ điều gì trong bài review này, hoặc bôi đen một đoạn rồi nhấn Ctrl + L."
+                    variant="borderless"
+                    aria-label="Câu hỏi cho gia sư AI"
+                    style={{ padding: 2, fontSize: 15 }}
+                    autoSize={{ minRows: 2, maxRows: 5 }}
+                    placeholder="Bạn muốn hỏi gì về bài làm?"
                     onChange={(event) => onDraftChange(event.target.value)}
                     onPressEnter={(event) => {
-                        if (!event.shiftKey) {
+                        if (!event.shiftKey && !event.nativeEvent.isComposing) {
                             event.preventDefault();
                             onSubmit();
                         }
                     }}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-                    <Space wrap>
-                        {hasFocus ? (
-                            <Button onClick={onClearFocus}>
-                                Bỏ tất cả focus
-                            </Button>
-                        ) : null}
-                        {hasSelection ? (
-                            <Button icon={<CloseOutlined />} onClick={onClearSelection}>
-                                Bỏ từ khóa
-                            </Button>
-                        ) : null}
-                        <Text type="secondary">
-                            {isStreaming ? 'Copilot đang trả lời...' : 'Ctrl + L để gắn đoạn bôi đen'}
-                        </Text>
-                    </Space>
-                    <Space>
-                        {isStreaming ? (
-                            <Button icon={<StopOutlined />} onClick={onStopStreaming}>
-                                Dừng
-                            </Button>
-                        ) : null}
-                        <Button
-                            type="primary"
-                            icon={<SendOutlined />}
-                            disabled={!canSend}
-                            htmlType="button"
-                            onClick={onSubmit}
-                        >
-                            Gửi
-                        </Button>
-                    </Space>
+                    {focusChips.length > 1 ? (
+                        <Button type="link" size="small" onClick={onClearFocus}>Bỏ ghim tất cả</Button>
+                    ) : (
+                        <span className="text-xs text-slate-600">
+                            <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 font-sans">Ctrl + L</kbd> Gắn đoạn đã chọn
+                        </span>
+                    )}
+                    {isStreaming ? (
+                        <Button shape="round" icon={<StopOutlined />} onClick={onStopStreaming}>Dừng</Button>
+                    ) : (
+                        <Button type="primary" shape="round" icon={<ArrowUpOutlined />}
+                            disabled={!canSend} onClick={onSubmit}>Gửi</Button>
+                    )}
                 </div>
             </Space>
         </div>

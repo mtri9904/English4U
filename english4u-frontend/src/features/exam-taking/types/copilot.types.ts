@@ -41,14 +41,14 @@ export interface CopilotReplayAction {
     answerTimestampLabel?: string | null;
     transcriptSnippet?: string | null;
     questionNumber?: number | null;
-    matchType?: 'exact' | 'scope';
+    matchType?: 'exact' | 'scope' | 'transcript';
 }
 
 export interface CopilotChatMessage extends CopilotChatHistoryItem {
     id: string;
     createdAt: number;
     status?: 'streaming' | 'done' | 'error';
-    replayAction?: CopilotReplayAction | null;
+    replayActions?: CopilotReplayAction[];
     focusChips?: CopilotFocusPayload[] | null;
     selectionLabel?: string | null;
 }

@@ -8,10 +8,8 @@ import {
 } from '../utils/reviewCopilotContext.utils';
 import {
     buildCopilotOutgoingMessage,
-    buildListeningReplayLookup,
     buildObjectiveWeaknessSummary,
     createCopilotMessageId,
-    extractRequestedReplayQuestionNumber,
     extractSelectionKeywords,
     isAmbiguousListeningReplayRequest,
     isObjectiveWeaknessSummaryIntent,
@@ -20,8 +18,8 @@ import {
 } from '../utils/reviewCopilot.utils';
 import {
     resolveEffectiveContextForMessage,
-    resolveStreamingReplayAction,
 } from '../utils/reviewCopilotReplayResolver';
+import { resolveListeningReplays } from '../utils/resolveListeningReplays';
 import { useCopilotAudioReplay } from './useCopilotAudioReplay';
 import type { CopilotChatMessage, CopilotFocusPayload, ReviewCopilotContext } from '../types/copilot.types';
 import type {
@@ -71,7 +69,7 @@ export const useObjectiveReviewCopilot = ({
     const copilotAbortRef = useRef<AbortController | null>(null);
     const copilotPreparationTimeoutRef = useRef<number | null>(null);
 
-    const { reviewListeningAudioRef, handlePlayReplayAction } = useCopilotAudioReplay(
+    const { reviewListeningAudioRef, handlePlayReplayAction, activeReplay } = useCopilotAudioReplay(
         skillType,
         sharedListeningAudioUrl,
     );
@@ -313,23 +311,7 @@ export const useObjectiveReviewCopilot = ({
                 reviewAnswerMap,
             });
 
-            const requestedReplayQuestionNumber = skillType === 'LISTENING'
-                ? extractRequestedReplayQuestionNumber(
-                    userMessage,
-                    effectiveCopilotContext.focusedQuestionNumber,
-                )
-                : null;
-
-            const localReplayAction = skillType === 'LISTENING'
-                ? buildListeningReplayLookup({
-                    parts: listeningParts,
-                    activePartIndex: activeItemIndex,
-                    message: userMessage,
-                    focusedQuestionNumber: requestedReplayQuestionNumber ?? effectiveCopilotContext.focusedQuestionNumber,
-                    reviewAnswerMap,
-                })
-                : null;
-
+            let evidence: unknown;
             const outgoingUserMessage = buildCopilotOutgoingMessage(userMessage, effectiveCopilotContext);
             assistantMessageId = createCopilotMessageId('model');
             const history = copilotMessages
@@ -373,6 +355,7 @@ export const useObjectiveReviewCopilot = ({
                 },
                 signal: controller.signal,
                 onEvent: (event) => {
+                    if (event.event === 'done') evidence = event.data.evidence;
                     if (event.event === 'chunk') {
                         const delta = typeof event.data.text === 'string' ? event.data.text : '';
                         if (!delta) {
@@ -380,6 +363,11 @@ export const useObjectiveReviewCopilot = ({
                         }
 
                         accumulatedContent += delta;
+                        if (skillType === 'LISTENING') {
+                            const content = accumulatedContent;
+                            updateCopilotMessages(messages => messages.map(item =>
+                                item.id === assistantMessageId ? { ...item, content } : item));
+                        }
                         return;
                     }
 
@@ -393,6 +381,10 @@ export const useObjectiveReviewCopilot = ({
                 },
             });
 
+            const replayActions = skillType === 'LISTENING' && sharedListeningAudioUrl
+                ? resolveListeningReplays(evidence, listeningParts)
+                : [];
+
             updateCopilotMessages((messages) => (
                 messages.map((messageItem) => (
                     messageItem.id === assistantMessageId
@@ -400,21 +392,7 @@ export const useObjectiveReviewCopilot = ({
                             ...messageItem,
                             status: 'done',
                             content: accumulatedContent,
-                            replayAction: (
-                                messageItem.replayAction
-                                ?? resolveStreamingReplayAction({
-                                    skillType,
-                                    sharedListeningAudioUrl,
-                                    accumulatedContent,
-                                    requestedReplayQuestionNumber,
-                                    effectiveCopilotContext,
-                                    localReplayAction,
-                                    userMessage,
-                                    listeningParts,
-                                    activeItemIndex,
-                                    reviewAnswerMap,
-                                })
-                            ),
+                            replayActions,
                         }
                         : messageItem
                 ))
@@ -519,6 +497,7 @@ export const useObjectiveReviewCopilot = ({
         handleSendCopilotMessage,
         stopCopilotStream,
         handlePlayReplayAction,
+        activeReplay,
         handleFocusQuestionCopilot,
     };
 };

@@ -84,6 +84,7 @@ export const ObjectiveSessionReviewRunner = ({
         handleCloseCopilot,
         handleSendCopilotMessage,
         stopCopilotStream,
+        activeReplay,
         handlePlayReplayAction,
         handleFocusQuestionCopilot,
     } = useObjectiveReviewCopilot({
@@ -294,6 +295,7 @@ export const ObjectiveSessionReviewRunner = ({
                 onClearSelection={() => setCopilotSelectedText('')}
                 selectionChipLabel={copilotSelectionChipLabel}
                 onReservedWidthChange={setCopilotReservedWidth}
+                activeReplay={activeReplay}
                 onPlayReplayAction={handlePlayReplayAction}
             />
         </>

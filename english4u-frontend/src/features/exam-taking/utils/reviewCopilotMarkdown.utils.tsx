@@ -8,21 +8,12 @@ import {
 
 export const markdownComponents = {
     p: ({ children }: any) => <p style={{ margin: '0 0 10px', lineHeight: 1.7 }}>{children}</p>,
-    strong: ({ children }: any) => (
-        <strong
-            style={{
-                color: '#0f172a',
-                fontWeight: 800,
-                background: 'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(191,219,254,0.7) 100%)',
-                padding: '0 2px',
-                borderRadius: 4,
-            }}
-        >
-            {children}
-        </strong>
+    strong: ({ children }: any) => <strong className="font-bold text-[#10254a]">{children}</strong>,
+    blockquote: ({ children }: any) => (
+        <blockquote className="my-3 border-l-[3px] border-blue-400 bg-blue-50 px-4 py-3 [&_p:last-child]:mb-0">{children}</blockquote>
     ),
-    ul: ({ children }: any) => <ul style={{ margin: '0 0 12px', paddingLeft: 20, lineHeight: 1.7 }}>{children}</ul>,
-    ol: ({ children }: any) => <ol style={{ margin: '0 0 12px', paddingLeft: 20, lineHeight: 1.7 }}>{children}</ol>,
+    ul: ({ children }: any) => <ul className="list-disc marker:text-blue-600" style={{ margin: '0 0 12px', paddingLeft: 20, lineHeight: 1.7 }}>{children}</ul>,
+    ol: ({ children, start }: { children?: React.ReactNode; start?: number }) => <ol start={start} className="list-decimal marker:font-semibold marker:text-blue-700" style={{ margin: '0 0 12px', paddingLeft: 20, lineHeight: 1.7 }}>{children}</ol>,
     li: ({ children }: any) => <li style={{ marginBottom: 4 }}>{children}</li>,
     code: ({ children }: any) => (
         <code
@@ -645,10 +636,12 @@ export const formatCopilotMarkdown = (value?: string | null, skillType?: string 
         .replace(/(\d)([A-Za-zÀ-ỹ])/g, '$1 $2')
         .replace(/[ \t]{2,}/g, ' ')
         .replace(/([.!?])\s+(?=-\s+)/g, '$1\n\n')
-        .replace(/([.!?])\s+(?=\d+\.\s+)/g, '$1\n\n')
+        .replace(/([.!?])[ \t]+(?=\d+\.\s+)/g, '$1\n\n')
         .replace(/:\s+(?=-\s+)/g, ':\n\n')
         .replace(/:\s+(?=\d+\.\s+)/g, ':\n\n')
-        .replace(/([.!?])\s+(?=@@COPILOT_BOLD_\d+@@)/g, '$1\n\n')
+        // Keep numbered Markdown items together when their label starts in bold.
+        .replace(/(^[ \t]*\d+\.|[.!?])\s+(?=@@COPILOT_BOLD_\d+@@)/gm,
+            (_, prefix: string) => /^\s*\d/.test(prefix) ? prefix + ' ' : prefix + '\n\n')
         .replace(/(^|\n)(@@COPILOT_BOLD_\d+@@:?)\s*/g, '$1$2\n\n')
         .replace(/(^|\n)(-\s+[^\n]+)(?=\n(?!-|\d+\.))/g, '$1$2\n')
         .replace(/(^|\n)(\d+\.\s+[^\n]+)(?=\n(?!-|\d+\.))/g, '$1$2\n')
