@@ -77,7 +77,7 @@ export const ClientSessionSubmitPage = () => {
     const [pendingListeningRestart, setPendingListeningRestart] = useState(false);
     const [writingScoringPhaseIndex, setWritingScoringPhaseIndex] = useState(0);
 
-    const { data: session, isLoading, isError, refetch } = usePracticeSessionQuery(sessionId);
+    const { data: session, isLoading, isError, isFetchedAfterMount, refetch } = usePracticeSessionQuery(sessionId);
     const submitMutation = useSubmitReadingListeningMutation();
     const submitWritingMutation = useSubmitWritingMutation();
     const submitSpeakingMutation = useSubmitSpeakingMutation();
@@ -94,6 +94,8 @@ export const ClientSessionSubmitPage = () => {
             ? submitSpeakingMutation.data
             : submitMutation.data;
     const result = session?.result ?? latestMutationResult ?? null;
+    // The runner saves without refreshing the cached session. Wait for the submit page query.
+    const awaitingWritingAnswers = isWritingSession && !isFetchedAfterMount && !isError;
     const canRetryWritingScore = isWritingSession && session?.status === 'Submitted' && result?.writingScore == null;
     const canSubmitNow = !!session && (session.status === 'InProgress' || canRetryWritingScore) && isSupportedRunnerSkill(session.skillType);
     const activeSubmitLoading = isWritingSession ? submitWritingMutation.isPending : submitMutation.isPending;
@@ -136,7 +138,7 @@ export const ClientSessionSubmitPage = () => {
     useEffect(() => {
         const canAutoSubmitWriting = isWritingSkill(session?.skillType) && session?.status === 'Submitted' && session.result?.writingScore == null;
         const canAutoSubmitSpeaking = isSpeakingSkill(session?.skillType) && session?.status === 'Submitted' && session.result?.speakingScore == null;
-        if (!autoSubmit || autoSubmitTriggeredRef.current || !session || (!canAutoSubmitWriting && !canAutoSubmitSpeaking && session.status !== 'InProgress') || !isSupportedRunnerSkill(session.skillType)) {
+        if (awaitingWritingAnswers || isError || !autoSubmit || autoSubmitTriggeredRef.current || !session || (!canAutoSubmitWriting && !canAutoSubmitSpeaking && session.status !== 'InProgress') || !isSupportedRunnerSkill(session.skillType)) {
             return;
         }
 
@@ -171,7 +173,7 @@ export const ClientSessionSubmitPage = () => {
                 message.error(errorMessage);
             },
         });
-    }, [autoSubmit, session, sessionId, refetch, submitMutation, submitSpeakingMutation, submitWritingMutation]);
+    }, [autoSubmit, awaitingWritingAnswers, isError, session, sessionId, refetch, submitMutation, submitSpeakingMutation, submitWritingMutation]);
 
     useEffect(() => {
         setHeaderSlot(document.getElementById('client-page-header-slot'));
@@ -216,7 +218,7 @@ export const ClientSessionSubmitPage = () => {
         submitWritingMutation.reset();
     }, [isWritingSession, session?.status, submitWritingMutation]);
 
-    if (isLoading) {
+    if (isLoading || awaitingWritingAnswers) {
         return <PageLoadingState type="spin" tip="Đang tải dữ liệu kết quả bài thi..." />;
     }
 

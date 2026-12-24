@@ -119,7 +119,7 @@ export const getWritingReviewAnswerMap = (session?: PracticeSessionDto | null) =
 
 export const getInvalidWritingTaskNumbers = (
     session?: PracticeSessionDto | null,
-    answers: Record<string, string> = {},
+    answers: Record<string, string> = getWritingAnswerMap(session),
 ) => {
     const invalidTasks: number[] = [];
     const tasks = getWritingTasks(session);
