@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Card, Empty, Input, Space, Tag, Typography } from 'antd';
+import { Card, Empty, Input, Space, Tag, Typography } from 'antd';
 import { EditOutlined, FileImageOutlined } from '@ant-design/icons';
 import ReactMarkdown from 'react-markdown';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
@@ -132,12 +132,6 @@ export const WritingTaskBody: React.FC<WritingTaskBodyProps> = ({
                             }}
                         />
 
-                        <Alert
-                            type="info"
-                            showIcon
-                            message="Chấm AI sau khi nộp"
-                            description="Bấm Hoàn thành để lưu bài và chuyển sang bước submit. Hệ thống sẽ gọi Gemini để chấm Writing."
-                        />
                     </Space>
                 </div>
             </div>
