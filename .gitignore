@@ -52,3 +52,4 @@ skills-lock.json
 **/skills-lock.json
 
 
+/english4u-backend/EnglishExamApp.API/uploads/listening/*-local.mp3
