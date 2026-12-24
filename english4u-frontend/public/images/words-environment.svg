@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" preserveAspectRatio="none">
+<path fill="#e4f7fa" d="M0 0h600v360H0z"/>
+<circle cx="336" cy="80" r="46" fill="#ffe29a"/>
+<path fill="#fff" d="M0 132q30-30 53-10q26-60 74 10M455 105q14-19 31-10q33-65 67-10q30-10 47 20"/>
+<path fill="#bee5e1" d="M0 127l110 102 84-65 140 105 213-144 53 42v193H0"/>
+<path fill="#94d7c1" d="M0 185Q110 310 340 267T600 186V360H0"/>
+<path fill="#64b89e" d="M0 246Q120 345 300 308T600 253V360H0"/>
+<path fill="#c7f5fa" d="M305 274q-140 20 18 35t55 51H230q170-30 51-44t24-42"/>
+<g fill="#348f88"><path transform="translate(8 360) scale(1.2)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/><path transform="translate(53 360) scale(0.75)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/><path transform="translate(100 360) scale(0.43)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/><path transform="translate(520 360) scale(0.5)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/><path transform="translate(572 360) scale(1)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/><path transform="translate(602 360) scale(0.8)" d="M-5 0v-50h-30l21-45h-12L0-170l26 75H14l21 45H5V0"/></g>
+</svg>

@@ -1,0 +1,46 @@
+Wikimedia Commons. OGG files converted to mono WAV. Original WAV files unchanged. Each recording retains its listed license.
+
+environment — Neskaya, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-environment.ogg
+
+protect — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-protect.ogg
+
+natural — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-natural.ogg
+
+preserve — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-preserve.ogg
+
+urban — Vealhurl, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-urban.wav
+
+education — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-education.ogg
+
+higher — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-higher.ogg
+
+access — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-access.ogg
+
+primary — Neskaya, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-primary.ogg
+
+invest — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-invest.ogg
+
+technology — Vealhurl, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-technology.wav
+
+adopt — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-adopt.ogg
+
+digital — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-digital.ogg
+
+rely — Dvortygirl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:En-us-rely.ogg
+
+assistive — Vealhurl, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-assistive.wav

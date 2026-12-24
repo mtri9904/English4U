@@ -1,7 +1,6 @@
 import { ArrowRightOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { ROUTE_PATHS } from '@/constants/route-paths'
-import { LondonScene } from '../components/LondonScene'
 
 export function AboutPage() {
     return (
@@ -13,15 +12,7 @@ export function AboutPage() {
                     <p className="public-intro">English4U là nơi bạn luyện cả bốn kỹ năng IELTS, nhận góp ý cho từng bài làm và tự chọn nhịp học phù hợp với mình.</p>
                     <Link className="e4-primary" to={ROUTE_PATHS.REGISTER}>Bắt đầu học <ArrowRightOutlined /></Link>
                 </div>
-                <div className="about-print" aria-hidden="true">
-                    <LondonScene />
-                    <svg viewBox="0 0 560 410" fill="none">
-                        <path d="M-5 196C88 213 187 68 263 117C322 157 220 182 251 116C278 62 345 92 392 76" stroke="#21549c" strokeWidth="3" strokeDasharray="7 7"/>
-                        <path d="M365 61L478 32L407 114L400 83Z" fill="white"/>
-                        <path d="M400 83L478 32L388 76L383 104Z" fill="#1756c9"/>
-                        <path d="M383 104L402 92L400 83Z" fill="#103674"/>
-                    </svg>
-                </div>
+                <img className="about-print" src="/images/about-speaking.webp" width="1448" height="1086" alt="" />
             </section>
             <section className="public-columns">
                 <h2>Vì sao có <span>English4U?</span></h2>

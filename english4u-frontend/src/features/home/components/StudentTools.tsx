@@ -54,30 +54,45 @@ export function StudentTools() {
 }
 
 const words = [
-    ['adapt', 'thích nghi', 'People adapt to new environments.'],
-    ['sustainable', 'bền vững', 'Cycling is a sustainable way to travel.'],
-    ['conserve', 'bảo tồn', 'We need to conserve natural resources.'],
+    ['adapt', 'động từ', '/əˈdæpt/', 'thích nghi', 'People adapt to new environments.'],
+    ['sustainable', 'tính từ', '/səˈsteɪ.nə.bəl/', 'bền vững', 'Cycling is a sustainable way to travel.'],
+    ['conserve', 'động từ', '/kənˈsɜːv/', 'bảo tồn', 'We need to conserve natural resources.'],
 ]
 
 function Flashcards() {
     const [index, setIndex] = useState(0)
     const [back, setBack] = useState(false)
-    const [word, meaning, example] = words[index]
+    const [word, kind, pronunciation, meaning, example] = words[index]
     function move(step: number) {
         setBack(false)
         setIndex((index + step + words.length) % words.length)
     }
     return (
         <div className="tool-sample">
-            <strong>Từ vựng chủ đề môi trường</strong>
-            <button className="sample-card" onClick={() => setBack(!back)}>
-                <b>{back ? meaning : word}</b>
-                {back && <span>{example}</span>}
-                <small><SwapOutlined /> Lật thẻ</small>
+            <div className="flex items-center justify-between gap-3">
+                <strong>Chủ đề môi trường</strong>
+                <span className="shrink-0 text-sm text-slate-600 tabular-nums" aria-live="polite">Thẻ {index + 1}/{words.length}</span>
+            </div>
+            <button className="sample-card" onClick={() => setBack(value => !value)}>
+                <span key={word} className="sample-turn" data-back={back}>
+                    <span className="sample-face" aria-hidden={back}>
+                        <span className="sample-kind">{kind}</span>
+                        <b lang="en">{word}</b>
+                        <span lang="en">{pronunciation}</span>
+                        <small><SwapOutlined /> Lật thẻ</small>
+                    </span>
+                    <span className="sample-face sample-back" aria-hidden={!back}>
+                        <b>{meaning}</b>
+                        <span lang="en">{example}</span>
+                        <small><SwapOutlined /> Xem lại từ</small>
+                    </span>
+                </span>
             </button>
             <div className="sample-controls">
                 <button aria-label="Thẻ trước" onClick={() => move(-1)}><LeftOutlined /></button>
-                {index + 1} / {words.length}
+                <span className="flex items-center gap-2" aria-hidden="true">
+                    {words.map(([id], i) => <span key={id} className={i === index ? 'h-2 w-6 rounded-full bg-blue-700' : 'size-2 rounded-full bg-slate-300'} />)}
+                </span>
                 <button aria-label="Thẻ tiếp theo" onClick={() => move(1)}><RightOutlined /></button>
             </div>
         </div>
@@ -132,7 +147,6 @@ function Progress() {
                     <div><div style={{ width: scores[i] / 9 * 100 + '%', background: color }} /></div>
                 </div>
             ))}
-            <p>Speaking đang thấp nhất. <a href="#speaking-coach">Thử nói với James</a>.</p>
         </div>
     )
 }

@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, InfoCircleOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, InfoCircleOutlined, PushpinOutlined, SafetyOutlined } from '@ant-design/icons'
 import { LegalPage } from '../components/LegalPage'
 
 export function PrivacyPolicyPage() {
@@ -117,7 +117,7 @@ export function PrivacyPolicyPage() {
 
                             {/* Google Limited Use Compliance Notice */}
                             <div>
-                                📌 <strong>Tuân thủ chính sách dữ liệu người dùng Google (Google API Services User Data Policy):</strong><br />
+                                <PushpinOutlined aria-hidden="true" /> <strong>Tuân thủ chính sách dữ liệu người dùng Google (Google API Services User Data Policy):</strong><br />
                                 Việc English4U sử dụng và chuyển tiếp thông tin nhận được từ các API của Google đến bất kỳ ứng dụng nào khác sẽ tuân thủ đầy đủ <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Chính Sách Dữ Liệu Người Dùng Dịch Vụ API của Google</a>, bao gồm các yêu cầu về <em>Sử dụng có giới hạn (Limited Use requirements)</em>.
                             </div>
                     </>),
@@ -151,7 +151,7 @@ export function PrivacyPolicyPage() {
                     translation: 'Third-Party Disclosure',
                     content: (<>
                             <div>
-                                🛡️ CAM KẾT VỮNG CHẮC: English4U KHÔNG bán, KHÔNG cho thuê, KHÔNG trao đổi và KHÔNG chia sẻ thông tin cá nhân của người dùng hay thông tin tài khoản Google với bất kỳ bên thứ ba, nhà quảng cáo hoặc tổ chức tiếp thị nào vì mục đích thương mại.
+                                <SafetyOutlined aria-hidden="true" /> CAM KẾT VỮNG CHẮC: English4U KHÔNG bán, KHÔNG cho thuê, KHÔNG trao đổi và KHÔNG chia sẻ thông tin cá nhân của người dùng hay thông tin tài khoản Google với bất kỳ bên thứ ba, nhà quảng cáo hoặc tổ chức tiếp thị nào vì mục đích thương mại.
                             </div>
                             <p>Chúng tôi chỉ tương tác kỹ thuật với các đối tác cung cấp dịch vụ hạ tầng cần thiết sau:</p>
                             <ul>
@@ -208,8 +208,8 @@ export function PrivacyPolicyPage() {
                                 <div><strong>Trang web chính thức:</strong> <a href="https://www.english4you.id.vn" target="_blank" rel="noreferrer">https://www.english4you.id.vn</a></div>
                                 <div><strong>Trang Chính sách Bảo mật trực tuyến:</strong> <a href="https://www.english4you.id.vn/privacy-policy" target="_blank" rel="noreferrer">https://www.english4you.id.vn/privacy-policy</a></div>
                                 <div><strong>Email hỗ trợ người dùng & Xác thực quyền riêng tư:</strong> <a href="mailto:minhtritamm@gmail.com">minhtritamm@gmail.com</a></div>
-                                <div><strong>Chủ sở hữu & Vận hành:</strong> Ban Quản Trị English4U</div>
-                                <div><strong>Địa chỉ:</strong> 10/80c Song Hành Xa Lộ Hà Nội, Phường Tân Phú, TP. Thủ Đức, TP. Hồ Chí Minh, Việt Nam</div>
+                                <div><strong>Chủ sở hữu & Vận hành:</strong> Võ Minh Trí</div>
+                                <div><strong>Địa chỉ:</strong> Sẽ cập nhật trong tương lai (nếu có) </div>
                             </div>
                     </>),
                 },

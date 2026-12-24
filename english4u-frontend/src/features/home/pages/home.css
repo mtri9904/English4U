@@ -69,9 +69,27 @@
 .tool-action { padding-top:20px; border-top:1px solid var(--rule); }
 .tool-sample { min-height:370px; display:flex; flex-direction:column; justify-content:center; gap:20px; padding-bottom:24px; }
 .tool-sample strong { font-size:18px; }
-.sample-card { background:#fff2c6; color:#3c301c; display:grid; gap:12px; min-height:210px; place-content:center; padding:18px; border-radius:12px; box-shadow:0 4px white,0 7px #ebd897; }
-.sample-card b { font:700 34px var(--font-serif); }
-.sample-card small { font-size:14px; margin-top:14px; }
+.sample-card { perspective:1100px; border-radius:16px; }
+.sample-turn { display:grid; transform-style:preserve-3d; transition:transform 480ms cubic-bezier(.22,.75,.25,1); }
+.sample-turn[data-back=true],.sample-back { transform:rotateY(180deg); }
+.sample-face {
+    grid-area:1/1; display:grid; place-content:center; justify-items:center; gap:8px;
+    min-height:234px; padding:20px 14px; border-radius:16px; text-align:center;
+    background:#fff3cc; color:#493416; border:1px solid #f6dd94;
+    -webkit-backface-visibility:hidden; backface-visibility:hidden;
+}
+.sample-back { background:#eaf3ff; color:#123976; border-color:#c6defc; }
+.sample-kind { font-size:13px; font-weight:600; color:#82500b; }
+.sample-face b { font:700 clamp(29px,3vw,40px) var(--font-serif); }
+.sample-face small { display:flex; gap:7px; align-items:center; font-size:14px; font-weight:600; margin-top:16px; }
+.tool-choices button .anticon-right { transition:transform 200ms ease; }
+@media(min-width:801px) {
+    .tool-choices button[aria-pressed=true] .anticon:first-child { background:#dceaff; }
+    .tool-choices button .anticon:first-child { padding:9px; border-radius:12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .sample-turn,.tool-choices button .anticon-right { transition:none; }
+}
 .sample-controls button,.sample-play,.sample-check { padding:10px 16px; border-radius:10px; color:#114684; background:#edf6ff; font-weight:650; min-height:44px; }
 .sample-controls button:hover,.sample-play:hover { background:#d4eaff; }
 .sample-play .anticon { font-size:28px; }

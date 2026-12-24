@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" preserveAspectRatio="none">
+<path fill="#fff4dd" d="M0 0h600v360H0z"/>
+<defs><pattern id="lines" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28h28" stroke="#ecdabc" stroke-width="2"/></pattern></defs>
+<path fill="url(#lines)" d="M0 0h600v360H0z"/>
+<path d="M34 0v360" stroke="#ffc7ad" stroke-width="2"/>
+<path d="M0 180Q80 100 205 98T350 25" fill="none" stroke="#df9e57" stroke-width="3" stroke-dasharray="6 7"/>
+<path fill="#618bd7" d="M310 23l92-12-62 46-3-22z"/><path fill="#325d9b" d="M337 35l65-24-47 34z"/>
+<g stroke-width="6" fill="#fffdf6"><path stroke="#de8561" d="M-8 356h204q14-12 0-24H-8"/><path stroke="#64aaa8" d="M-8 326h153q14-11 0-22H-8"/></g>
+<g transform="rotate(25 560 180)"><path fill="#ffc15c" d="M550 57h24v240h-24z"/><path fill="#ed9572" d="M550 57h24V34h-24z"/><path fill="#d79752" d="M550 297h24l-12 34z"/></g>
+</svg>
