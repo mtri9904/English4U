@@ -506,7 +506,7 @@ public static class DatabaseInitializer
 
         // 2. Seed CMS Admin Account
         var adminEmail = "admin@english4u.com";
-        var existingAdmin = await context.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Email == adminEmail);
+        var existingAdmin = await context.Users.FirstOrDefaultAsync(u => u.Email == adminEmail);
         if (existingAdmin == null)
         {
             var adminUser = new User
@@ -527,40 +527,7 @@ public static class DatabaseInitializer
                 UserId = adminUser.Id,
                 RoleId = roleEntities["Admin"].Id
             });
-            logger.LogInformation("[+] Created CMS Admin account: {Email} / Admin@123456", adminEmail);
-        }
-        else
-        {
-            existingAdmin.PasswordHash = passwordHasher.HashPassword("Admin@123456");
-            existingAdmin.IsActive = true;
-            existingAdmin.IsEmailConfirmed = true;
-            if (!existingAdmin.UserRoles.Any(ur => ur.RoleId == roleEntities["Admin"].Id))
-            {
-                existingAdmin.UserRoles.Add(new UserRole
-                {
-                    UserId = existingAdmin.Id,
-                    RoleId = roleEntities["Admin"].Id
-                });
-            }
-            logger.LogInformation("[+] Verified and refreshed CMS Admin account: {Email} / Admin@123456", adminEmail);
-        }
-
-        // Grant Admin role to owner Google account if present
-        var ownerEmail = "minhtritamm@gmail.com";
-        var existingOwner = await context.Users.Include(u => u.UserRoles).FirstOrDefaultAsync(u => u.Email == ownerEmail);
-        if (existingOwner != null)
-        {
-            existingOwner.IsActive = true;
-            existingOwner.IsEmailConfirmed = true;
-            if (!existingOwner.UserRoles.Any(ur => ur.RoleId == roleEntities["Admin"].Id))
-            {
-                existingOwner.UserRoles.Add(new UserRole
-                {
-                    UserId = existingOwner.Id,
-                    RoleId = roleEntities["Admin"].Id
-                });
-                logger.LogInformation("[+] Granted Admin role to owner account: {Email}", ownerEmail);
-            }
+            logger.LogInformation("[+] Created CMS Admin account: {Email}", adminEmail);
         }
 
         // 3. Seed Client Student Account

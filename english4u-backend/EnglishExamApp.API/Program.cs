@@ -49,6 +49,24 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     {
         options.TokenValidationParameters =
             JwtAuthenticationConfiguration.CreateTokenValidationParameters(builder.Configuration, jwtKey);
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async validation =>
+            {
+                var principal = validation.Principal;
+                if (principal?.IsInRole("Admin") != true) return;
+
+                // An administrator may have been demoted since this token was issued.
+                var db = validation.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+                var id = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(id, out var userId) ||
+                    !await db.Users.AnyAsync(u => u.Id == userId && u.IsActive &&
+                        u.UserRoles.Any(ur => ur.Role.Name == "Admin"), validation.HttpContext.RequestAborted))
+                {
+                    validation.Fail("Admin access revoked.");
+                }
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
