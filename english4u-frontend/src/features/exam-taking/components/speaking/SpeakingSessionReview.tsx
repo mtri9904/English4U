@@ -87,9 +87,7 @@ export const SpeakingSessionReview: FC<SpeakingSessionReviewProps> = ({
                                 : 'linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)',
                             color: '#1d4ed8',
                             fontWeight: 700,
-                            boxShadow: copilotOpen
-                                ? '0 8px 18px rgba(59, 130, 246, 0.18)'
-                                : '0 6px 14px rgba(15, 23, 42, 0.06)',
+                            boxShadow: 'none',
                             flexShrink: 0,
                             whiteSpace: 'nowrap',
                         }}

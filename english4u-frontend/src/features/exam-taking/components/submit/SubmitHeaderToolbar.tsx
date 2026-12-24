@@ -135,7 +135,7 @@ export const SubmitHeaderToolbar: React.FC<SubmitHeaderToolbarProps> = ({
                     flex: 0 0 auto;
                     height: 40px;
                     border-radius: 12px;
-                    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+                    box-shadow: none;
                 }
 
                 .session-submit-header-progress {
@@ -289,9 +289,7 @@ export const SubmitHeaderToolbar: React.FC<SubmitHeaderToolbarProps> = ({
                             : 'linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)',
                         color: '#1d4ed8',
                         fontWeight: 700,
-                        boxShadow: writingCopilotOpen
-                            ? '0 8px 18px rgba(59, 130, 246, 0.18)'
-                            : '0 6px 14px rgba(15, 23, 42, 0.06)',
+                        boxShadow: 'none',
                         flexShrink: 0,
                     }}
                 >
