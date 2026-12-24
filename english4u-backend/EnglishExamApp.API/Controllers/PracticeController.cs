@@ -14,6 +14,7 @@ namespace EnglishExamApp.API.Controllers;
 public class PracticeController(
     IExamService examService,
     IExamExecutionService examExecutionService,
+    WritingQueue writingQueue,
     ICurrentUserService currentUser) : ControllerBase
 {
     [HttpGet("exams")]
@@ -246,6 +247,15 @@ public class PracticeController(
         }
     }
 
+    [HttpGet("sessions/{sessionId:guid}/writing-status")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IResult> WritingStatus(Guid sessionId, int? version, CancellationToken cancellationToken)
+    {
+        if (!currentUser.TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+        var status = await writingQueue.ReadAsync(userId, sessionId, version, cancellationToken);
+        return TypedResults.Ok(status);
+    }
+
     [HttpPost("sessions/{sessionId:guid}/submit-writing")]
     public async Task<IResult> SubmitWriting(
         Guid sessionId,
@@ -258,7 +268,12 @@ public class PracticeController(
 
         try
         {
-            var result = await examExecutionService.SubmitWritingAsync(userId, sessionId, cancellationToken);
+            var active = await writingQueue.ReadAsync(userId, sessionId, null, cancellationToken);
+            if (active.State is "Processing" or "Pending")
+                return TypedResults.Accepted((string?)null, new { sessionId, status = "Submitted" });
+            var result = await examExecutionService.SubmitWritingAsync(userId, sessionId, cancellationToken, prepareOnly: true);
+            if (result.Status == "Submitted" && !writingQueue.Enqueue(userId, sessionId))
+                return TypedResults.Json(new { message = "Bài đã lưu. Hàng chờ đang đầy, hãy thử chấm lại sau." }, statusCode: 503);
             return TypedResults.Ok(result);
         }
         catch (InvalidOperationException ex)

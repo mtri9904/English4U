@@ -15,7 +15,7 @@ public interface IExamExecutionService
     Task<IReadOnlyList<PracticeSessionHighlightDto>> UpdatePracticeSessionHighlightsAsync(Guid userId, Guid sessionId, UpdatePracticeSessionHighlightsDto dto, CancellationToken cancellationToken = default);
     Task<PracticeSessionSpeakingUploadResultDto> UploadSpeakingRecordingAsync(Guid userId, Guid sessionId, UploadPracticeSpeakingRecordingDto dto, Stream? audioStream = null, string? originalFileName = null, CancellationToken cancellationToken = default);
     Task<PracticeSessionResultDto> SubmitReadingListeningAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default);
-    Task<PracticeSessionResultDto> SubmitWritingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default);
+    Task<PracticeSessionResultDto> SubmitWritingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default, bool prepareOnly = false);
     Task<PracticeSessionResultDto> SubmitSpeakingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default);
     Task<PracticeSessionResultDto> RescoreSpeakingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AdminAttemptListItemDto>> GetAdminAttemptsAsync(AdminAttemptQueryDto query, CancellationToken cancellationToken = default);

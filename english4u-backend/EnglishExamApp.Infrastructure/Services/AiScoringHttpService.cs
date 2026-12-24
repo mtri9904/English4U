@@ -13,12 +13,18 @@ using Microsoft.Extensions.Logging;
 
 namespace EnglishExamApp.Infrastructure.Services;
 
+public sealed class WritingProgress
+{
+    public Action<int>? Report { get; set; }
+}
+
 public sealed partial class AiScoringHttpService(
     HttpClient httpClient,
     IApplicationDbContext context,
     IConfiguration configuration,
     ILogger<AiScoringHttpService> logger,
-    IAiModelConfigService? aiModelConfigService = null) : IAiIntegrationService
+    IAiModelConfigService? aiModelConfigService = null,
+    WritingProgress? writingProgress = null) : IAiIntegrationService
 {
     private const int MaxWritingTaskImages = 2;
     private const int DefaultMaxImageBytes = 1_500_000;
@@ -109,22 +115,46 @@ public sealed partial class AiScoringHttpService(
 
         var scoredItems = new List<(UserAnswer Answer, AiScoreResponse Result, int Weight)>();
 
-        foreach (var answer in writingAnswers)
+        var answers = writingAnswers.GroupBy(a => a.WritingTaskId)
+            .Select(g => g.OrderByDescending(a => a.SubmittedAt).ThenByDescending(a => a.Id).First())
+            .OrderBy(a => a.WritingTask?.TaskNumber).ToList();
+
+        // While WritingScore is null, preserve the full task feedback for a retry.
+        var checkpoint = await context.ScoringResults.FirstOrDefaultAsync(r => r.SessionId == sessionId, cancellationToken);
+        if (checkpoint?.WritingScore != null) return;
+        var saved = new Dictionary<Guid, AiScoreResponse>();
+        if (checkpoint?.OverallFeedback is { Length: > 0 } json)
+        {
+            try { saved = JsonSerializer.Deserialize<Dictionary<Guid, AiScoreResponse>>(json, JsonOptions) ?? []; }
+            catch (JsonException) { logger.LogWarning("Ignoring unreadable Writing checkpoint for {SessionId}", sessionId); }
+        }
+        foreach (var answer in answers)
         {
             if (string.IsNullOrWhiteSpace(answer.AnswerText))
-                continue;
+                throw new InvalidOperationException("Missing writing answer.");
 
-            var result = await RequestGeminiWritingScoreAsync(sessionId, answer, cancellationToken);
-            if (result is null)
-                continue;
-
-            result = AiScoreResponseNormalizer.NormalizeWriting(sessionId, answer.Id, result);
-            result = await EnsureVietnameseWritingFeedbackAsync(sessionId, answer.Id, result, cancellationToken);
-
-            await SaveFeedbacks(answer.Id, result, "Writing", cancellationToken);
-
-            answer.ScoreEarned = result.OverallBand;
+            if (!saved.TryGetValue(answer.Id, out var result))
+            {
+                result = await RequestGeminiWritingScoreAsync(sessionId, answer, cancellationToken)
+                    ?? throw new InvalidOperationException("Missing Writing score.");
+                result = AiScoreResponseNormalizer.NormalizeWriting(sessionId, answer.Id, result);
+                result = await EnsureVietnameseWritingFeedbackAsync(sessionId, answer.Id, result, cancellationToken);
+                await SaveFeedbacks(answer.Id, result, "Writing", cancellationToken);
+                answer.ScoreEarned = result.OverallBand;
+                saved[answer.Id] = result;
+                if (scoredItems.Count + 1 < answers.Count)
+                {
+                    if (checkpoint == null)
+                    {
+                        checkpoint = new ScoringResult { Id = Guid.NewGuid(), SessionId = sessionId };
+                        context.ScoringResults.Add(checkpoint);
+                    }
+                    checkpoint.OverallFeedback = JsonSerializer.Serialize(saved, JsonOptions);
+                    await context.SaveChangesAsync(cancellationToken);
+                }
+            }
             scoredItems.Add((answer, result, answer.WritingTask?.TaskNumber == 2 ? 2 : 1));
+            writingProgress?.Report?.Invoke(scoredItems.Count);
 
             logger.LogInformation(
                 "Writing scored for answer {AnswerId}: band {Band}",

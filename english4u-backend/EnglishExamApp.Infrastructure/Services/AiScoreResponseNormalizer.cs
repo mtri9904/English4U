@@ -12,6 +12,10 @@ internal static class AiScoreResponseNormalizer
         "Grammatical Range and Accuracy"
     ];
 
+    public static bool HasWritingRubrics(AiScoreResponse? score) =>
+        score?.Rubrics is { Count: 4 } rubrics && WritingCriteria.All(name =>
+            rubrics.Any(r => r is { Band: >= 0 and <= 9 } && string.Equals(r.Criteria, name, StringComparison.OrdinalIgnoreCase)));
+
     public static AiScoreResponse NormalizeWriting(Guid sessionId, Guid answerId, AiScoreResponse result)
     {
         var rubrics = (result.Rubrics ?? [])

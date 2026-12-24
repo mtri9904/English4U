@@ -289,7 +289,7 @@ public sealed partial class AiScoringHttpService
             requestData,
             GetScoringModelCandidates(),
             "writing scoring",
-            cancellationToken);
+            cancellationToken, validateWriting: true);
         return GeminiGenerateContentResponseParser.DeserializeScoreResponse(responseBody, JsonOptions);
     }
 
@@ -299,7 +299,7 @@ public sealed partial class AiScoringHttpService
         object requestData,
         IReadOnlyList<string> modelCandidates,
         string operationName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool validateWriting = false)
     {
         string? lastErrorBody = null;
         HttpStatusCode? lastStatusCode = null;
@@ -318,11 +318,39 @@ public sealed partial class AiScoringHttpService
                     attempt,
                     _geminiMaxAttemptsPerModel);
 
-                using var response = await PostGeminiGenerateContentAsync(model, requestData, cancellationToken);
-                var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                var hasFallback = modelIndex + 1 < modelCandidates.Count;
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                if (validateWriting) deadline.CancelAfter(TimeSpan.FromSeconds(90));
+                HttpResponseMessage response;
+                try { response = await PostGeminiGenerateContentAsync(model, requestData, deadline.Token); }
+                catch (Exception ex) when (validateWriting && hasFallback && !cancellationToken.IsCancellationRequested
+                    && ex is OperationCanceledException or HttpRequestException)
+                {
+                    logger.LogWarning("Writing model {Model} unavailable, switching model", model);
+                    break;
+                }
+                using var disposeResponse = response;
+                var responseBody = await response.Content.ReadAsStringAsync(deadline.Token);
                 if (response.IsSuccessStatusCode)
                 {
-                    return responseBody;
+                    if (!validateWriting) return responseBody;
+                    try
+                    {
+                        var score = GeminiGenerateContentResponseParser.DeserializeScoreResponse(responseBody, JsonOptions);
+                        if (AiScoreResponseNormalizer.HasWritingRubrics(score)) return responseBody;
+                    }
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                    {
+                        logger.LogWarning("Invalid Writing JSON from {Model} for {SessionId}", model, sessionId);
+                    }
+                    if (hasFallback) break;
+                    if (attempt == 1 && _geminiMaxAttemptsPerModel > 1) continue;
+                    throw new InvalidOperationException("Invalid Writing score or incomplete rubrics.");
+                }
+                if (validateWriting && response.StatusCode == HttpStatusCode.TooManyRequests && hasFallback)
+                {
+                    logger.LogWarning("Writing model {Model} rate limited, switching model", model);
+                    break;
                 }
 
                 lastStatusCode = response.StatusCode;

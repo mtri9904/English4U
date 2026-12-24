@@ -100,6 +100,9 @@ builder.Services.AddHttpClient<INewsService, TheGuardianNewsService>();
 builder.Services.AddHttpClient("NewsGtx").RemoveAllLoggers()
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<NewsTranslationQueue>();
+builder.Services.AddScoped<WritingProgress>();
+builder.Services.AddSingleton<WritingQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WritingQueue>());
 builder.Services.AddHostedService<NewsTranslationWorker>();
 builder.Services.AddHostedService<NewsBackgroundSyncService>();
 builder.Services.AddSingleton<ITtsService, EdgeTtsService>();

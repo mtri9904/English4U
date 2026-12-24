@@ -43,7 +43,7 @@ public sealed partial class ExamExecutionService
         return result;
     }
 
-    public async Task<PracticeSessionResultDto> SubmitWritingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
+    public async Task<PracticeSessionResultDto> SubmitWritingAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default, bool prepareOnly = false)
     {
         using var _ = await KeyedConcurrencyLock.AcquireAsync($"session-score:{sessionId}", cancellationToken);
 
@@ -92,6 +92,9 @@ public sealed partial class ExamExecutionService
             session.TimeRemaining = Math.Max(0, session.TimeRemaining ?? 0);
             await context.SaveChangesAsync(cancellationToken);
         }
+
+        if (prepareOnly)
+            return await BuildWritingSessionResultAsync(sessionId, session.ExamId, session.Status, writingTasks.Count, cancellationToken);
 
         try
         {
@@ -260,7 +263,7 @@ public sealed partial class ExamExecutionService
             0,
             NormalizeSessionStatus(sessionStatus ?? status),
             WritingScore: scoringResult?.WritingScore,
-            OverallFeedback: scoringResult?.OverallFeedback,
+            OverallFeedback: scoringResult?.WritingScore is null ? null : scoringResult.OverallFeedback,
             TotalBandScore: scoringResult?.TotalBandScore);
     }
 
