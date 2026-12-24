@@ -47,6 +47,8 @@ await runner.UpdatePracticeSessionAnswersAsync(other.Id, done.SessionId, new(300
 var score = await runner.SubmitReadingListeningAsync(other.Id, done.SessionId);
 Check(score.CorrectQuestions == 1, "score V1");
 var active = await runner.StartPracticeSessionAsync(user.Id, original);
+var duplicate = await runner.StartPracticeSessionAsync(user.Id, original, true);
+Check(duplicate.SessionId == active.SessionId, "rapid double start reuses the same session");
 db.ChangeTracker.Clear();
 await exams.UpdateExamAsync(original, Reading("B"));
 var row = (await exams.GetAllAsync()).Single();

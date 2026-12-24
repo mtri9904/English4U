@@ -313,7 +313,7 @@ public class ExamService(
 
     public async Task<bool> DeleteAsync(Guid examId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await ExamTransaction.BeginAsync(context, examId, cancellationToken);
         try
         {
             var exam = await context.Exams.AsNoTracking().SingleOrDefaultAsync(e => e.Id == examId, cancellationToken);
@@ -360,7 +360,7 @@ public class ExamService(
 
     public async Task<bool> UpdateStatusAsync(Guid examId, bool isPublished, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await ExamTransaction.BeginAsync(context, examId, cancellationToken);
         var exam = await context.Exams
             .Include(e => e.ExamSections)
                 .ThenInclude(s => s.ListeningParts)
@@ -625,7 +625,7 @@ public class ExamService(
         var enrichedSections = await EnrichSectionsAsync(dto.Sections, cancellationToken);
         var objectiveQuestionCount = CalculateObjectiveQuestionCount(enrichedSections);
 
-        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await ExamTransaction.BeginAsync(context, examId, cancellationToken);
 
         try
         {

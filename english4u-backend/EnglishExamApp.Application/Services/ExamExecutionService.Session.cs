@@ -22,7 +22,7 @@ public sealed partial class ExamExecutionService
         var groupId = await context.Exams.Where(e => e.Id == examId)
             .Select(e => e.ExamGroupId ?? e.Id).SingleOrDefaultAsync(cancellationToken);
         using var startLock = await KeyedConcurrencyLock.AcquireAsync($"session-start:{userId}:{groupId}", cancellationToken);
-        await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await ExamTransaction.BeginForGroupAsync(context, groupId, cancellationToken);
         var exam = await context.Exams
             .AsNoTracking()
             .Where(item => (item.ExamGroupId ?? item.Id) == groupId && item.IsPublished)
