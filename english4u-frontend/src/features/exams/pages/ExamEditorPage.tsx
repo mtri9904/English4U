@@ -103,16 +103,21 @@ export const ExamEditorPage = () => {
     // Unsaved changes dirty tracking & blocker
     const [isDirty, setIsDirty] = useState(false);
     const initialFormSnapshotRef = useRef<string>('');
-    const isSavedRef = useRef<boolean>(false);
+    const [saved, setSaved] = useState(false);
 
-    const { ConfirmationModal, confirmNavigation } = useUnsavedChangesWarning({
+    const { ConfirmationModal } = useUnsavedChangesWarning({
         isDirty,
-        enabled: !isSavedRef.current,
+        enabled: !saved,
         title: isEdit ? 'Hủy chỉnh sửa đề thi?' : 'Hủy tạo đề thi mới?',
         message: 'Bạn có các thay đổi chưa được lưu trong đề thi. Nếu rời khỏi trang lúc này, tất cả dữ liệu câu hỏi và nội dung vừa nhập sẽ bị mất hoàn toàn. Bạn có chắc chắn muốn rời đi?',
         confirmText: 'Rời khỏi trang',
         cancelText: 'Tiếp tục chỉnh sửa',
     });
+
+    // Let React Router register the disabled blocker before redirecting.
+    useEffect(() => {
+        if (saved) navigate('/admin/exams', { replace: true });
+    }, [saved, navigate]);
 
     useEffect(() => {
         if (isEdit && initialData) {
@@ -152,11 +157,11 @@ export const ExamEditorPage = () => {
 
     // Check dirty state when form values change
     useEffect(() => {
-        if (initialFormSnapshotRef.current && !isSavedRef.current) {
+        if (initialFormSnapshotRef.current && !saved) {
             const currentSnapshot = JSON.stringify(form);
             setIsDirty(currentSnapshot !== initialFormSnapshotRef.current);
         }
-    }, [form]);
+    }, [form, saved]);
 
     const updateForm = (partial: Partial<CreateExamDto>) => setForm((prev) => ({ ...prev, ...partial }));
 
@@ -292,9 +297,7 @@ export const ExamEditorPage = () => {
                 await createMutation.mutateAsync(submitData);
                 message.success('Tạo đề thi thành công!');
             }
-            isSavedRef.current = true;
-            setIsDirty(false);
-            navigate('/admin/exams');
+            setSaved(true);
         } catch (error: any) {
             const apiMessage = error?.response?.data?.message;
             message.error(typeof apiMessage === 'string' ? apiMessage : (isEdit ? 'Cập nhật đề thi thất bại!' : 'Tạo đề thi thất bại!'));
@@ -418,7 +421,7 @@ export const ExamEditorPage = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                     <Button
                         icon={<ArrowLeftOutlined />}
-                        onClick={() => confirmNavigation(() => navigate('/admin/exams'))}
+                        onClick={() => navigate('/admin/exams')}
                     />
                     <div>
                         <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
@@ -431,8 +434,8 @@ export const ExamEditorPage = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>
                     <Button
-                        disabled={isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
-                        onClick={() => confirmNavigation(() => navigate('/admin/exams'))}
+                        disabled={saved || isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
+                        onClick={() => navigate('/admin/exams')}
                         style={{ height: '40px', fontWeight: 600, padding: '0 24px' }}
                     >
                         Hủy
@@ -441,7 +444,7 @@ export const ExamEditorPage = () => {
                         type="primary"
                         icon={<SaveOutlined />}
                         loading={isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
-                        disabled={isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
+                        disabled={saved || isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
                         onClick={handleSubmit}
                         style={{
                             background: 'linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%)',
