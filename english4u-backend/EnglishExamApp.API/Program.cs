@@ -131,7 +131,7 @@ builder.Services.AddSingleton<IRealtimeEventDispatcher>(provider =>
 builder.Services.AddSingleton<IRealtimeEventPublisher>(provider =>
     provider.GetRequiredService<RealtimeEventDispatcher>());
 
-builder.Services.AddHttpClient<IAiIntegrationService, AiScoringHttpService>(client =>
+void ConfigureAiClient(HttpClient client)
 {
     var baseUrl = builder.Configuration["AiScoringService:BaseUrl"] ?? "http://localhost:8000";
     var timeoutMinutes = builder.Configuration.GetValue<double?>("AiScoringService:TimeoutMinutes") ?? 30d;
@@ -146,7 +146,14 @@ builder.Services.AddHttpClient<IAiIntegrationService, AiScoringHttpService>(clie
     {
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", hfToken);
     }
-});
+}
+builder.Services.AddHttpClient<IAiIntegrationService, AiScoringHttpService>(ConfigureAiClient);
+builder.Services.AddHttpClient("ai-health", ConfigureAiClient);
+builder.Services.AddSingleton(sp => new AiReadiness(
+    sp.GetRequiredService<IHttpClientFactory>(),
+    sp.GetRequiredService<ILogger<AiReadiness>>(),
+    sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
+builder.Services.AddSingleton<SpeakingJobs>();
 
 builder.Services.AddHttpClient<IGemmaCompletionClient, GemmaCompletionClient>(client =>
 {

@@ -24,7 +24,8 @@ public sealed partial class AiScoringHttpService(
     IConfiguration configuration,
     ILogger<AiScoringHttpService> logger,
     IAiModelConfigService? aiModelConfigService = null,
-    WritingProgress? writingProgress = null) : IAiIntegrationService
+    WritingProgress? writingProgress = null,
+    AiReadiness? readiness = null) : IAiIntegrationService
 {
     private const int MaxWritingTaskImages = 2;
     private const int DefaultMaxImageBytes = 1_500_000;
@@ -180,6 +181,9 @@ public sealed partial class AiScoringHttpService(
 
     public async Task ScoreSpeakingAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {
+        if (readiness != null && !await readiness.WaitAsync(cancellationToken))
+            throw new InvalidOperationException("Dịch vụ chấm Speaking chưa sẵn sàng. Vui lòng thử chấm lại sau.");
+
         var examId = await context.ExamSessions
             .AsNoTracking()
             .Where(session => session.Id == sessionId)

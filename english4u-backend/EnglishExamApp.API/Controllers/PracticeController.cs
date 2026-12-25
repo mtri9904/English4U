@@ -1,3 +1,4 @@
+using EnglishExamApp.Infrastructure.Services;
 using EnglishExamApp.Application.DTOs.Exams;
 using EnglishExamApp.API.Authentication;
 using EnglishExamApp.Application.DTOs.ExamExecution;
@@ -15,6 +16,8 @@ public class PracticeController(
     IExamService examService,
     IExamExecutionService examExecutionService,
     WritingQueue writingQueue,
+    SpeakingJobs speakingJobs,
+    AiReadiness readiness,
     ICurrentUserService currentUser) : ControllerBase
 {
     [HttpGet("exams")]
@@ -52,6 +55,7 @@ public class PracticeController(
         try
         {
             var session = await examExecutionService.StartPracticeSessionAsync(userId, examId, forceNew, cancellationToken);
+            if (session is { SkillType: "SPEAKING", Status: "InProgress" }) readiness.WarmUp();
             return TypedResults.Ok(session);
         }
         catch (InvalidOperationException ex)
@@ -97,6 +101,7 @@ public class PracticeController(
         }
 
         var session = await examExecutionService.GetPracticeSessionAsync(userId, sessionId, cancellationToken);
+        if (session is { SkillType: "SPEAKING", Status: "InProgress" }) readiness.WarmUp();
         return session is null
             ? TypedResults.NotFound(new { message = "Practice session not found." })
             : TypedResults.Ok(session);
@@ -294,7 +299,7 @@ public class PracticeController(
 
         try
         {
-            var result = await examExecutionService.SubmitSpeakingAsync(userId, sessionId, cancellationToken);
+            var result = await speakingJobs.SubmitAsync(userId, sessionId, cancellationToken);
             return TypedResults.Ok(result);
         }
         catch (InvalidOperationException ex)
