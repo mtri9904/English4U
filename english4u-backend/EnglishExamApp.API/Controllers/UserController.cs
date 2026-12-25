@@ -99,6 +99,8 @@ public class UserController(
                     .Select(result => result.TotalBandScore)
                     .FirstOrDefault(),
                 session.StartedAt,
+                session.Exam.DurationMinutes,
+                session.TimeRemaining,
                 session.EndedAt
             })
             .OrderByDescending(session => session.CompletedAt)
@@ -120,15 +122,7 @@ public class UserController(
             ? Math.Round(scoredBandValues.Max(), 1)
             : null;
         var totalPracticeMinutes = completedSessions.Sum(session =>
-        {
-            if (session.EndedAt is null)
-            {
-                return 0;
-            }
-
-            var duration = session.EndedAt.Value - session.StartedAt;
-            return Math.Max(1, (int)Math.Ceiling(duration.TotalMinutes));
-        });
+            PracticeDuration.Minutes(session.StartedAt, session.EndedAt, session.DurationMinutes, session.TimeRemaining));
 
         var gamification = new UserGamificationDto(
             0,

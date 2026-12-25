@@ -127,6 +127,8 @@ public class LeaderboardService(
                 s.UserId,
                 s.StartedAt,
                 s.EndedAt,
+                s.Exam.DurationMinutes,
+                s.TimeRemaining,
                 TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
@@ -142,14 +144,7 @@ public class LeaderboardService(
             var completedCount = userSessions.Count;
 
             var totalMinutes = userSessions.Sum(s =>
-            {
-                if (s.EndedAt.HasValue && s.EndedAt.Value > s.StartedAt)
-                {
-                    var mins = (s.EndedAt.Value - s.StartedAt).TotalMinutes;
-                    return Math.Clamp(mins, 1, 180);
-                }
-                return 15.0; // Minimal estimate if session had no explicit endedAt
-            });
+                PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
             var validBands = userSessions
                 .Where(s => s.TotalBand.HasValue && s.TotalBand.Value > 0)
@@ -741,6 +736,8 @@ public class LeaderboardService(
                 s.UserId,
                 s.StartedAt,
                 s.EndedAt,
+                s.Exam.DurationMinutes,
+                s.TimeRemaining,
                 TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault(),
                 ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault()
             })
@@ -786,14 +783,7 @@ public class LeaderboardService(
             var completedCount = userSessions.Count;
 
             var totalMinutes = userSessions.Sum(s =>
-            {
-                if (s.EndedAt.HasValue && s.EndedAt.Value > s.StartedAt)
-                {
-                    var mins = (s.EndedAt.Value - s.StartedAt).TotalMinutes;
-                    return Math.Clamp(mins, 1, 180);
-                }
-                return 15.0;
-            });
+                PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
             var validBands = userSessions
                 .Where(s => s.TotalBand.HasValue && s.TotalBand.Value > 0)

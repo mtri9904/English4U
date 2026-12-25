@@ -1,3 +1,4 @@
+using EnglishExamApp.Application.Utilities;
 using EnglishExamApp.Application.DTOs.ExamExecution;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +29,7 @@ public sealed partial class ExamExecutionService
                 s.Status,
                 s.StartedAt,
                 s.EndedAt,
+                s.Exam.DurationMinutes,
                 s.TimeRemaining,
                 AnsweredQuestions = s.UserAnswers.Count,
                 BandScore = s.ScoringResults
@@ -74,11 +76,7 @@ public sealed partial class ExamExecutionService
         var uniqueExamCount = finishedSessions.Select(s => s.ExamId).Distinct().Count();
 
         var totalMinutes = finishedSessions.Sum(s =>
-        {
-            if (s.EndedAt == null) return 0;
-            var duration = s.EndedAt.Value - s.StartedAt;
-            return Math.Max(1, (int)Math.Ceiling(duration.TotalMinutes));
-        });
+            PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
         var now = DateTime.UtcNow;
         var sevenDaysAgo = now.AddDays(-7);
@@ -269,6 +267,8 @@ public sealed partial class ExamExecutionService
                 s.Status,
                 s.StartedAt,
                 s.EndedAt,
+                s.Exam.DurationMinutes,
+                s.TimeRemaining,
                 BandScore = s.ScoringResults
                     .OrderByDescending(r => r.ScoredAt)
                     .Select(r => r.TotalBandScore)
@@ -284,11 +284,7 @@ public sealed partial class ExamExecutionService
         var completedCount = finishedSessions.Count;
 
         var totalMinutes = finishedSessions.Sum(s =>
-        {
-            if (s.EndedAt == null) return 0;
-            var duration = s.EndedAt.Value - s.StartedAt;
-            return Math.Max(1, (int)Math.Ceiling(duration.TotalMinutes));
-        });
+            PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
         var scoredBands = finishedSessions
             .Where(s => s.BandScore.HasValue)
@@ -400,9 +396,7 @@ public sealed partial class ExamExecutionService
             .Select(s =>
             {
                 var completedAt = s.EndedAt ?? s.StartedAt;
-                var duration = s.EndedAt.HasValue
-                    ? Math.Max(1, (int)Math.Ceiling((s.EndedAt.Value - s.StartedAt).TotalMinutes))
-                    : 0;
+                var duration = PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining);
 
                 return new ClientProgressHistoryItemDto(
                     s.Id,
