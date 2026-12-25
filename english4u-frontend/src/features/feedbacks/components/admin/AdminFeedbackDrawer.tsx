@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { FeedbackBrowserInfo } from '../FeedbackBrowserInfo';
 import { AppDrawer } from '@/components/AppDrawer';
 import { Button, Form, Input, Image, Popconfirm, Select, Timeline, Typography, message } from 'antd';
 import { CheckOutlined, DeleteOutlined } from '@ant-design/icons';
@@ -118,7 +119,7 @@ export const AdminFeedbackDrawer: React.FC<AdminFeedbackDrawerProps> = ({
                             </Image.PreviewGroup>
                         </div>
                     </div>}
-                    {detail.browserInfo && <details><summary>Thông tin trình duyệt</summary><p>{detail.browserInfo}</p></details>}
+                    {detail.browserInfo && <FeedbackBrowserInfo userAgent={detail.browserInfo} />}
                     <Form id="feedback-resolution" form={actionForm} layout="vertical" onFinish={handleUpdateStatus}>
                         <Form.Item name="status" label="Trạng thái mới" rules={[{ required: true, message: 'Vui lòng chọn trạng thái.' }]}>
                             <Select options={[

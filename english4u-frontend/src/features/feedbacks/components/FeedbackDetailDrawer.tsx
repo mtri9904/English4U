@@ -1,3 +1,4 @@
+import { FeedbackBrowserInfo } from './FeedbackBrowserInfo';
 import { AppDrawer } from '@/components/AppDrawer';
 import React from 'react';
 import { Button, Flex, Image, Spin, Timeline, Typography } from 'antd';
@@ -67,7 +68,7 @@ export const FeedbackDetailDrawer: React.FC<FeedbackDetailDrawerProps> = ({
                                 </div>
                             </div>
                         )}
-                        {detail.browserInfo && <details><summary>Thông tin trình duyệt</summary><p>{detail.browserInfo}</p></details>}
+                        {detail.browserInfo && <FeedbackBrowserInfo userAgent={detail.browserInfo} />}
                         <div>
                             <h4>Lịch sử xử lý ({detail.activityLogs?.length ?? 0})</h4>
                             {detail.activityLogs?.length ? (
