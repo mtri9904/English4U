@@ -38,7 +38,7 @@ export const createLeaderboardColumns = (): ColumnsType<LeaderboardItem> => [
                     {record.displayName?.charAt(0)?.toUpperCase() || 'U'}
                 </Avatar>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <span
                             style={{
                                 fontWeight: record.isCurrentUser ? 700 : 600,
@@ -48,6 +48,7 @@ export const createLeaderboardColumns = (): ColumnsType<LeaderboardItem> => [
                         >
                             {record.displayName}
                         </span>
+                        {record.level > 0 && <Tag color="blue" style={{ margin: 0 }}>Cấp {record.level}</Tag>}
                         {record.isCurrentUser && (
                             <Tag color="blue" style={{ fontSize: '11px', margin: 0, fontWeight: 700 }}>
                                 Bạn

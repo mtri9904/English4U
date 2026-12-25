@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { userKeys } from '@/features/students/hooks/useStudentQueries';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { flashcardService } from '../services/flashcard.service';
 import type {
@@ -126,12 +128,26 @@ export const useDeleteCardMutation = (deckId: string) => {
     });
 };
 
+export const useRefreshStudyStreak = () => {
+    const queryClient = useQueryClient();
+    const refreshed = useRef('');
+    return () => {
+        const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        if (refreshed.current === day) return;
+        refreshed.current = day;
+        void queryClient.invalidateQueries({ queryKey: userKeys.profile });
+        void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+    };
+};
+
 export const useReviewCardMutation = (deckId: string) => {
+    const refreshStreak = useRefreshStudyStreak();
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: ({ id, rating }: { id: string; rating: number }) =>
             flashcardService.reviewCard(id, rating),
         onSuccess: () => {
+            refreshStreak();
             queryClient.invalidateQueries({ queryKey: flashcardQueryKeys.deckCards(deckId) });
             queryClient.invalidateQueries({ queryKey: flashcardQueryKeys.studyCards(deckId, false) });
             queryClient.invalidateQueries({ queryKey: flashcardQueryKeys.studyCards(deckId, true) });

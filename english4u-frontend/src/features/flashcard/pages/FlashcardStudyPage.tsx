@@ -1,3 +1,4 @@
+import { useRefreshStudyStreak } from '../hooks/useFlashcardQueries';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Card,
@@ -40,6 +41,7 @@ export const FlashcardStudyPage: React.FC = () => {
     const targetCardId = searchParams.get('cardId');
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const refreshStreak = useRefreshStudyStreak();
 
     const { data: deck } = useFlashcardDeckDetailQuery(deckId);
     const { data: cards = [], isLoading, isError, refetch } = useStudyCardsQuery(deckId, false);
@@ -93,6 +95,7 @@ export const FlashcardStudyPage: React.FC = () => {
 
         try {
             await flashcardApi.reviewCard(currentCard.id, rating);
+            refreshStreak();
             setCompletedCount((c) => c + 1);
 
             if (currentIndex + 1 < cards.length) {

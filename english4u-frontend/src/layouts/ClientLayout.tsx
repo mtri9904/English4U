@@ -1,3 +1,4 @@
+import { LevelProgress, useLevelUp } from '@/features/gamification/LevelProgress';
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Layout, Tooltip, Avatar, Dropdown, Badge, Button, theme, Popover, Divider, Empty, Spin } from 'antd';
@@ -95,6 +96,8 @@ export const ClientLayout: React.FC = () => {
     const updateNotificationReadMutation = useUpdateClientNotificationReadMutation();
     const markAllNotificationsReadMutation = useMarkAllClientNotificationsReadMutation();
     const notificationItems = clientNotificationsPaged?.items ?? [];
+    useLevelUp(profile);
+    const level = profile?.gamification.nextLevelExperience ? profile.gamification : null;
     const streakCount = profile?.gamification.dailyStreakCount ?? 0;
     const streakMeta = getStreakDisplayMeta(streakCount);
 
@@ -353,6 +356,10 @@ export const ClientLayout: React.FC = () => {
                             </div>
                         ))}
                     </nav>
+                    {level && !compact && <Link to="/app/leaderboard" style={{ margin: '0 14px', padding: '12px 14px',
+                        borderRadius: 12, background: '#f0f6ff' }} onClick={() => { if (isMobile) setCollapsed(true); }}>
+                        <LevelProgress stats={level} />
+                    </Link>}
                     <Tooltip placement="right" title={compact ? streakMeta.title : streakMeta.description}>
                         <Link className="learner-streak" to="/app/progress" aria-label={streakMeta.title}
                             onClick={() => { if (isMobile) setCollapsed(true); }}>
@@ -384,10 +391,14 @@ export const ClientLayout: React.FC = () => {
                         </button>
                     </Popover>
                     <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
-                        <button className="learner-account" type="button" aria-label="Tài khoản">
+                        <button className="learner-account" type="button" aria-label={level ? 'Tài khoản, cấp ' + level.currentLevel : 'Tài khoản'}>
                             <Avatar size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }}>
                                 {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
                             </Avatar>
+                            {level && <span style={{ background: '#e6f0ff', color: '#134fbe', fontSize: 12,
+                                fontWeight: 700, padding: '3px 7px', lineHeight: '18px', borderRadius: 8, whiteSpace: 'nowrap' }}>
+                                Cấp {level.currentLevel}
+                            </span>}
                             <strong>{profile?.displayName || 'Học viên'}</strong>
                             <DownOutlined />
                         </button>

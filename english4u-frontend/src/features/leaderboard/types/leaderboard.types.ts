@@ -11,6 +11,7 @@ export interface LeaderboardItem {
     primaryMetricLabel: string;
     secondaryMetricLabel: string;
     experiencePoints: number;
+    level: number;
     dailyStreakCount: number;
     longestStreakCount: number;
     totalStudyHours: number;

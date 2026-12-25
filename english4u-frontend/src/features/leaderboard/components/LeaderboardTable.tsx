@@ -20,7 +20,7 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({ items, curre
         <>
             {currentUserRank && currentUserRank.rank > 3 && (
                 <div className="ach-self">
-                    <strong>#{currentUserRank.rank} · {currentUserRank.displayName} (Bạn)</strong>
+                    <strong>#{currentUserRank.rank} · {currentUserRank.displayName} (Bạn){currentUserRank.level > 0 && ` · Cấp ${currentUserRank.level}`}</strong>
                     <span>{currentUserRank.primaryMetricLabel} · {currentUserRank.secondaryMetricLabel}</span>
                 </div>
             )}

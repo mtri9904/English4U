@@ -1,3 +1,4 @@
+import { userKeys } from '@/features/students/hooks/useStudentQueries';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
 import { leaderboardService } from '../services/leaderboard.service';
@@ -68,6 +69,7 @@ export const useClaimQuestRewardMutation = () => {
                     content: `🎉 ${data.message}`,
                     duration: 4,
                 });
+                queryClient.invalidateQueries({ queryKey: userKeys.profile });
                 queryClient.invalidateQueries({ queryKey: LEADERBOARD_QUERY_KEYS.all });
             } else {
                 message.warning(data.message);

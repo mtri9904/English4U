@@ -1,4 +1,5 @@
 import '../components/profile/profile.css';
+import { LevelProgress } from '@/features/gamification/LevelProgress';
 import { message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
@@ -96,6 +97,10 @@ export const ClientProfilePage = () => {
                 <ProfilePasswordCard isChanging={changePasswordMutation.isPending} onChangePassword={handleChangePassword} />
             </div>
             <aside className="profile-column">
+                {profile.gamification.nextLevelExperience > 0 && <section className="profile-panel">
+                    <h2 style={{ marginBottom: 16 }}>Cấp độ và kinh nghiệm</h2>
+                    <LevelProgress stats={profile.gamification} detailed />
+                </section>}
                 <ProfileStatCards profile={profile} />
                 <ProfileStreakCard profile={profile} />
             </aside>
