@@ -252,6 +252,10 @@ export const appRouter = createBrowserRouter([
                 element: <LeaderboardPage />,
             },
             {
+                path: 'conversation',
+                lazy: () => import('@/features/conversation/ConversationPage'),
+            },
+            {
                 path: 'dictation',
                 element: <DictationPage />,
             },

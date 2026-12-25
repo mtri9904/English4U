@@ -1,3 +1,9 @@
+export const jamesRoomStyles = `.james-room { position:relative; display:grid; place-items:center; overflow:hidden; border-radius:16px; height:clamp(280px,42vh,460px); background:#eee2d4 url(/images/speaking-room.webp) center/100% 100% no-repeat; margin-bottom:20px; }
+.james-status { display:flex; align-items:center; gap:9px; position:absolute; left:14px; bottom:14px; padding:8px 14px; color:white; background:rgba(12,32,58,.86); border-radius:10px; font-weight:600; }
+.james-wave { height:20px; display:flex; align-items:center; gap:2px; }
+.james-wave i { width:3px; max-height:64px; transform:scaleY(.32); background:white; border-radius:4px; }
+`;
+
 export const speakingRunnerStyles = `
 .speaking-room .speaking-countdown.ant-btn {
     position:relative;
@@ -207,10 +213,7 @@ export const speakingRunnerStyles = `
 .speaking-room > .ant-card-body { padding:clamp(14px,2vw,24px); }
 .speaking-room-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; color:#142b4e; font-size:18px; }
 .speaking-room-head span { color:#154aa8; background:#eaf2ff; border-radius:8px; padding:5px 10px; font-size:14px; font-weight:600; }
-.james-room { position:relative; display:grid; place-items:center; overflow:hidden; border-radius:16px; height:clamp(280px,42vh,460px); background:#eee2d4 url(/images/speaking-room.webp) center/100% 100% no-repeat; margin-bottom:20px; }
-.james-status { display:flex; align-items:center; gap:9px; position:absolute; left:14px; bottom:14px; padding:8px 14px; color:white; background:rgba(12,32,58,.86); border-radius:10px; font-weight:600; }
-.james-wave { height:20px; display:flex; align-items:center; gap:2px; }
-.james-wave i { width:3px; max-height:64px; transform:scaleY(.32); background:white; border-radius:4px; }
+${jamesRoomStyles}
 .speaking-actions .ant-btn { min-height:44px; border-radius:10px; font-weight:600; box-shadow:none; }
 .speaking-runner-prompt-list .ant-btn:disabled { background:white; border-color:#e1e8f0; }
 .speaking-runner-prompt-list .ant-btn.speaking-current { background:#eff6ff; border-color:#5283df; }

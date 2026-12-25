@@ -43,6 +43,14 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
     const meta = getFeatureMeta(feature.key);
     const activeModelMeta = modelLookup.get(primaryModel.toLowerCase());
 
+    const choices = feature.key === 'james_conversation'
+        ? modelSelectOptions.filter(({ value }) => {
+            const model = modelLookup.get(value.toLowerCase());
+            return model?.supportedGenerationMethods?.includes('bidiGenerateContent')
+                && /^gemini-.*(live|native-audio)/.test(value) && !/translate|transcribe/.test(value);
+        })
+        : modelSelectOptions;
+
     const picker = {
         showSearch: true,
         disabled,
@@ -73,22 +81,25 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
         <section className="my-5 border-y border-slate-200 py-5">
             <label htmlFor="primary-model" className="mb-2 block font-bold">Model chính</label>
             <Select<string, ModelSelectOption> {...picker} id="primary-model" size="large" value={primaryModel || undefined}
-                placeholder="Chọn model chính" options={modelSelectOptions} onChange={onPrimaryChange} />
+                placeholder="Chọn model chính" options={choices} onChange={onPrimaryChange} />
             {activeModelMeta ? <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#f3f7fe] p-3">
                 {(['rpm','tpm','rpd'] as const).map(key => <div key={key}>
                     <dt className="text-xs font-medium text-slate-600">{key.toUpperCase()}</dt>
                     <dd className="mt-1 text-base font-bold tabular-nums">{formatLimit(activeModelMeta[key])}</dd>
                 </div>)}
             </dl> : primaryModel && <p className="mt-2 text-amber-800">Model này chưa có trong danh mục hiện tại.</p>}
+            {feature.key === 'james_conversation' && activeModelMeta &&
+                [activeModelMeta.rpm, activeModelMeta.tpm, activeModelMeta.rpd].some(limit => limit == null) &&
+                <p className="mt-2 text-[13px] text-slate-600">Dấu — cho biết chưa có dữ liệu hạn mức cho chỉ số này.</p>}
             {activeModelMeta && <p className="mt-2 text-[13px] text-slate-600">
                 {activeModelMeta.category && activeModelMeta.category + ' · '}Token đầu vào {formatLimit(activeModelMeta.inputTokenLimit)} · Đầu ra {formatLimit(activeModelMeta.outputTokenLimit)}
             </p>}
             <p className="mt-2 text-[13px] text-slate-600">{meta.recommended}</p>
         </section>
         <h3 className="font-bold">Thứ tự dự phòng</h3>
-        <p className="mb-3 mt-1 text-slate-600">K?o t?ng d?ng ?? ??i th? t?. H? th?ng th? l?n l??t t? tr?n xu?ng.</p>
+        <p className="mb-3 mt-1 text-slate-600">Kéo từng dòng để đổi thứ tự. Hệ thống thử lần lượt từ trên xuống.</p>
         <Reorder.Group as="ol" axis="y" values={fallbackModels} onReorder={onFallbacksChange}
-            aria-label="Th? t? model d? ph?ng" className="divide-y divide-slate-100">
+            aria-label="Thứ tự model dự phòng" className="divide-y divide-slate-100">
             {fallbackModels.map((model, index) => <Reorder.Item key={model} value={model}
                 dragListener={!disabled && fallbackModels.length > 1}
                 dragMomentum={false}
@@ -110,7 +121,7 @@ export const AiFeatureCard: React.FC<AiFeatureCardProps> = ({
             </Reorder.Item>)}
         </Reorder.Group>
         <Select<string, ModelSelectOption> {...picker} aria-label="Thêm model dự phòng" value={undefined}
-            placeholder="Thêm model dự phòng" options={modelSelectOptions.filter(o => o.value !== primaryModel && !fallbackModels.includes(o.value))}
+            placeholder="Thêm model dự phòng" options={choices.filter(o => o.value !== primaryModel && !fallbackModels.includes(o.value))}
             onChange={id => onFallbacksChange([...fallbackModels, id])} />
         {feature.reviewUsageToday && <section className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 font-bold">Lượt rà soát hôm nay</h3>

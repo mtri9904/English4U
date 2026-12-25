@@ -153,11 +153,12 @@ public sealed class GeminiCatalogService : IGeminiCatalogService
             };
         }).ToList();
 
-        // 4. Filter out models with null or zero RPM, TPM, RPD (keep only models with actual usable quota on Google Cloud)
+        // Live sessions may lack request-based quota metrics even when streaming works.
         if (hasQuotaAccess && quotaMap.Count > 0)
         {
             mergedModels = mergedModels
-                .Where(HasUsableQuota)
+                .Where(m => HasUsableQuota(m) ||
+                    (m.Category == "Live API" && AiModelConfigService.IsConversationModel(m.Id)))
                 .ToList();
         }
 

@@ -9,6 +9,13 @@ namespace EnglishExamApp.Infrastructure.Services;
 
 public sealed class AiModelConfigService : IAiModelConfigService
 {
+    public const string Conversation = "james_conversation";
+    public static bool IsConversationModel(string? id) =>
+        id is not null && id.StartsWith("gemini-", StringComparison.Ordinal) &&
+        (id.Contains("-live") || id.Contains("-native-audio")) &&
+        !id.Contains("translate") && !id.Contains("transcribe") &&
+        id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.');
+
     public const string NewsReview = "news_translation_review";
     private const string ConfigFileName = "gemini-features-config.json";
 
@@ -123,6 +130,14 @@ public sealed class AiModelConfigService : IAiModelConfigService
             new[] { "gemini-3.5-flash-lite", "gemini-2.5-flash" }),
 
         new FeatureMetadata(
+            Conversation,
+            "Hội thoại với James",
+            "Trò chuyện bằng giọng nói hoặc văn bản và nhận phản hồi trực tiếp từ James.",
+            "Gemini:ConversationModel",
+            "Gemini:ConversationFallbackModels",
+            "gemini-3.1-flash-live-preview",
+            new[] { "gemini-2.5-flash-native-audio-latest" }),
+        new FeatureMetadata(
             "speaking_tts",
             "Giọng phát âm giám khảo IELTS Speaking (Gemini TTS)",
             "Mô hình phát âm câu hỏi thi của Examiner với ngữ điệu chuẩn bản xứ dành cho phòng thi IELTS Speaking.",
@@ -165,7 +180,7 @@ public sealed class AiModelConfigService : IAiModelConfigService
 
     public IReadOnlyList<string> GetFallbackModels(string featureKey, IReadOnlyList<string>? defaultFallbacks = null)
     {
-        if (_state.TryGetValue(featureKey, out var state) && (state.FallbackModels.Count > 0 || featureKey == NewsReview))
+        if (_state.TryGetValue(featureKey, out var state) && (state.FallbackModels.Count > 0 || featureKey is NewsReview or Conversation))
         {
             return state.FallbackModels;
         }

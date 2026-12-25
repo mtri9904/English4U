@@ -20,6 +20,7 @@ import {
     ReloadOutlined,
     RiseOutlined,
     ThunderboltOutlined,
+    AudioOutlined,
     CustomerServiceOutlined,
     GlobalOutlined,
     TrophyOutlined,
@@ -54,6 +55,7 @@ const navigation = [
         { path: '/app/my-exams', icon: BookOutlined, label: 'Bài thi của tôi' },
     ] },
     { label: 'Tự luyện', items: [
+        { path: '/app/conversation', icon: AudioOutlined, label: 'Hội thoại với James' },
         { path: '/app/dictation', icon: CustomerServiceOutlined, label: 'Chép chính tả' },
         { path: '/app/flashcards', icon: ThunderboltOutlined, label: 'Flashcard từ vựng' },
         { path: '/app/news', icon: GlobalOutlined, label: 'Tin tức thế giới' },
@@ -316,7 +318,7 @@ export const ClientLayout: React.FC = () => {
 
     const compact = collapsed && !isMobile;
     const home = location.pathname.replace(/\/$/, '') === '/app';
-    const fullPage = home || /^\/app\/(progress|leaderboard|dictation|flashcards|profile)\/?$/.test(location.pathname);
+    const fullPage = home || /^\/app\/(progress|leaderboard|conversation|dictation|flashcards|profile)\/?$/.test(location.pathname);
     const session = location.pathname.startsWith('/app/sessions/');
     const current = navigation.flatMap(group => group.items).find(({ path }) =>
         location.pathname === path || (path !== '/app' && location.pathname.startsWith(path + '/')) ||

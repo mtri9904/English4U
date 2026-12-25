@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+    AudioOutlined,
     ThunderboltOutlined,
     TranslationOutlined,
     ReadOutlined,
@@ -146,6 +147,15 @@ export const FEATURE_METADATA: Record<string, FeatureMeta> = {
         gradient: 'linear-gradient(135deg, #722ed1 0%, #531dab 100%)',
         recommended: 'Khuyên dùng model xử lý văn bản (Gemma 4 / Flash-Lite) phân tích câu và sinh bài tập điền từ',
     },
+    james_conversation: {
+        groupId: 'audio',
+        groupTitle: 'Luyện Nghe - Nói',
+        tag: 'Gemini Live',
+        tagColor: 'blue',
+        accentColor: '#1756c9',
+        gradient: 'linear-gradient(135deg, #2563eb, #1756c9)',
+        recommended: 'Áp dụng cho cuộc trò chuyện mới. Nếu không mở được phiên, James thử model dự phòng theo thứ tự bên dưới.',
+    },
     speaking_tts: {
         groupId: 'audio',
         groupTitle: 'Luyện Nghe - Nói',
@@ -205,6 +215,7 @@ export const FEATURE_ICONS: Record<string, React.ReactNode> = {
     news_translation: <GlobalOutlined style={{ color: '#fa541c' }} />,
     dictation_generation: <CustomerServiceOutlined style={{ color: '#722ed1' }} />,
     flashcard_ai_enrichment: <BookOutlined style={{ color: '#7cb305' }} />,
+    james_conversation: <AudioOutlined style={{ color: '#1756c9' }} />,
     speaking_tts: <SoundOutlined style={{ color: '#2f54eb' }} />,
 };
 

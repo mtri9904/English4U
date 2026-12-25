@@ -5,6 +5,7 @@ import { SpeakingExaminerModel } from './SpeakingExaminerModel';
 
 
 interface SpeakingAvatarCanvasProps {
+    idleLabel?: string;
     microphoneLevel: number;
     promptAudioLevel: number;
     isPromptPlaying: boolean;
@@ -135,6 +136,7 @@ export const SpeakingAvatarCanvas: FC<SpeakingAvatarCanvasProps> = ({
     promptAudioLevel,
     isPromptPlaying,
     isRecording,
+    idleLabel = 'James · Giám khảo AI',
     activeViseme = 'X',
 }) => {
     const [isModelAvailable, setIsModelAvailable] = useState(false);
@@ -164,7 +166,7 @@ export const SpeakingAvatarCanvas: FC<SpeakingAvatarCanvasProps> = ({
             )}
             <div className="james-status" role="status">
                 {isRecording ? <AudioOutlined /> : <SoundOutlined />}
-                {isRecording ? 'Đang ghi âm' : isPromptPlaying ? 'James đang nói' : 'James · Giám khảo AI'}
+                {isRecording ? 'Đang ghi âm' : isPromptPlaying ? 'James đang nói' : idleLabel}
                 {(isPromptPlaying || isRecording) && <span className="james-wave" aria-hidden="true">
                     {bars.map(bar => <i key={bar.key} style={{ height: bar.height, opacity: bar.opacity }} />)}
                 </span>}

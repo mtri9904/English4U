@@ -42,6 +42,14 @@ public class AdminAiController(
         [FromBody] AiFeaturesConfigurationUpdateDto updateDto,
         CancellationToken cancellationToken)
     {
+        foreach (var feature in updateDto.Features.Where(f =>
+            string.Equals(f.Key?.Trim(), AiModelConfigService.Conversation, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (!AiModelConfigService.IsConversationModel(feature.PrimaryModel?.Trim()) ||
+                feature.FallbackModels?.Any(m => !AiModelConfigService.IsConversationModel(m?.Trim())) == true)
+                return TypedResults.BadRequest(new { message = "Hội thoại với James cần model Gemini Live hỗ trợ âm thanh." });
+        }
+
         var updated = await aiModelConfigService.UpdateConfigurationsAsync(updateDto, cancellationToken);
 
         _ = auditLogService.LogActionAsync(
