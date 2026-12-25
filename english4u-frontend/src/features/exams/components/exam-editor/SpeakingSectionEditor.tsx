@@ -1,3 +1,4 @@
+import { CueCardEditor } from './CueCardEditor';
 import { Button, Input } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import {
@@ -77,25 +78,12 @@ export const SpeakingSectionEditor = ({
                                 }}
                             />
                             {part.partNumber === 2 && questionIdx === 0 && (
-                                <Input.TextArea
+                                <CueCardEditor
                                     value={question.cueCardPoints ?? ''}
-                                    placeholder="Cue Card gợi ý..."
-                                    autoSize={{ minRows: 2, maxRows: 5 }}
-                                    style={{ marginTop: '6px' }}
-                                    onPaste={(event) => {
-                                        const nextValue = getCleanPastedInputValue(event, question.cueCardPoints ?? '');
-                                        if (nextValue === null) return;
-
+                                    onChange={(cueCardPoints) => {
                                         const updatedParts = [...parts];
                                         const updatedQuestions = [...part.questions];
-                                        updatedQuestions[questionIdx] = { ...question, cueCardPoints: nextValue };
-                                        updatedParts[partIdx] = { ...part, questions: updatedQuestions };
-                                        updateSection(sIdx, { speakingParts: updatedParts });
-                                    }}
-                                    onChange={(event) => {
-                                        const updatedParts = [...parts];
-                                        const updatedQuestions = [...part.questions];
-                                        updatedQuestions[questionIdx] = { ...question, cueCardPoints: event.target.value };
+                                        updatedQuestions[questionIdx] = { ...question, cueCardPoints };
                                         updatedParts[partIdx] = { ...part, questions: updatedQuestions };
                                         updateSection(sIdx, { speakingParts: updatedParts });
                                     }}

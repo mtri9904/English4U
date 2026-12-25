@@ -1,3 +1,4 @@
+import { isSpeakingPractice } from '../utils/speakingAttemptMode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { message } from 'antd';
@@ -25,6 +26,9 @@ import {
 
 export const useSpeakingSessionRunner = (sessionId: string) => {
     const navigate = useNavigate();
+    const practice = isSpeakingPractice(sessionId);
+    const savingDraft = useRef(false);
+    const [isSavingDraft, setSavingDraft] = useState(false);
     const { data: session, isLoading, error } = usePracticeSessionQuery(sessionId);
     const updateAnswersMutation = useUpdatePracticeSessionAnswersMutation();
     const uploadSpeakingRecordingMutation = useUploadPracticeSpeakingRecordingMutation();
@@ -34,6 +38,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         audioLevel,
         isRecording,
         lastRecording,
+        discardRecording,
         errorMessage: recorderErrorMessage,
         startRecording,
         stopRecording,
@@ -57,11 +62,8 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     const [cueCardDrafts, setCueCardDrafts] = useState<Record<string, string>>({});
     const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
     const [isTransitioning, setIsTransitioning] = useState(false);
-    const [nextBlinkerVisible, setNextBlinkerVisible] = useState(false);
-    const [transitionText, setTransitionText] = useState<string | null>(null);
-    const [isNextRunning, setIsNextRunning] = useState(false);
-
-    const isNextRunningRef = useRef(false);
+    const [nextSeconds, setNextSeconds] = useState(0);
+    const pendingTurn = useRef<{ from: string; session: string } | null>(null);
     const stopPromptPlaybackRef = useRef(stopPromptPlayback);
     const stopRecordingRef = useRef(stopRecording);
 
@@ -85,7 +87,9 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     const recordingTargetQuestionIdRef = useRef<string | null>(null);
     const activeSessionIdRef = useRef(sessionId);
     const promptEntriesRef = useRef<SpeakingPromptEntry[]>(promptEntries);
-    const lastHandledRecordingKeyRef = useRef<string | null>(null);
+    const lastHandledBlob = useRef<Blob | null>(null);
+    const autoStarted = useRef(new Set<string>());
+    const [startingMic, setStartingMic] = useState(false);
     const isMountedRef = useRef(true);
 
     useEffect(() => {
@@ -105,7 +109,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
 
     // Silence detection: 5s silence auto stop
     useEffect(() => {
-        if (!isRecording) {
+        if (practice || !isRecording) {
             lastActiveTimeRef.current = 0;
             return;
         }
@@ -126,7 +130,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
                 message.info('Đã tự động dừng ghi âm do không phát hiện giọng nói trong 5 giây.');
             }
         }
-    }, [audioLevel, isRecording, stopRecording]);
+    }, [practice, audioLevel, isRecording, stopRecording]);
 
     const updateRecordingTargetQuestionId = useCallback((questionId: string | null) => {
         recordingTargetQuestionIdRef.current = questionId;
@@ -204,12 +208,12 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
                     return;
                 }
 
-                previousPromptAnswered = hasPromptResponse(entry.question.id);
+                previousPromptAnswered = hasPromptResponse(entry.question.id) || uploadingQuestionIds.includes(entry.question.id);
             });
         });
 
         return lockedQuestionIds;
-    }, [hasPromptResponse, promptEntries]);
+    }, [hasPromptResponse, promptEntries, uploadingQuestionIds]);
 
     const defaultQuestionId = useMemo(() => {
         const firstUnanswered = promptEntries.find(
@@ -228,7 +232,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     );
 
     const activeSavedAnswer = activeQuestionId ? answerMap.get(activeQuestionId) : undefined;
-    const recordingLimitSeconds = getRecordingLimitSeconds(activePrompt?.partNumber);
+
     const preparationLimitSeconds = getPreparationLimitSeconds(activePrompt);
     const prepStartedAt = activePrompt ? prepStartedAtByQuestionId[activePrompt.question.id] : undefined;
     const hasPreparationStarted = prepStartedAt != null;
@@ -306,10 +310,10 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     }, [session?.status, sessionId, timeRemaining, updateAnswersMutation]);
 
     useEffect(() => {
-        if (session?.status === 'InProgress' && timeRemaining === 0) {
+        if (!practice && session?.status === 'InProgress' && timeRemaining === 0) {
             navigate(`/app/sessions/${sessionId}/submit?auto=1`, { replace: true });
         }
-    }, [navigate, session?.status, sessionId, timeRemaining]);
+    }, [practice, navigate, session?.status, sessionId, timeRemaining]);
 
     useEffect(() => {
         if (recorderErrorMessage) {
@@ -317,80 +321,62 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         }
     }, [recorderErrorMessage]);
 
-    const handlePlayPrompt = useCallback(async (entry: SpeakingPromptEntry) => {
-        const promptTimeline: SpeakingVisemeCue[] | null = entry.question.promptVisemeTimeline?.map((cue) => ({
-            code: cue.code as SpeakingVisemeCue['code'],
-            startMs: cue.startMs,
-            endMs: cue.endMs,
-        })) ?? null;
-
-        await playPrompt({
-            questionId: entry.question.id,
-            text: entry.question.content,
-            visemeTimeline: promptTimeline,
-            estimatedDurationMs: entry.question.promptEstimatedDurationMs,
-        });
-    }, [playPrompt]);
-
-    const handleReplayPrompt = useCallback(async (entry: SpeakingPromptEntry) => {
-        setQueuedAutoRecordingQuestionId(null);
+    const beginRecording = useCallback(async (entry: SpeakingPromptEntry) => {
+        setStartingMic(true);
+        updateRecordingTargetQuestionId(entry.question.id);
         try {
-            await handlePlayPrompt(entry);
-        } catch (error: unknown) {
-            message.error((error as { message?: string })?.message || 'Không thể phát prompt của giám khảo.');
-        }
-    }, [handlePlayPrompt]);
-
-    const handleBeginResponseTurn = useCallback(async () => {
-        if (!activePrompt) {
-            return;
-        }
-
-        if (preparationLimitSeconds > 0 && !hasPreparationStarted) {
-            setQueuedAutoRecordingQuestionId(activePrompt.question.id);
-            try {
-                await handlePlayPrompt(activePrompt);
-            } catch (error: unknown) {
-                setQueuedAutoRecordingQuestionId(null);
-                message.error((error as { message?: string })?.message || 'Không thể phát prompt của giám khảo.');
-            }
-            return;
-        }
-
-        if (preparationLimitSeconds > 0 && preparationRemainingSeconds > 0) {
-            message.info(`Part 2 còn ${preparationRemainingSeconds}s chuẩn bị. Hết prep rồi mới bắt đầu ghi âm.`);
-            return;
-        }
-
-        if (preparationLimitSeconds <= 0) {
-            setQueuedAutoRecordingQuestionId(activePrompt.question.id);
-            try {
-                await handlePlayPrompt(activePrompt);
-            } catch (error: unknown) {
-                setQueuedAutoRecordingQuestionId(null);
-                message.error((error as { message?: string })?.message || 'Không thể phát prompt của giám khảo.');
-            }
-            return;
-        }
-
-        try {
-            updateRecordingTargetQuestionId(activePrompt.question.id);
-            await startRecording({ maxDurationSeconds: recordingLimitSeconds });
-        } catch (error: unknown) {
+            await startRecording({ maxDurationSeconds: getRecordingLimitSeconds(entry.partNumber) });
+        } catch {
+            // useSpeakingRecorder reports permission and device errors.
             updateRecordingTargetQuestionId(null);
-            message.error((error as { message?: string })?.message || recorderErrorMessage || 'Không thể bắt đầu ghi âm.');
+        } finally {
+            if (isMountedRef.current) setStartingMic(false);
         }
-    }, [
-        activePrompt,
-        handlePlayPrompt,
-        hasPreparationStarted,
-        preparationLimitSeconds,
-        preparationRemainingSeconds,
-        recorderErrorMessage,
-        recordingLimitSeconds,
-        startRecording,
-        updateRecordingTargetQuestionId,
-    ]);
+    }, [startRecording, updateRecordingTargetQuestionId]);
+
+    const handlePlayPrompt = useCallback(async (entry: SpeakingPromptEntry, respond: boolean) => {
+        const { id, content, promptVisemeTimeline, promptEstimatedDurationMs } = entry.question;
+        setQueuedAutoRecordingQuestionId(respond ? id : null);
+        const failed = () => {
+            setQueuedAutoRecordingQuestionId(null);
+            message.error('Không phát được câu hỏi. Kiểm tra giọng đọc tiếng Anh trên trình duyệt rồi thử lại.');
+        };
+
+        try {
+            await playPrompt({
+                questionId: id,
+                text: content,
+                visemeTimeline: promptVisemeTimeline?.map(cue => ({
+                    code: cue.code as SpeakingVisemeCue['code'],
+                    startMs: cue.startMs,
+                    endMs: cue.endMs,
+                })) ?? null,
+                estimatedDurationMs: promptEstimatedDurationMs,
+                onError: failed,
+                onEnd: () => {
+                    if (!respond || !isMountedRef.current || activeSessionIdRef.current !== sessionId) return;
+                    setQueuedAutoRecordingQuestionId(null);
+                    if (getPreparationLimitSeconds(entry) > 0) {
+                        const now = Date.now();
+                        setPrepStartedAtByQuestionId(current => ({ ...current, [id]: now }));
+                    } else {
+                        void beginRecording(entry);
+                    }
+                },
+            });
+        } catch {
+            failed();
+        }
+    }, [beginRecording, playPrompt, sessionId]);
+
+    const handleReplayPrompt = (entry: SpeakingPromptEntry) => handlePlayPrompt(entry, false);
+
+    const handleBeginResponseTurn = async () => {
+        if (!activePrompt || startingMic || isRecording || isTransitioning) return;
+        if (practice) return beginRecording(activePrompt);
+        if (!hasPreparationStarted) return handlePlayPrompt(activePrompt, true);
+        if (preparationRemainingSeconds === 0) return beginRecording(activePrompt);
+    };
 
     const handleStopRecording = useCallback(async () => {
         const targetQuestionId = recordingTargetQuestionIdRef.current ?? activeQuestionId;
@@ -400,150 +386,51 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
 
     const systemCheckReady = permissionState !== 'denied';
 
-    const triggerNextPromptTransition = useCallback(async (questionIdToTransitionFrom: string) => {
-        setIsTransitioning(true);
-        setNextBlinkerVisible(false);
-        setIsNextRunning(false);
-        isNextRunningRef.current = false;
-
-        const nextQuestionId = getNextPromptQuestionId(promptEntriesRef.current, questionIdToTransitionFrom);
-        let phrase: string;
-
-        if (nextQuestionId) {
-            phrase = TRANSITION_PHRASES[Math.floor(Math.random() * TRANSITION_PHRASES.length)];
-        } else {
-            phrase = FINAL_PHRASES[Math.floor(Math.random() * FINAL_PHRASES.length)];
-        }
-
-        setTransitionText(phrase);
-
-        if (nextTimeoutRef.current) {
-            window.clearTimeout(nextTimeoutRef.current);
-            nextTimeoutRef.current = null;
-        }
-
-        try {
-            await playPrompt({
-                questionId: 'transition',
-                text: phrase,
-                visemeTimeline: null,
-                onEnd: () => {
-                    setNextBlinkerVisible(true);
-                },
-            });
-        } catch {
-            setNextBlinkerVisible(true);
-        }
-    }, [playPrompt]);
-
     const handleNextTransition = useCallback(() => {
-        if (isNextRunningRef.current) return;
-        isNextRunningRef.current = true;
-        setIsNextRunning(true);
-
-        if (nextTimeoutRef.current) {
-            window.clearTimeout(nextTimeoutRef.current);
-            nextTimeoutRef.current = null;
-        }
-
+        const turn = pendingTurn.current;
+        if (!turn || turn.session !== activeSessionIdRef.current) return;
+        pendingTurn.current = null;
+        if (nextTimeoutRef.current !== null) window.clearTimeout(nextTimeoutRef.current);
+        nextTimeoutRef.current = null;
         stopPromptPlayback();
-        void stopRecording();
+        setIsTransitioning(false);
+        setNextSeconds(0);
 
-        const currentActiveId = recordingTargetQuestionIdRef.current ?? activeQuestionId;
-        const nextQuestionId = getNextPromptQuestionId(promptEntriesRef.current, currentActiveId);
-
-        setTimeout(() => {
-            setIsTransitioning(false);
-            setNextBlinkerVisible(false);
-            setTransitionText(null);
-            setIsNextRunning(false);
-            isNextRunningRef.current = false;
-
-            if (nextQuestionId) {
-                setSelectedQuestionId(nextQuestionId);
-                const nextEntry = promptEntriesRef.current.find((entry) => entry.question.id === nextQuestionId);
-                if (nextEntry) {
-                    setQueuedAutoRecordingQuestionId(nextQuestionId);
-                    const promptTimeline = nextEntry.question.promptVisemeTimeline?.map((cue) => ({
-                        code: cue.code as SpeakingVisemeCue['code'],
-                        startMs: cue.startMs,
-                        endMs: cue.endMs,
-                    })) ?? null;
-
-                    void playPrompt({
-                        questionId: nextEntry.question.id,
-                        text: nextEntry.question.content,
-                        visemeTimeline: promptTimeline,
-                        estimatedDurationMs: nextEntry.question.promptEstimatedDurationMs,
-                    }).catch((error: unknown) => {
-                        setQueuedAutoRecordingQuestionId(null);
-                        message.error((error as { message?: string })?.message || 'Không thể phát prompt của giám khảo.');
-                    });
-                }
-            } else {
-                navigate(`/app/sessions/${activeSessionIdRef.current}/submit`);
-            }
-        }, 3000);
-    }, [activeQuestionId, navigate, playPrompt, stopPromptPlayback, stopRecording]);
-
-    useEffect(() => {
-        if (
-            !queuedAutoRecordingQuestionId
-            || !activePrompt
-            || queuedAutoRecordingQuestionId !== activePrompt.question.id
-            || isRecording
-            || isPreparingPromptPlayback
-            || (promptPlaybackQuestionId === queuedAutoRecordingQuestionId && isPromptPlaying)
-            || uploadingQuestionIds.includes(queuedAutoRecordingQuestionId)
-        ) {
-            return;
+        const entries = promptEntriesRef.current;
+        const nextId = getNextPromptQuestionId(entries, turn.from);
+        const next = entries.find(entry => entry.question.id === nextId);
+        if (next) {
+            setSelectedQuestionId(next.question.id);
+            void handlePlayPrompt(next, true);
+        } else {
+            navigate(`/app/sessions/${turn.session}/submit`);
         }
+    }, [handlePlayPrompt, navigate, stopPromptPlayback]);
 
-        let cancelled = false;
+    const triggerNextPromptTransition = useCallback((from: string) => {
+        const hasNext = !!getNextPromptQuestionId(promptEntriesRef.current, from);
+        pendingTurn.current = { from, session: sessionId };
+        setIsTransitioning(true);
+        const phrases = hasNext ? TRANSITION_PHRASES : FINAL_PHRASES;
+        void playPrompt({
+            questionId: 'transition',
+            text: phrases[Math.floor(Math.random() * phrases.length)],
+        }).catch(() => { /* A missing transition voice must not block navigation. */ });
 
-        const beginRecording = async () => {
-            setQueuedAutoRecordingQuestionId(null);
-
-            if (preparationLimitSeconds > 0 && !hasPreparationStarted) {
-                setPrepStartedAtByQuestionId((current) => (
-                    current[queuedAutoRecordingQuestionId]
-                        ? current
-                        : { ...current, [queuedAutoRecordingQuestionId]: Date.now() }
-                ));
+        if (!hasNext) return;
+        const deadline = performance.now() + 3000;
+        const tick = () => {
+            const remaining = deadline - performance.now();
+            if (remaining <= 0) {
+                handleNextTransition();
                 return;
             }
-
-            try {
-                updateRecordingTargetQuestionId(queuedAutoRecordingQuestionId);
-                await startRecording({ maxDurationSeconds: recordingLimitSeconds });
-            } catch (error: unknown) {
-                if (!cancelled) {
-                    updateRecordingTargetQuestionId(null);
-                    message.error((error as { message?: string })?.message || recorderErrorMessage || 'Không thể bắt đầu ghi âm.');
-                }
-            }
+            const seconds = Math.ceil(remaining / 1000);
+            setNextSeconds(seconds);
+            nextTimeoutRef.current = window.setTimeout(tick, Math.ceil(remaining - (seconds - 1) * 1000));
         };
-
-        void beginRecording();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [
-        activePrompt,
-        hasPreparationStarted,
-        isPreparingPromptPlayback,
-        isPromptPlaying,
-        isRecording,
-        preparationLimitSeconds,
-        promptPlaybackQuestionId,
-        queuedAutoRecordingQuestionId,
-        recorderErrorMessage,
-        recordingLimitSeconds,
-        startRecording,
-        uploadingQuestionIds,
-        updateRecordingTargetQuestionId,
-    ]);
+        tick();
+    }, [handleNextTransition, playPrompt, sessionId]);
 
     const uploadRecording = useCallback(async (
         targetSessionId: string,
@@ -563,11 +450,6 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
             const audioUrl = await uploadToCloudinary(uploadFile, 'video');
             const fileSizeKB = Math.round(uploadFile.size / 1024);
 
-            setLocalDurationByQuestionId((current) => ({
-                ...current,
-                [targetQuestionId]: recordingDurationSeconds,
-            }));
-
             const result = await uploadSpeakingRecordingMutation.mutateAsync({
                 sessionId: targetSessionId,
                 data: {
@@ -582,6 +464,11 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
                 return;
             }
 
+            setLocalDurationByQuestionId((current) => ({
+                ...current,
+                [targetQuestionId]: recordingDurationSeconds,
+            }));
+
             setLocalTranscriptByQuestionId((current) => ({
                 ...current,
                 [targetQuestionId]: result.transcriptText ?? '',
@@ -593,6 +480,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
             }));
 
             message.success('Đã lưu bản ghi âm Speaking thành công.');
+            return true;
         } catch (error: unknown) {
             if (!isMountedRef.current || targetSessionId !== activeSessionIdRef.current) {
                 return;
@@ -614,18 +502,13 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     ]);
 
     useEffect(() => {
-        if (!lastRecording || isRecording) {
+        if (practice || !lastRecording || isRecording) {
             return;
         }
 
         const targetQuestionId = recordingTargetQuestionIdRef.current ?? activeQuestionId;
-        const recordingKey = `${targetQuestionId}:${lastRecording.durationSeconds}:${lastRecording.blob.size}`;
-
-        if (!targetQuestionId || lastHandledRecordingKeyRef.current === recordingKey) {
-            return;
-        }
-
-        lastHandledRecordingKeyRef.current = recordingKey;
+        if (!targetQuestionId || lastHandledBlob.current === lastRecording.blob) return;
+        lastHandledBlob.current = lastRecording.blob;
 
         void uploadRecording(
             sessionId,
@@ -640,6 +523,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         activeQuestionId,
         isRecording,
         lastRecording,
+        practice,
         sessionId,
         triggerNextPromptTransition,
         uploadRecording,
@@ -647,68 +531,57 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
 
     useEffect(() => {
         return () => {
-            if (nextTimeoutRef.current) {
+            pendingTurn.current = null;
+            if (nextTimeoutRef.current !== null) {
                 window.clearTimeout(nextTimeoutRef.current);
                 nextTimeoutRef.current = null;
             }
             stopPromptPlaybackRef.current();
             void stopRecordingRef.current();
         };
-    }, []);
+    }, [sessionId]);
 
     useEffect(() => {
-        if (
-            preparationLimitSeconds === 0
-            || !hasPreparationStarted
-            || preparationRemainingSeconds > 0
-            || isRecording
-            || isPromptPlaying
-            || isPreparingPromptPlayback
-            || queuedAutoRecordingQuestionId
-            || uploadingQuestionIds.includes(activeQuestionId)
-        ) {
-            return;
-        }
+        if (practice || !activePrompt || !hasPreparationStarted || preparationRemainingSeconds > 0
+            || session?.status !== 'InProgress' || timeRemaining === 0 || isTransitioning
+            || isRecording || startingMic || isPromptPlaying || isPreparingPromptPlayback
+            || queuedAutoRecordingQuestionId || uploadingQuestionIds.includes(activeQuestionId)) return;
 
-        let cancelled = false;
+        // Claim the timeout before requesting permission. Stopping or denying must not re-arm it.
+        const key = sessionId + ':' + activeQuestionId;
+        if (autoStarted.current.has(key)) return;
+        autoStarted.current.add(key);
+        void beginRecording(activePrompt);
+    }, [practice, activePrompt, activeQuestionId, hasPreparationStarted, preparationRemainingSeconds,
+        sessionId, session?.status, timeRemaining, isTransitioning, isRecording, startingMic,
+        isPromptPlaying, isPreparingPromptPlayback, queuedAutoRecordingQuestionId,
+        uploadingQuestionIds, beginRecording]);
 
-        const autoBeginPart2Recording = async () => {
-            if (cancelled) {
+    const draft = practice ? lastRecording : null;
+    const leaveQuestion = async (nextId?: string | null) => {
+        if (practice) {
+            if (savingDraft.current || isRecording || startingMic) {
+                message.info('Hãy đợi lưu xong hoặc dừng ghi âm trước khi chuyển câu.');
                 return;
             }
-
-            message.success('Đã hết 60 giây chuẩn bị. Hệ thống bắt đầu ghi âm Part 2.');
-            try {
-                updateRecordingTargetQuestionId(activeQuestionId);
-                await startRecording({ maxDurationSeconds: recordingLimitSeconds });
-            } catch (error: unknown) {
-                if (!cancelled) {
-                    updateRecordingTargetQuestionId(null);
-                    message.error((error as { message?: string })?.message || recorderErrorMessage || 'Không thể bắt đầu ghi âm.');
+            stopPromptPlayback();
+            if (draft) {
+                savingDraft.current = true;
+                setSavingDraft(true);
+                try {
+                    const saved = await uploadRecording(sessionId, activeQuestionId,
+                        draft.blob, draft.durationSeconds, draft.mimeType);
+                    if (!saved) return;
+                    discardRecording();
+                } finally {
+                    savingDraft.current = false;
+                    setSavingDraft(false);
                 }
             }
-        };
-
-        void autoBeginPart2Recording();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [
-        activeQuestionId,
-        hasPreparationStarted,
-        isPreparingPromptPlayback,
-        isPromptPlaying,
-        isRecording,
-        preparationLimitSeconds,
-        preparationRemainingSeconds,
-        queuedAutoRecordingQuestionId,
-        recorderErrorMessage,
-        recordingLimitSeconds,
-        startRecording,
-        updateRecordingTargetQuestionId,
-        uploadingQuestionIds,
-    ]);
+        }
+        if (nextId) setSelectedQuestionId(nextId);
+        else navigate(`/app/sessions/${sessionId}/submit`);
+    };
 
     const activeCueCardDraft = (activePrompt ? cueCardDrafts[activePrompt.partId] : undefined) ?? '';
     const activeCueCardPoints = activePrompt ? normalizeCueCardPoints(activePrompt.question.cueCardPoints) : [];
@@ -731,7 +604,9 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         promptEntries,
         activePrompt,
         activeQuestionId,
-        setSelectedQuestionId,
+        leaveQuestion,
+        draft,
+        isSavingDraft,
         lockedPart2QuestionIds,
         uploadingQuestionIds,
         hasPromptResponse,
@@ -741,9 +616,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         timeRemaining,
         timerText,
         isTransitioning,
-        nextBlinkerVisible,
-        transitionText,
-        isNextRunning,
+        nextSeconds,
         handleNextTransition,
         audioLevel,
         promptAudioLevel,
@@ -758,6 +631,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         handleBeginResponseTurn,
         handleStopRecording,
         systemCheckReady,
+        startingMic,
         isUploadingActivePrompt,
         isExaminerLeadingActivePrompt,
         isPreparationBlockingRecording,

@@ -367,6 +367,7 @@ export const useSpeakingRecorder = () => {
         isRecording,
         elapsedSeconds,
         lastRecording,
+        discardRecording: () => setLastRecording(null),
         errorMessage,
         requestPermission,
         startRecording,

@@ -1,18 +1,15 @@
 import { useState, type CSSProperties, type FC } from 'react';
-import { Card, Space, Typography } from 'antd';
+import { AudioOutlined, SoundOutlined } from '@ant-design/icons';
 import type { SpeakingVisemeCode } from '../../utils/speakingPlayback.utils';
 import { SpeakingExaminerModel } from './SpeakingExaminerModel';
 
-const { Paragraph, Text, Title } = Typography;
 
 interface SpeakingAvatarCanvasProps {
     microphoneLevel: number;
     promptAudioLevel: number;
     isPromptPlaying: boolean;
     isRecording: boolean;
-    promptText?: string | null;
     activeViseme?: SpeakingVisemeCode;
-    playbackMode?: 'browser-voice' | null;
 }
 
 const WAVE_BAR_COUNT = 14;
@@ -28,17 +25,6 @@ const mouthStyleMap: Record<SpeakingVisemeCode, CSSProperties> = {
     H: { width: 54, height: 16, borderRadius: '999px 999px 14px 14px', background: '#1e293b', border: '3px solid #0f172a' },
     X: { width: 48, height: 8, borderRadius: 999, background: '#0f172a' },
 };
-
-const playbackLabelMap: Record<NonNullable<SpeakingAvatarCanvasProps['playbackMode']>, string> = {
-    'browser-voice': 'Browser voice',
-};
-
-const chipStyle = (background: string, color: string): CSSProperties => ({
-    padding: '4px 10px',
-    borderRadius: 999,
-    background,
-    color,
-});
 
 const FallbackFace: FC<{
     activeViseme: SpeakingVisemeCode;
@@ -149,9 +135,7 @@ export const SpeakingAvatarCanvas: FC<SpeakingAvatarCanvasProps> = ({
     promptAudioLevel,
     isPromptPlaying,
     isRecording,
-    promptText,
     activeViseme = 'X',
-    playbackMode,
 }) => {
     const [isModelAvailable, setIsModelAvailable] = useState(false);
     const speakerLevel = isPromptPlaying ? promptAudioLevel : isRecording ? microphoneLevel : 0.06;
@@ -165,123 +149,26 @@ export const SpeakingAvatarCanvas: FC<SpeakingAvatarCanvasProps> = ({
         };
     });
 
-    const avatarStatus = isPromptPlaying
-        ? 'Examiner đang nói'
-        : isRecording
-            ? 'Candidate đang nói'
-            : 'Examiner chờ phản hồi';
-
     return (
-        <Card
-            style={{
-                borderRadius: 24,
-                border: '1px solid #dbeafe',
-                background: 'linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%)',
-                overflow: 'hidden',
-                height: '100%',
-            }}
-            bodyStyle={{ padding: 24, height: '100%' }}
-        >
-            <Space direction="vertical" size={20} style={{ width: '100%', height: '100%', justifyContent: 'space-between' }}>
-                <div
-                    style={{
-                        position: 'relative',
-                        minHeight: 360,
-                        borderRadius: 24,
-                        background: 'radial-gradient(circle at 50% 24%, #bfdbfe 0%, #93c5fd 30%, #2563eb 100%)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        overflow: 'hidden',
-                    }}
-                >
-                    <SpeakingExaminerModel
-                        activeViseme={activeViseme}
-                        audioLevel={speakerLevel}
-                        isPromptPlaying={isPromptPlaying}
-                        isRecording={isRecording}
-                        onAvailabilityChange={setIsModelAvailable}
-                    />
-
-                    <div
-                        style={{
-                            position: 'absolute',
-                            inset: '18px 18px auto',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            zIndex: 2,
-                        }}
-                    >
-                        <Text style={{ ...chipStyle('rgba(255,255,255,0.72)', '#1e3a8a'), fontWeight: 600 }}>
-                            {avatarStatus}
-                        </Text>
-                        {isPromptPlaying && playbackMode ? (
-                            <Text style={chipStyle('rgba(15,23,42,0.18)', '#eff6ff')}>
-                                {playbackLabelMap[playbackMode]}
-                            </Text>
-                        ) : null}
-                    </div>
-
-                    {!isModelAvailable ? (
-                        <FallbackFace
-                            activeViseme={activeViseme}
-                            isPromptPlaying={isPromptPlaying}
-                            isRecording={isRecording}
-                            microphoneLevel={microphoneLevel}
-                            speakerLevel={speakerLevel}
-                        />
-                    ) : null}
-
-                    <div
-                        style={{
-                            position: 'absolute',
-                            left: 24,
-                            right: 24,
-                            bottom: 24,
-                            display: 'flex',
-                            alignItems: 'flex-end',
-                            justifyContent: 'center',
-                            gap: 6,
-                            pointerEvents: 'none',
-                            zIndex: 2,
-                        }}
-                    >
-                        {bars.map((bar) => (
-                            <div
-                                key={bar.key}
-                                style={{
-                                    width: 8,
-                                    height: bar.height,
-                                    borderRadius: 999,
-                                    opacity: bar.opacity,
-                                    background: isRecording ? '#ef4444' : '#ffffff',
-                                    transition: 'height 90ms linear, opacity 90ms linear',
-                                }}
-                            />
-                        ))}
-                    </div>
-                </div>
-
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                    <Space wrap>
-                        <Text style={chipStyle(isPromptPlaying ? '#dbeafe' : '#f1f5f9', '#1d4ed8')}>
-                            {isPromptPlaying ? 'Lip-sync prompt đang chạy' : 'Prompt đang chờ phát'}
-                        </Text>
-                        <Text style={chipStyle(isRecording ? '#fee2e2' : '#f8fafc', isRecording ? '#b91c1c' : '#475569')}>
-                            {isRecording ? 'Micro đang ghi âm' : 'Micro đang sẵn sàng'}
-                        </Text>
-                        <Text style={chipStyle('#e2e8f0', '#334155')}>
-                            Viseme {activeViseme}
-                        </Text>
-                    </Space>
-                    <Title level={4} style={{ margin: 0 }}>
-                        Speaking Examiner Preview
-                    </Title>
-                    <Paragraph style={{ margin: 0, color: '#475569' }}>
-                        {promptText?.trim() || 'Chọn một prompt để exam runner hiển thị nội dung, phát câu hỏi và đồng bộ cử động miệng.'}
-                    </Paragraph>
-                </Space>
-            </Space>
-        </Card>
+        <div className="james-room">
+            <SpeakingExaminerModel
+                activeViseme={activeViseme}
+                audioLevel={speakerLevel}
+                isPromptPlaying={isPromptPlaying}
+                isRecording={isRecording}
+                onAvailabilityChange={setIsModelAvailable}
+            />
+            {!isModelAvailable && (
+                <FallbackFace activeViseme={activeViseme} isPromptPlaying={isPromptPlaying}
+                    isRecording={isRecording} microphoneLevel={microphoneLevel} speakerLevel={speakerLevel} />
+            )}
+            <div className="james-status" role="status">
+                {isRecording ? <AudioOutlined /> : <SoundOutlined />}
+                {isRecording ? 'Đang ghi âm' : isPromptPlaying ? 'James đang nói' : 'James · Giám khảo AI'}
+                {(isPromptPlaying || isRecording) && <span className="james-wave" aria-hidden="true">
+                    {bars.map(bar => <i key={bar.key} style={{ height: bar.height, opacity: bar.opacity }} />)}
+                </span>}
+            </div>
+        </div>
     );
 };

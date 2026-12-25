@@ -1,3 +1,4 @@
+import { setSpeakingAttemptMode } from '@/features/exam-taking/utils/speakingAttemptMode';
 import { useMemo, useState, type FC } from 'react';
 import {
     ArrowLeftOutlined,
@@ -83,7 +84,9 @@ export const ClientPracticeExamPage: FC = () => {
             forceNew ? { examId: exam.id, forceNew: true } : exam.id,
             {
                 onSuccess: (result) => {
-                    if (isListeningExam && attemptMode) {
+                    if (primarySkill === 'SPEAKING' && attemptMode) {
+                        setSpeakingAttemptMode(result.sessionId, attemptMode);
+                    } else if (isListeningExam && attemptMode) {
                         setListeningAttemptMode(result.sessionId, attemptMode);
                     }
                     navigate(getSessionRunnerPath(result.sessionId, result.skillType));
@@ -342,7 +345,7 @@ export const ClientPracticeExamPage: FC = () => {
                                 disabled={!supportsPracticeRunner}
                                 loading={startSessionMutation.isPending}
                                 onClick={() => {
-                                    if (isListeningExam) {
+                                    if (isListeningExam || primarySkill === 'SPEAKING') {
                                         setAttemptModeModalOpen(true);
                                         return;
                                     }
@@ -475,6 +478,7 @@ export const ClientPracticeExamPage: FC = () => {
             </Row>
 
             <ListeningAttemptModeModal
+                speaking={primarySkill === 'SPEAKING'}
                 open={attemptModeModalOpen}
                 loading={startSessionMutation.isPending}
                 onCancel={() => setAttemptModeModalOpen(false)}

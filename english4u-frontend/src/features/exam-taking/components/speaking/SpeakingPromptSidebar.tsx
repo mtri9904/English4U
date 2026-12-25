@@ -6,6 +6,7 @@ import type { SpeakingPromptEntry } from '../../utils/speakingSession.utils';
 const { Paragraph, Text, Title } = Typography;
 
 interface SpeakingPromptSidebarProps {
+    practice: boolean;
     promptEntries: SpeakingPromptEntry[];
     activeQuestionId: string;
     lockedPart2QuestionIds: Set<string>;
@@ -21,6 +22,7 @@ interface SpeakingPromptSidebarProps {
 }
 
 export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
+    practice,
     promptEntries,
     activeQuestionId,
     lockedPart2QuestionIds,
@@ -39,10 +41,10 @@ export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
             <Card className="speaking-runner-sidebar-card">
                 <Space direction="vertical" size={14} style={{ width: '100%' }}>
                     <Title level={5} style={{ margin: 0 }}>
-                        Danh sách prompt
+                        Tiến trình bài nói
                     </Title>
                     <Paragraph style={{ margin: 0, color: '#64748b' }}>
-                        Mỗi lượt trả lời sẽ cho examiner nói trước, sau đó hệ thống tự chuyển sang ghi âm. Riêng Part 2 · Prompt 1 chỉ bắt đầu 60 giây chuẩn bị sau khi examiner đọc xong.
+                        {practice ? 'Chọn câu để nghe lại bản ghi hoặc ghi âm lại.' : 'Lắng nghe James. Câu hỏi được ẩn khi thi thử. Micro tự bật khi đến lượt bạn nói.'}
                     </Paragraph>
 
                     <div className="speaking-runner-prompt-list">
@@ -58,7 +60,7 @@ export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
                                 <Button
                                     key={entry.question.id}
                                     block
-                                    type={isActive ? 'primary' : 'default'}
+                                    className={isActive ? 'speaking-current' : undefined}
                                     disabled={
                                         !isActive ||
                                         isLocked ||
@@ -73,21 +75,21 @@ export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
                                         height: 'auto',
                                         textAlign: 'left',
                                         justifyContent: 'flex-start',
-                                        padding: 14,
-                                        borderRadius: 16,
+                                        padding: 12,
+                                        borderRadius: 10,
                                     }}
                                 >
                                     <Space direction="vertical" size={4} style={{ width: '100%' }}>
                                         <Space wrap>
-                                            <Text strong style={{ color: isActive ? '#fff' : '#0f172a' }}>
-                                                Part {entry.partNumber ?? '—'} · Prompt {entry.promptIndex}
+                                            <Text strong style={{ color: isActive ? '#154aa8' : '#0f172a' }}>
+                                                Part {entry.partNumber ?? '—'} · Câu {entry.promptIndex}
                                             </Text>
                                             {isUploading ? (
                                                 <Tag icon={<LoadingOutlined />} color="processing">
-                                                    Uploading
+                                                    Đang lưu
                                                 </Tag>
                                             ) : isLocked ? (
-                                                <Tag color="default">Chờ prompt trước</Tag>
+                                                <Tag color="default">Chờ câu trước</Tag>
                                             ) : hasResponse ? (
                                                 <Tag icon={<CheckCircleOutlined />} color="success">
                                                     Đã có phản hồi
@@ -96,14 +98,14 @@ export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
                                                 <Tag>Chưa trả lời</Tag>
                                             )}
                                         </Space>
-                                        <Text
+                                        {practice && <Text
                                             style={{
-                                                color: isActive ? 'rgba(255,255,255,0.88)' : '#475569',
+                                                color: isActive ? '#154aa8' : '#475569',
                                                 whiteSpace: 'normal',
                                             }}
                                         >
                                             {entry.question.content}
-                                        </Text>
+                                        </Text>}
                                     </Space>
                                 </Button>
                             );

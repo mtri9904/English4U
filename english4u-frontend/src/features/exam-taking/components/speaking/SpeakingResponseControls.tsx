@@ -10,9 +10,13 @@ import {
 
 interface SpeakingResponseControlsProps {
     isTransitioning: boolean;
-    isNextRunning: boolean;
-    nextBlinkerVisible: boolean;
+    nextSeconds: number;
     hasNextPrompt: boolean;
+    practice: boolean;
+    draftUrl?: string;
+    savedUrl?: string | null;
+    saving: boolean;
+    onConfirm: () => void;
     handleNextTransition: () => void;
     isPreparingPromptPlayback: boolean;
     promptPlaybackQuestionId: string | null;
@@ -21,6 +25,7 @@ interface SpeakingResponseControlsProps {
     isPromptPlaying: boolean;
     isExaminerLeadingActivePrompt: boolean;
     systemCheckReady: boolean;
+    startingMic: boolean;
     isUploadingActivePrompt: boolean;
     isPreparationBlockingRecording: boolean;
     isPreparationReadyToRecord: boolean;
@@ -35,9 +40,8 @@ interface SpeakingResponseControlsProps {
 
 export const SpeakingResponseControls: React.FC<SpeakingResponseControlsProps> = ({
     isTransitioning,
-    isNextRunning,
-    nextBlinkerVisible,
-    hasNextPrompt,
+    nextSeconds,
+    hasNextPrompt, practice, draftUrl, savedUrl, saving, onConfirm,
     handleNextTransition,
     isPreparingPromptPlayback,
     promptPlaybackQuestionId,
@@ -46,6 +50,7 @@ export const SpeakingResponseControls: React.FC<SpeakingResponseControlsProps> =
     isPromptPlaying,
     isExaminerLeadingActivePrompt,
     systemCheckReady,
+    startingMic,
     isUploadingActivePrompt,
     isPreparationBlockingRecording,
     isPreparationReadyToRecord,
@@ -57,67 +62,67 @@ export const SpeakingResponseControls: React.FC<SpeakingResponseControlsProps> =
     onStopRecording,
     onBeginResponseTurn,
 }) => {
-    if (isTransitioning) {
+    if (practice) {
+        const recordingUrl = draftUrl || savedUrl;
+        const playing = isPromptPlaying || isPreparingPromptPlayback;
         return (
-            <Space wrap>
-                <Button
-                    type="primary"
-                    size="large"
-                    className={
-                        isNextRunning
-                            ? hasNextPrompt
-                                ? 'speaking-next-btn-progress'
-                                : 'speaking-next-btn-progress-success'
-                            : nextBlinkerVisible
-                              ? hasNextPrompt
-                                  ? 'speaking-next-btn-blink'
-                                  : 'speaking-next-btn-blink-success'
-                              : ''
-                    }
-                    disabled={!nextBlinkerVisible && !isNextRunning}
-                    icon={isNextRunning ? null : hasNextPrompt ? <ArrowRightOutlined /> : <CheckCircleOutlined />}
-                    onClick={handleNextTransition}
-                    style={{
-                        height: 48,
-                        borderRadius: 16,
-                        paddingInline: 28,
-                        fontWeight: 700,
-                        fontSize: '0.98rem',
-                        pointerEvents: isNextRunning ? 'none' : 'auto',
-                        background: hasNextPrompt
-                            ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)'
-                            : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                        border: 'none',
-                        boxShadow:
-                            nextBlinkerVisible && !isNextRunning
-                                ? hasNextPrompt
-                                    ? '0 0 15px rgba(37, 99, 235, 0.5)'
-                                    : '0 0 15px rgba(16, 185, 129, 0.5)'
-                                : 'none',
-                    }}
-                >
-                    {isNextRunning
-                        ? hasNextPrompt
-                            ? 'Đang chuẩn bị câu hỏi tiếp theo...'
-                            : 'Đang chuẩn bị màn nộp bài...'
-                        : hasNextPrompt
-                          ? nextBlinkerVisible
-                              ? 'Chuyển sang câu tiếp theo'
-                              : 'Examiner đang chuyển tiếp...'
-                          : nextBlinkerVisible
-                            ? 'Hoàn thành & Xem màn nộp bài'
-                            : 'Examiner đang kết thúc...'}
-                </Button>
+            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                {recordingUrl && !isRecording && !startingMic && !playing && (
+                    <div>
+                        <strong>{draftUrl ? 'Bản ghi nháp' : 'Bản ghi đã lưu'}</strong>
+                        <audio key={recordingUrl} aria-label="Nghe lại câu trả lời" controls preload="none" src={recordingUrl}
+                            style={{ display: 'block', width: '100%', marginBlock: 8 }} />
+                        {draftUrl && <span>Chỉ bản ghi mới nhất được lưu khi chuyển câu hoặc xem lại bài.</span>}
+                    </div>
+                )}
+                <Space wrap className="speaking-actions">
+                    <Button icon={<SoundOutlined />} disabled={isRecording || startingMic || saving}
+                        loading={isPreparingPromptPlayback}
+                        onClick={playing ? onStopPromptPlayback : onReplayPrompt}>
+                        {playing ? 'Dừng phát' : 'Nghe câu hỏi'}
+                    </Button>
+                    <Button type={recordingUrl || isRecording ? 'default' : 'primary'} danger={isRecording}
+                        icon={isRecording ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+                        loading={startingMic} disabled={playing || saving}
+                        onClick={isRecording ? onStopRecording : onBeginResponseTurn}>
+                        {isRecording ? 'Dừng ghi âm' : recordingUrl ? 'Ghi âm lại' : 'Bắt đầu ghi âm'}
+                    </Button>
+                    {recordingUrl && !isRecording && !startingMic && (
+                        <Button type="primary" icon={<ArrowRightOutlined />} loading={saving}
+                            disabled={playing} onClick={onConfirm}>
+                            {hasNextPrompt ? 'Chuyển sang câu tiếp theo' : 'Xem lại trước khi nộp'}
+                        </Button>
+                    )}
+                </Space>
             </Space>
         );
     }
 
+    if (isTransitioning) {
+        return hasNextPrompt ? (
+            <Button
+                type="primary"
+                className="speaking-countdown"
+                onClick={handleNextTransition}
+                aria-label="Chuyển ngay sang câu tiếp theo"
+            >
+                <span className="speaking-countdown-number" key={nextSeconds}>{nextSeconds}</span>
+                <span>Chuyển sang câu tiếp theo</span>
+                <ArrowRightOutlined />
+            </Button>
+        ) : (
+            <Button type="primary" size="large" icon={<CheckCircleOutlined />} onClick={handleNextTransition}>
+                Xem lại trước khi nộp
+            </Button>
+        );
+    }
+
     return (
-        <Space wrap>
+        <Space wrap className="speaking-actions">
             <Button
                 icon={<SoundOutlined />}
                 loading={isPreparingPromptPlayback && promptPlaybackQuestionId === activeQuestionId}
-                disabled={isRecording || isExaminerLeadingActivePrompt}
+                disabled={isRecording || startingMic || isExaminerLeadingActivePrompt}
                 onClick={() => {
                     if (isPromptPlaying && promptPlaybackQuestionId === activeQuestionId) {
                         onStopPromptPlayback();
@@ -128,13 +133,13 @@ export const SpeakingResponseControls: React.FC<SpeakingResponseControlsProps> =
                 }}
             >
                 {isPromptPlaying && promptPlaybackQuestionId === activeQuestionId
-                    ? 'Dừng examiner'
-                    : 'Nghe lại examiner'}
+                    ? 'Dừng phát'
+                    : 'Nghe lại'}
             </Button>
             <Button
                 type={isRecording ? 'default' : 'primary'}
                 danger={isRecording}
-                disabled={!isRecording && (!systemCheckReady || isUploadingActivePrompt || isPreparationBlockingRecording)}
+                disabled={!isRecording && (startingMic || isPromptPlaying || isPreparingPromptPlayback || isUploadingActivePrompt || isPreparationBlockingRecording)}
                 icon={isRecording ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
                 onClick={() => {
                     if (isRecording) {
@@ -148,14 +153,14 @@ export const SpeakingResponseControls: React.FC<SpeakingResponseControlsProps> =
                 {isRecording
                     ? 'Dừng ghi âm'
                     : isPreparationBlockingRecording
-                      ? `Chờ hết prep (${preparationRemainingSeconds}s)`
+                      ? `Chuẩn bị (${preparationRemainingSeconds}s)`
                       : isPreparationReadyToRecord
-                        ? 'Bắt đầu ghi âm'
+                        ? (systemCheckReady ? 'Bắt đầu ghi âm' : 'Thử lại micro')
                         : isExaminerLeadingActivePrompt
-                          ? 'Examiner đang hỏi...'
+                          ? 'James đang hỏi...'
                           : preparationLimitSeconds > 0 && !hasPreparationStarted
-                            ? 'Nghe examiner để bắt đầu prep'
-                            : 'Nghe examiner rồi trả lời'}
+                            ? 'Nghe đề và chuẩn bị'
+                            : 'Nghe và trả lời'}
             </Button>
         </Space>
     );

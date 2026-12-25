@@ -21,6 +21,7 @@ interface PlaySpeakingPromptOptions {
     visemeTimeline?: SpeakingVisemeCue[] | null;
     estimatedDurationMs?: number | null;
     onEnd?: () => void;
+    onError?: () => void;
 }
 
 const toPromptPlaybackErrorMessage = (error: unknown) => {
@@ -45,7 +46,7 @@ export const useSpeakingPromptPlayback = () => {
     const animationFrameRef = useRef<number | null>(null);
     const speechStartedAtRef = useRef<number | null>(null);
     const visemeTimelineRef = useRef<SpeakingVisemeCue[]>([]);
-    const onEndRef = useRef<(() => void) | null>(null);
+    const currentSpeech = useRef<SpeechSynthesisUtterance | null>(null);
 
     const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
     const [isPreparing, setIsPreparing] = useState(false);
@@ -63,6 +64,7 @@ export const useSpeakingPromptPlayback = () => {
 
     const stopPlayback = useCallback(() => {
         clearFrameLoop();
+        currentSpeech.current = null;
 
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
             window.speechSynthesis.cancel();
@@ -70,7 +72,6 @@ export const useSpeakingPromptPlayback = () => {
 
         speechStartedAtRef.current = null;
         visemeTimelineRef.current = [];
-        onEndRef.current = null;
 
         setIsPreparing(false);
         setIsPlaying(false);
@@ -103,7 +104,7 @@ export const useSpeakingPromptPlayback = () => {
         const { questionId, text, visemeTimeline, estimatedDurationMs, onEnd } = options;
 
         stopPlayback();
-        onEndRef.current = onEnd ?? null;
+
 
         const normalizedText = text.trim();
         if (!normalizedText) {
@@ -139,7 +140,7 @@ export const useSpeakingPromptPlayback = () => {
 
         let lastBoundaryWordStartIndex = -1;
         utterance.onboundary = (event) => {
-            if (speechStartedAtRef.current == null || typeof event.charIndex !== 'number') {
+            if (currentSpeech.current !== utterance || speechStartedAtRef.current == null || typeof event.charIndex !== 'number') {
                 return;
             }
 
@@ -157,23 +158,22 @@ export const useSpeakingPromptPlayback = () => {
             );
         };
 
+        currentSpeech.current = utterance;
         utterance.onend = () => {
-            const cb = onEndRef.current;
-            onEndRef.current = null;
+            if (currentSpeech.current !== utterance) return;
             stopPlayback();
-            cb?.();
+            onEnd?.();
         };
 
         utterance.onerror = () => {
-            const cb = onEndRef.current;
-            onEndRef.current = null;
+            if (currentSpeech.current !== utterance) return;
             stopPlayback();
-            cb?.();
+            options.onError?.();
         };
 
         speechStartedAtRef.current = performance.now();
-        window.speechSynthesis.cancel();
         window.speechSynthesis.speak(utterance);
+        if (currentSpeech.current !== utterance) return;
 
         setIsPreparing(false);
         setIsPlaying(true);
@@ -203,9 +203,10 @@ export const useSpeakingPromptPlayback = () => {
             try {
                 await playPrompt(options);
             } catch (error) {
+                stopPlayback();
                 throw new Error(toPromptPlaybackErrorMessage(error));
             }
-        }, [playPrompt]),
+        }, [playPrompt, stopPlayback]),
         stopPlayback,
     };
 };

@@ -1,12 +1,17 @@
+import { CueCardText } from '@/shared/CueCardText';
 import React from 'react';
-import { Alert, Card, Input, Space, Tag, Typography } from 'antd';
-import { AudioOutlined } from '@ant-design/icons';
+import { Alert, Card, Input, Space, Typography } from 'antd';
 import type { SpeakingPromptEntry } from '../../utils/speakingSession.utils';
 
 const { Paragraph, Text, Title } = Typography;
 const { TextArea } = Input;
 
 interface SpeakingPromptDetailsCardProps {
+    practice: boolean;
+    startingMic: boolean;
+    systemCheckReady: boolean;
+    isRecording: boolean;
+    isTransitioning: boolean;
     activePrompt: SpeakingPromptEntry;
     preparationLimitSeconds: number;
     hasPreparationStarted: boolean;
@@ -17,6 +22,7 @@ interface SpeakingPromptDetailsCardProps {
 }
 
 export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps> = ({
+    practice, startingMic, systemCheckReady, isRecording, isTransitioning,
     activePrompt,
     preparationLimitSeconds,
     hasPreparationStarted,
@@ -27,56 +33,34 @@ export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps>
 }) => {
     return (
         <>
-            <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
-                <Space wrap>
-                    <Tag color="red">Part {activePrompt.partNumber ?? '—'}</Tag>
-                    <Tag>{activePrompt.sectionTitle || 'Speaking section'}</Tag>
-                    <Tag icon={<AudioOutlined />}>{activePrompt.promptIndex}</Tag>
-                </Space>
-                <Space wrap>
-                    {preparationLimitSeconds > 0 ? (
-                        <Tag color={!hasPreparationStarted || preparationRemainingSeconds > 0 ? 'gold' : 'green'}>
-                            Prep {preparationRemainingSeconds}s
-                        </Tag>
-                    ) : null}
-                </Space>
-            </Space>
-
-            <div>
-                <Title level={4} style={{ marginBottom: 8 }}>
-                    {activePrompt.question.content}
-                </Title>
-                {activePrompt.partDescription ? (
-                    <Paragraph style={{ marginBottom: 0, color: '#64748b' }}>
-                        {activePrompt.partDescription}
-                    </Paragraph>
-                ) : null}
-            </div>
-
-            {preparationLimitSeconds > 0 ? (
+            {practice && (
+                <div>
+                    <Title level={4} style={{ margin: 0 }}>{activePrompt.question.content}</Title>
+                    {activePrompt.partDescription && <Paragraph style={{ margin: 0 }}>{activePrompt.partDescription}</Paragraph>}
+                </div>
+            )}
+            {!systemCheckReady && (
+                <Alert type="warning" showIcon message="Chưa truy cập được micro"
+                    description="Kiểm tra quyền micro của trang trong trình duyệt rồi thử lại." />
+            )}
+            {startingMic && !isRecording && <Alert type="info" showIcon message="Đang mở micro…" />}
+            {!practice && preparationLimitSeconds > 0 && !isRecording && !startingMic && !isTransitioning &&
+                (!hasPreparationStarted || preparationRemainingSeconds > 0) && (
                 <Alert
-                    type={!hasPreparationStarted || preparationRemainingSeconds > 0 ? 'info' : 'success'}
+                    type="info"
                     showIcon
-                    message="Bước 3 · Part 2 preparation"
-                    description={
-                        !hasPreparationStarted
-                            ? 'Bấm “Nghe examiner rồi trả lời” để examiner đọc cue card. Khi examiner đọc xong, hệ thống mới bắt đầu 60 giây chuẩn bị.'
-                            : preparationRemainingSeconds > 0
-                              ? `Đồng hồ chuẩn bị đang chạy. Bạn còn ${preparationRemainingSeconds} giây để đọc cue card và ghi nháp từ khóa.`
-                              : 'Thời gian chuẩn bị đã hết. Bạn có thể bắt đầu ghi âm phần độc thoại bất cứ lúc nào.'
-                    }
+                    message="Chuẩn bị Part 2"
+                    description={hasPreparationStarted
+                        ? `Bạn còn ${preparationRemainingSeconds} giây để ghi nháp. Hết giờ, micro sẽ tự bật.`
+                        : `Sau khi James đọc xong, bạn có ${preparationLimitSeconds} giây chuẩn bị trước khi micro tự bật.`}
                 />
-            ) : null}
+            )}
 
-            {activeCueCardPoints.length > 0 ? (
+            {practice && activeCueCardPoints.length > 0 ? (
                 <Card size="small" style={{ borderRadius: 16, background: '#f8fafc' }}>
                     <Space direction="vertical" size={8} style={{ width: '100%' }}>
                         <Text strong>Cue card / talking points</Text>
-                        {activeCueCardPoints.map((point) => (
-                            <Text key={point} style={{ color: '#334155' }}>
-                                • {point}
-                            </Text>
-                        ))}
+                        <CueCardText text={activePrompt.question.cueCardPoints ?? ''} />
                     </Space>
                 </Card>
             ) : null}
@@ -84,7 +68,7 @@ export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps>
             {activePrompt.partNumber === 2 ? (
                 <div>
                     <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                        Textbox ghi nháp Part 2
+                        Ghi chú Part 2
                     </Text>
                     <TextArea
                         rows={3}

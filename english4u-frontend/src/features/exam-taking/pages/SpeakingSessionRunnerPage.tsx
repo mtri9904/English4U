@@ -1,3 +1,4 @@
+import { isSpeakingPractice } from '../utils/speakingAttemptMode';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { Button, Card, Col, Empty, Row, Space } from 'antd';
@@ -32,7 +33,7 @@ export const ClientSpeakingSessionPage = () => {
         promptEntries,
         activePrompt,
         activeQuestionId,
-        setSelectedQuestionId,
+        leaveQuestion, draft, isSavingDraft,
         lockedPart2QuestionIds,
         uploadingQuestionIds,
         hasPromptResponse,
@@ -40,9 +41,7 @@ export const ClientSpeakingSessionPage = () => {
         setCueCardDrafts,
         timerText,
         isTransitioning,
-        nextBlinkerVisible,
-        transitionText,
-        isNextRunning,
+        nextSeconds,
         handleNextTransition,
         audioLevel,
         promptAudioLevel,
@@ -51,12 +50,12 @@ export const ClientSpeakingSessionPage = () => {
         isPreparingPromptPlayback,
         promptPlaybackQuestionId,
         activeViseme,
-        promptPlaybackMode,
         stopPromptPlayback,
         handleReplayPrompt,
         handleBeginResponseTurn,
         handleStopRecording,
         systemCheckReady,
+        startingMic,
         isUploadingActivePrompt,
         isExaminerLeadingActivePrompt,
         isPreparationBlockingRecording,
@@ -104,7 +103,8 @@ export const ClientSpeakingSessionPage = () => {
         );
     }
 
-    const hasNextPrompt = !!getNextPromptQuestionId(promptEntries, activeQuestionId);
+    const practice = isSpeakingPractice(sessionId);
+    const nextId = getNextPromptQuestionId(promptEntries, activeQuestionId);
 
     return (
         <>
@@ -115,7 +115,7 @@ export const ClientSpeakingSessionPage = () => {
                 activePartNumber={activePrompt.partNumber}
                 timerText={timerText}
                 onBack={() => navigate('/app/my-exams')}
-                onSubmitClick={() => navigate(`/app/sessions/${sessionId}/submit`)}
+                onSubmitClick={() => void leaveQuestion()}
             />
 
             <div style={{ width: '100%', padding: '8px 8px 46px' }}>
@@ -124,6 +124,7 @@ export const ClientSpeakingSessionPage = () => {
                 <Space direction="vertical" size={20} style={{ width: '100%' }}>
                     <Row gutter={[16, 16]} className="speaking-runner-main-grid">
                         <SpeakingPromptSidebar
+                            practice={practice}
                             promptEntries={promptEntries}
                             activeQuestionId={activeQuestionId}
                             lockedPart2QuestionIds={lockedPart2QuestionIds}
@@ -135,26 +136,30 @@ export const ClientSpeakingSessionPage = () => {
                             isPromptPlaying={isPromptPlaying}
                             hasQueuedAutoRecording={isExaminerLeadingActivePrompt}
                             isTransitioning={isTransitioning}
-                            onSelectPrompt={(qId) => setSelectedQuestionId(qId)}
+                            onSelectPrompt={(qId) => qId !== activeQuestionId && void leaveQuestion(qId)}
                         />
 
                         <Col xs={24} xl={16}>
                             <Space direction="vertical" size={16} className="speaking-runner-right-stack">
-                                <Card style={{ borderRadius: 20 }}>
+                                <Card className="speaking-room">
+                                    <div className="speaking-room-head">
+                                        <strong>Part {activePrompt.partNumber} · Câu {activePrompt.promptIndex}</strong>
+                                        <span>{practice ? 'Luyện tập' : 'Thi thử'}</span>
+                                    </div>
                                     <SpeakingAvatarCanvas
                                         microphoneLevel={audioLevel}
                                         promptAudioLevel={promptAudioLevel}
                                         isPromptPlaying={isPromptPlaying && (promptPlaybackQuestionId === activeQuestionId || promptPlaybackQuestionId === 'transition')}
                                         isRecording={isRecording}
-                                        promptText={promptPlaybackQuestionId === 'transition' ? transitionText : activePrompt.question.content}
                                         activeViseme={activeViseme}
-                                        playbackMode={promptPlaybackMode}
                                     />
-                                </Card>
-
-                                <Card style={{ borderRadius: 20 }}>
-                                    <Space direction="vertical" size={18} style={{ width: '100%' }}>
+                                    <Space direction="vertical" size={16} style={{ width: '100%' }}>
                                         <SpeakingPromptDetailsCard
+                                            practice={practice}
+                                            startingMic={startingMic}
+                                            systemCheckReady={systemCheckReady}
+                                            isRecording={isRecording}
+                                            isTransitioning={isTransitioning}
                                             activePrompt={activePrompt}
                                             preparationLimitSeconds={preparationLimitSeconds}
                                             hasPreparationStarted={hasPreparationStarted}
@@ -171,9 +176,13 @@ export const ClientSpeakingSessionPage = () => {
 
                                         <SpeakingResponseControls
                                             isTransitioning={isTransitioning}
-                                            isNextRunning={isNextRunning}
-                                            nextBlinkerVisible={nextBlinkerVisible}
-                                            hasNextPrompt={hasNextPrompt}
+                                            nextSeconds={nextSeconds}
+                                            hasNextPrompt={!!nextId}
+                                            practice={practice}
+                                            draftUrl={draft?.previewUrl}
+                                            savedUrl={activeSavedAnswer?.audioUrl}
+                                            saving={isSavingDraft}
+                                            onConfirm={() => void leaveQuestion(nextId)}
                                             handleNextTransition={handleNextTransition}
                                             isPreparingPromptPlayback={isPreparingPromptPlayback}
                                             promptPlaybackQuestionId={promptPlaybackQuestionId}
@@ -182,6 +191,7 @@ export const ClientSpeakingSessionPage = () => {
                                             isPromptPlaying={isPromptPlaying}
                                             isExaminerLeadingActivePrompt={isExaminerLeadingActivePrompt}
                                             systemCheckReady={systemCheckReady}
+                                            startingMic={startingMic}
                                             isUploadingActivePrompt={isUploadingActivePrompt}
                                             isPreparationBlockingRecording={isPreparationBlockingRecording}
                                             isPreparationReadyToRecord={isPreparationReadyToRecord}
@@ -194,14 +204,14 @@ export const ClientSpeakingSessionPage = () => {
                                             onBeginResponseTurn={() => void handleBeginResponseTurn()}
                                         />
 
-                                        <SpeakingTranscriptAndAnalytics
+                                        {!draft && <SpeakingTranscriptAndAnalytics
                                             isExaminerLeadingActivePrompt={isExaminerLeadingActivePrompt}
                                             isUploadingActivePrompt={isUploadingActivePrompt}
                                             activeTranscriptText={activeTranscriptText}
                                             activeSpeakingAnalytics={activeSpeakingAnalytics}
                                             activeSavedAnswer={activeSavedAnswer}
                                             activeQuestionId={activeQuestionId}
-                                        />
+                                        />}
                                     </Space>
                                 </Card>
                             </Space>

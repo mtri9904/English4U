@@ -20,11 +20,11 @@ export const statusColorMap: Record<string, string> = {
 };
 
 export const speakingPaceLabelMap: Record<NonNullable<PracticeSessionSpeakingAnalyticsDto['paceLabel']>, string> = {
-    insufficient_data: 'Chưa đủ dữ liệu pace',
-    slow: 'Pace chậm',
-    balanced: 'Pace cân bằng',
-    fast: 'Pace nhanh',
-    very_fast: 'Pace quá nhanh',
+    insufficient_data: 'Chưa đo được tốc độ',
+    slow: 'Nói chậm',
+    balanced: 'Vừa phải',
+    fast: 'Nói nhanh',
+    very_fast: 'Nói rất nhanh',
 };
 
 export const speakingCoverageLabelMap: Record<NonNullable<PracticeSessionSpeakingAnalyticsDto['coverageLabel']>, string> = {
@@ -71,76 +71,27 @@ export const getAudioQualityColor = (label?: string | null) => {
 
 export const audioQualityLabelMap: Record<string, string> = {
     usable: 'Âm thanh tốt',
-    usable_with_warnings: 'Có tạp âm nhẹ',
+    usable_with_warnings: 'Có thể khó nghe',
     technical_low_confidence: 'Không rõ tiếng',
     empty: 'Không phát hiện giọng nói',
 };
 
 export const criteriaNameMap: Record<string, string> = {
-    'Fluency and Coherence': 'Độ trôi chảy & Mạch lạc',
-    'Grammatical Range and Accuracy': 'Sử dụng Ngữ pháp',
+    'Fluency and Coherence': 'Độ trôi chảy và mạch lạc',
+    'Grammatical Range and Accuracy': 'Độ đa dạng và chính xác của ngữ pháp',
     'Lexical Resource': 'Vốn từ vựng',
     'Pronunciation': 'Phát âm',
 };
 
 export const formatEvidenceItem = (item: string): string | null => {
-    const parts = item.split('=');
-    if (parts.length < 2) {
-        if (item.includes('pauses=')) {
-            const pausesMatch = item.match(/pauses=(\d+)/);
-            const longPausesMatch = item.match(/long_pauses=(\d+)/);
-            const totalPauseMatch = item.match(/total_pause=([\d.]+s?)/);
-            const pauses = pausesMatch ? pausesMatch[1] : '0';
-            const longPauses = longPausesMatch ? longPausesMatch[1] : '0';
-            const totalPause = totalPauseMatch ? totalPauseMatch[1] : '0s';
-            return `Ngắt quãng: ${pauses} lần (Dừng dài: ${longPauses}, Tổng dừng: ${totalPause})`;
-        }
-        return null;
-    }
-
-    const key = parts[0].trim();
-    const value = parts.slice(1).join('=').trim();
-
-    switch (key) {
-        case 'word_count':
-            return `Số từ: ${value}`;
-        case 'wpm':
-            return `Tốc độ: ${value} từ/phút`;
-        case 'speech_ratio':
-            return `Tỷ lệ nói: ${value}`;
-        case 'sentence_units':
-            return `Số câu: ${value}`;
-        case 'avg_words_per_unit':
-            return `Số từ TB/câu: ${value}`;
-        case 'connector_count':
-            return `Từ nối đã dùng: ${value}`;
-        case 'complex_sentence_ratio':
-            return `Tỷ lệ câu phức: ${value}`;
-        case 'grammar_complexity_score': {
-            const num = parseFloat(value);
-            return isNaN(num) ? `Độ phức tạp ngữ pháp: ${value}` : `Độ phức tạp ngữ pháp: ${Math.round(num * 100)}%`;
-        }
-        case 'tense_marker_variety':
-            return `Độ đa dạng thì: ${value}/12`;
-        case 'filler_ratio':
-            return `Tỷ lệ từ đệm (uh/um): ${value}`;
-        case 'subordinate_clause_markers':
-            return `Mệnh đề phụ thuộc: ${value}`;
-        case 'modal_verbs':
-            return `Động từ khuyết thiếu: ${value}`;
-        case 'unique_word_ratio':
-            return `Từ vựng đa dạng: ${value}`;
-        case 'repetition_ratio':
-            return `Tỷ lệ lặp từ: ${value}`;
-        case 'lexical_density':
-            return `Mật độ từ thực (lexical): ${value}`;
-        case 'asr_confidence':
-            return `Độ chuẩn phát âm: ${value}`;
-        case 'low_confidence_word_ratio':
-            return `Phát âm chưa chuẩn: ${value}`;
-        default:
-            return null;
-    }
+    const [key, value] = item.split('=').map(part => part.trim());
+    if (!value || !/^\d+$/.test(value)) return null;
+    const labels: Record<string, string> = {
+        connector_count: 'Số từ nối',
+        modal_verbs: 'Số động từ khuyết thiếu',
+        sentence_units: 'Số câu nhận diện được',
+    };
+    return labels[key] ? `${labels[key]}: ${value}` : null;
 };
 
 export const getLowConfidenceWords = (speakingAnalytics?: PracticeSessionSpeakingAnalyticsDto | null) => (

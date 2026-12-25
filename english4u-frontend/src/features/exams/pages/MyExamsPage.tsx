@@ -1,3 +1,4 @@
+import { setSpeakingAttemptMode } from '@/features/exam-taking/utils/speakingAttemptMode';
 import { Button, Card, Col, Empty, Progress, Row, Segmented, Space, Statistic, Tag, Typography, message } from 'antd';
 import { AppPagination } from '@/components/AppPagination';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
@@ -148,7 +149,7 @@ export const ClientMyExamsPage = () => {
     });
 
     const pageSize = 8;
-    const [pendingListeningExamId, setPendingListeningExamId] = useState<string | null>(null);
+    const [pendingAttempt, setPendingAttempt] = useState<{ examId: string; speaking: boolean } | null>(null);
 
     const { data: pagedData, isLoading, isError, refetch } = useMyPracticeSessionsQuery({
         skill: filters.skill !== 'ALL' ? filters.skill : undefined,
@@ -173,7 +174,8 @@ export const ClientMyExamsPage = () => {
             {
                 onSuccess: (result) => {
                     if (attemptMode) {
-                        setListeningAttemptMode(result.sessionId, attemptMode);
+                        if (normalizeSkill(result.skillType) === 'SPEAKING') setSpeakingAttemptMode(result.sessionId, attemptMode);
+                        else setListeningAttemptMode(result.sessionId, attemptMode);
                     }
                     message.success('Đã tạo lượt làm bài mới.');
                     navigate(getSessionRunnerPath(result.sessionId, result.skillType));
@@ -440,8 +442,8 @@ export const ClientMyExamsPage = () => {
                                             loading={startSessionMutation.isPending}
                                             style={retryButtonStyle}
                                             onClick={() => {
-                                                if (normalizeSkill(session.skillType) === 'LISTENING') {
-                                                    setPendingListeningExamId(session.examId);
+                                                if (isSpeakingSession || normalizeSkill(session.skillType) === 'LISTENING') {
+                                                    setPendingAttempt({ examId: session.examId, speaking: isSpeakingSession });
                                                     return;
                                                 }
 
@@ -473,16 +475,17 @@ export const ClientMyExamsPage = () => {
             )}
 
             <ListeningAttemptModeModal
-                open={!!pendingListeningExamId}
+                speaking={pendingAttempt?.speaking}
+                open={!!pendingAttempt}
                 loading={startSessionMutation.isPending}
-                onCancel={() => setPendingListeningExamId(null)}
+                onCancel={() => setPendingAttempt(null)}
                 onSelectMode={(mode) => {
-                    if (!pendingListeningExamId) {
+                    if (!pendingAttempt) {
                         return;
                     }
 
-                    const examId = pendingListeningExamId;
-                    setPendingListeningExamId(null);
+                    const { examId } = pendingAttempt;
+                    setPendingAttempt(null);
                     handleStartNewAttempt(examId, mode);
                 }}
             />

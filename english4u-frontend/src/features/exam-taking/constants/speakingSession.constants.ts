@@ -16,11 +16,9 @@ export const speakingCoverageLabelMap: Record<NonNullable<PracticeSessionSpeakin
 };
 
 export const TRANSITION_PHRASES = [
-    "Thank you. Let's move on to the next question.",
-    "Alright. Now, let's proceed to the next prompt.",
-    "Thank you. Let's head over to the next part of our discussion.",
-    "Okay, I see. Now, let's talk about the next topic.",
-    "Great. Let's advance to the next question, please.",
+    "Thank you. Let's move on.",
+    "Okay, next question.",
+    "All right. Thank you.",
 ];
 
 export const FINAL_PHRASES = [

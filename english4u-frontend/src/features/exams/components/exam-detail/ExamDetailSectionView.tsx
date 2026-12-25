@@ -1,3 +1,4 @@
+import { CueCardText } from '@/shared/CueCardText';
 import React from 'react';
 import { Collapse, Empty } from 'antd';
 import { SoundOutlined } from '@ant-design/icons';
@@ -468,7 +469,7 @@ export const ExamDetailSectionView: React.FC<ExamDetailSectionViewProps> = ({ se
                                             }}
                                         >
                                             <span style={{ fontWeight: 600 }}>Cue Card Points:</span>
-                                            <div style={{ marginTop: '4px' }}>{renderFormattedText(sq.cueCardPoints)}</div>
+                                            <div style={{ marginTop: '4px' }}><CueCardText text={sq.cueCardPoints} /></div>
                                         </div>
                                     )}
                                 </div>

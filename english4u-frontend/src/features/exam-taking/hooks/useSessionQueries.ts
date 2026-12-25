@@ -85,9 +85,9 @@ export const useUploadPracticeSpeakingRecordingMutation = () => {
 
     return useMutation({
         mutationFn: sessionService.uploadSpeakingRecording,
-        onSuccess: (_, variables) => {
-            queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all });
-            queryClient.invalidateQueries({ queryKey: sessionQueryKeys.detail(variables.sessionId) });
+        onSuccess: () => {
+            // The sessions prefix already matches the active session detail.
+            void queryClient.invalidateQueries({ queryKey: sessionQueryKeys.all });
         },
     });
 };

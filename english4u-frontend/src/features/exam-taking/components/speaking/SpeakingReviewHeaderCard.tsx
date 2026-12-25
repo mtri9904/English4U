@@ -1,9 +1,9 @@
 import React from 'react';
-import { Alert, Button, Card, Col, Row, Space, Statistic, Tag, Typography } from 'antd';
-import { ArrowLeftOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Flex, Progress, Space, Spin, Typography } from 'antd';
+import { AudioOutlined, ArrowLeftOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons';
 import type { PracticeSessionDto, PracticeSessionResultDto } from '../../types/session.types';
-import { getSkillLabel } from '../../utils/sessionRouting.utils';
-import { formatSeconds, statusColorMap } from './speakingSessionReview.utils';
+
+import { formatSeconds } from './speakingSessionReview.utils';
 
 const { Paragraph, Title } = Typography;
 
@@ -30,94 +30,56 @@ export const SpeakingReviewHeaderCard: React.FC<SpeakingReviewHeaderCardProps> =
     onBackToRunner,
     onBackToLibrary,
 }) => {
+    const reviewing = session.status === 'InProgress';
+    const score = result?.speakingScore;
+    const recorded = new Set(session.answers.filter(a => a.speakingQuestionId && a.audioUrl)
+        .map(a => a.speakingQuestionId)).size;
+    const missing = Math.max(0, promptCount - recorded);
     return (
-        <Card
-            style={{
-                borderRadius: 24,
-                border: '1px solid #dbeafe',
-                background: 'linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #f8fafc 100%)',
-            }}
-        >
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
-                    <Space wrap>
-                        <Button icon={<ArrowLeftOutlined />} onClick={onBackToRunner}>
-                            Quay lại runner
-                        </Button>
-                        <Tag color="red">{getSkillLabel(session.skillType)}</Tag>
-                        <Tag color={statusColorMap[session.status] || 'default'}>{session.status}</Tag>
-                        <Tag>{formatSeconds(session.timeRemaining)}</Tag>
+        <Card styles={{ body: { padding: 0 } }} style={{ borderRadius: 20, overflow: 'hidden', borderColor: '#dce6f4' }}>
+            <Flex align="center" gap={24} wrap style={{ padding: 'clamp(18px, 3vw, 34px)', background: '#12366e', color: 'white' }}>
+                <Progress type="circle" size={108} strokeWidth={7} strokeColor="#70e2ce" trailColor="#345489"
+                    percent={score != null ? score / 9 * 100 : promptCount ? recorded / promptCount * 100 : 0}
+                    format={() => <Flex vertical align="center" gap={4} style={{ color: 'white' }}>
+                        <strong style={{ fontSize: 27 }}>{score != null ? score.toFixed(1) : `${recorded}/${promptCount}`}</strong>
+                        <span style={{ fontSize: 12 }}>{score != null ? (submitLoading ? 'Điểm cũ' : 'Band / 9') : 'Đã ghi âm'}</span>
+                    </Flex>} />
+                <div style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Space style={{ color: '#bfdbff', fontWeight: 600 }}>
+                        <AudioOutlined /> {submitLoading ? 'Đang chấm bài nói' : reviewing ? 'Kiểm tra trước khi nộp' :
+                            score != null ? 'Kết quả Speaking' : 'Đã nộp bài'}
                     </Space>
-                    <Space wrap>
-                        <Button onClick={onBackToLibrary}>Bài thi của tôi</Button>
-                        <Button
-                            type="primary"
-                            icon={canSubmitNow && isRescoreMode ? <ReloadOutlined /> : <SendOutlined />}
-                            loading={submitLoading}
-                            onClick={onSubmit}
-                            disabled={!canSubmitNow}
-                        >
-                            {canSubmitNow ? (isRescoreMode ? 'Chấm lại Speaking' : 'Nộp bài Speaking') : 'Đã khóa nộp'}
-                        </Button>
-                    </Space>
-                </Space>
-
-                <div>
-                    <Title level={3} style={{ marginBottom: 8 }}>
-                        {session.examTitle}
-                    </Title>
-                    <Paragraph style={{ margin: 0, color: '#475569' }}>
-                        Review này tổng hợp các prompt đã trả lời, audio đã lưu và feedback Speaking nếu backend AI đã chấm xong.
-                    </Paragraph>
+                    <Title level={2} style={{ margin: '6px 0', color: 'white', fontSize: 'clamp(22px, 3vw, 32px)' }}>{session.examTitle}</Title>
+                    <span style={{ color: '#deedff' }}>
+                        {recorded} câu có bản ghi · {missing} câu chưa ghi âm
+                        {reviewing && session.timeRemaining != null && ` · Còn ${formatSeconds(session.timeRemaining)}`}
+                    </span>
                 </div>
-
-                <Row gutter={[16, 16]}>
-                    <Col xs={12} md={6}>
-                        <Statistic title="Prompt" value={`${result?.answeredQuestions ?? 0}/${promptCount}`} />
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <Statistic
-                            title="Điểm Speaking"
-                            value={result?.speakingScore != null ? result.speakingScore.toFixed(1) : '—'}
-                        />
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <Statistic title="Trạng thái" value={session.status} />
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <Statistic title="Thời gian còn lại" value={formatSeconds(session.timeRemaining)} />
-                    </Col>
-                </Row>
-
-                <Alert
-                    type={session.status === 'InProgress' ? 'warning' : result?.speakingScore != null ? 'success' : 'info'}
-                    showIcon
-                    message={
-                        session.status === 'InProgress'
-                            ? 'Session speaking chưa khóa'
-                            : result?.speakingScore != null
-                                ? 'Đã có điểm Speaking'
-                                : 'Speaking đã nộp'
-                    }
-                    description={
-                        session.status === 'InProgress'
-                            ? 'Bạn vẫn có thể quay lại runner để kiểm tra audio, ghi chú hoặc ghi lại prompt trước khi nộp.'
-                            : result?.speakingScore != null
-                                ? 'Điểm Speaking và feedback theo tiêu chí đã được trả về từ backend. Bạn có thể bấm chấm lại Speaking để cập nhật scoring theo pipeline mới.'
-                                : 'Bài đã được lưu. Nếu AI chưa trả điểm, bạn có thể bấm chấm lại Speaking.'
-                    }
-                />
-
-                {result?.overallFeedback ? (
-                    <Alert
-                        type="info"
-                        showIcon
-                        message="Overall feedback theo Part"
-                        description={<Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{result.overallFeedback}</Paragraph>}
-                    />
-                ) : null}
-            </Space>
+                <Flex wrap gap={10}>
+                    <Button type="text" style={{ color: 'white' }} size="large" onClick={onBackToLibrary}>Bài thi của tôi</Button>
+                    <Button size="large" loading={submitLoading} style={{ fontWeight: 650, color: '#12366e' }}
+                        icon={isRescoreMode ? <ReloadOutlined /> : <SendOutlined />}
+                        onClick={onSubmit} disabled={!canSubmitNow}>
+                        {isRescoreMode ? 'Chấm lại' : 'Nộp bài'}
+                    </Button>
+                </Flex>
+            </Flex>
+            <Flex vertical gap={14} style={{ padding: '16px clamp(16px, 3vw, 32px)' }}>
+                {submitLoading ? <Space role="status" size={16}>
+                    <Spin />
+                    <div><strong>Đang phân tích bản ghi của bạn…</strong>
+                    <div>Nhận diện lời nói và chấm từng câu có thể mất vài phút. Bạn chỉ cần nộp một lần.</div></div>
+                </Space> : reviewing ? <Flex gap={12} align="center" justify="space-between" wrap>
+                    {missing > 0 ? <Alert showIcon type="warning" message={`Còn ${missing} câu chưa có bản ghi. Bạn có thể bổ sung trước khi nộp.`} />
+                        : <span>Nghe lại bản ghi để kiểm tra giọng nói trước khi nộp.</span>}
+                    <Button icon={<ArrowLeftOutlined />} onClick={onBackToRunner}>Quay lại làm bài</Button>
+                </Flex> : score == null ? <span>Bài đã được lưu. Nếu quá trình chấm bị gián đoạn, hãy chọn Chấm lại.</span>
+                    : !result?.overallFeedback && <span>Chọn từng câu bên dưới để nghe lại và xem nhận xét.</span>}
+                {result?.overallFeedback && <div>
+                    <Title level={5}>Nhận xét chung</Title>
+                    <Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{result.overallFeedback}</Paragraph>
+                </div>}
+            </Flex>
         </Card>
     );
 };
-

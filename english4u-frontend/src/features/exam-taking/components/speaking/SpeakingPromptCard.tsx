@@ -1,6 +1,7 @@
+import { CueCardText } from '@/shared/CueCardText';
 import React from 'react';
-import { Alert, Button, Card, Col, Divider, Row, Space, Statistic, Tag, Typography } from 'antd';
-import { AudioOutlined, RobotOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Col, Flex, Progress, Row, Space, Tag, Typography } from 'antd';
+import { ClockCircleOutlined, DashboardOutlined, RobotOutlined, SoundOutlined } from '@ant-design/icons';
 import type { PracticeSessionAnswerDto } from '../../types/session.types';
 import type { CopilotFocusPayload } from '../../types/copilot.types';
 import { countSpokenWords, estimateWordsPerMinute } from '../../utils/speakingPlayback.utils';
@@ -9,7 +10,6 @@ import {
     criteriaNameMap,
     formatEvidenceItem,
     formatPercent,
-    getAnalyticsTagColor,
     getAudioQualityColor,
     getLowConfidenceWords,
     speakingCoverageLabelMap,
@@ -20,6 +20,7 @@ import {
 const { Paragraph, Text, Title } = Typography;
 
 interface SpeakingPromptCardProps {
+    showQuestion: boolean;
     entry: SpeakingPromptEntry;
     answer?: PracticeSessionAnswerDto;
     hasSpeakingScore: boolean;
@@ -27,32 +28,27 @@ interface SpeakingPromptCardProps {
 }
 
 export const SpeakingPromptCard: React.FC<SpeakingPromptCardProps> = ({
+    showQuestion,
     entry,
     answer,
     hasSpeakingScore,
     onFocusCopilot,
 }) => {
     const hasSavedAudio = !!answer?.audioUrl;
-    const hasNotes = !!answer?.answerText?.trim();
     const responseText = answer?.transcriptText || answer?.answerText || null;
     const speakingAnalytics = answer?.speakingAnalytics ?? null;
-    const wordCount = speakingAnalytics?.wordCount ?? countSpokenWords(responseText);
-    const estimatedWpm = speakingAnalytics?.wordsPerMinute ?? estimateWordsPerMinute(responseText, answer?.durationSeconds);
+    const wordCount = speakingAnalytics?.wordCount ?? countSpokenWords(answer?.transcriptText);
+    const estimatedWpm = speakingAnalytics?.wordsPerMinute ?? estimateWordsPerMinute(answer?.transcriptText, answer?.durationSeconds);
     const lowConfidenceWords = getLowConfidenceWords(speakingAnalytics);
 
     return (
-        <Card style={{ borderRadius: 20 }}>
+        <Card style={{ borderRadius: 18, overflowWrap: 'anywhere' }}>
             <Space direction="vertical" size={14} style={{ width: '100%' }}>
                 <Space wrap style={{ width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Space wrap>
-                        <Tag color="red">Part {entry.partNumber ?? '—'}</Tag>
-                        <Tag>Prompt {entry.promptIndex}</Tag>
-                        <Tag color={hasSavedAudio ? 'success' : 'default'}>{hasSavedAudio ? 'Đã có audio' : 'Chưa có audio'}</Tag>
-                        <Tag color={hasNotes ? 'processing' : 'default'}>{hasNotes ? 'Có ghi chú/transcript' : 'Chưa có ghi chú'}</Tag>
-                        <Tag color={entry.question.audioPromptUrl ? 'blue' : 'default'}>
-                            {entry.question.audioPromptUrl ? 'Có prompt audio' : 'Prompt dùng fallback voice'}
-                        </Tag>
-                        {answer?.scoreEarned ? <Tag color="purple">{answer.scoreEarned.toFixed(1)} điểm</Tag> : null}
+                        <Text strong style={{ color: '#1754c4', fontSize: 16 }}>Phần {entry.partNumber} · Câu {entry.promptIndex}</Text>
+                        {!hasSavedAudio && <Tag>Chưa có bản ghi</Tag>}
+                        {answer?.scoreEarned != null && hasSpeakingScore && <Tag color="blue">{answer.scoreEarned.toFixed(1)} điểm</Tag>}
                     </Space>
                     {hasSpeakingScore ? (
                         <Button
@@ -68,185 +64,93 @@ export const SpeakingPromptCard: React.FC<SpeakingPromptCardProps> = ({
                                 };
                                 onFocusCopilot(focusPayload);
                             }}
-                            className="hover:scale-102 hover:shadow-md transition-all duration-200"
-                            style={{
-                                borderRadius: 999,
-                                fontWeight: 600,
-                                borderColor: '#c084fc',
-                                background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)',
-                                color: '#7e22ce',
-                                boxShadow: '0 4px 10px rgba(168, 85, 247, 0.08)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                            }}
                         >
                             Hỏi AI
                         </Button>
                     ) : null}
                 </Space>
 
-                <div>
-                    <Title level={5} style={{ marginBottom: 6 }}>
-                        {entry.sectionTitle || `Speaking Part ${entry.partNumber ?? ''}`}
-                    </Title>
+                {showQuestion && <div>
                     {entry.partDescription ? (
                         <Paragraph style={{ marginBottom: 8, color: '#475569' }}>{entry.partDescription}</Paragraph>
                     ) : null}
-                    <Paragraph style={{ margin: 0 }}>{entry.question.content}</Paragraph>
-                </div>
+                    <Title level={4} style={{ margin: 0 }}>{entry.question.content}</Title>
+                </div>}
 
-                {entry.question.cueCardPoints ? (
+                {showQuestion && entry.question.cueCardPoints ? (
                     <Alert
                         type="info"
                         showIcon
-                        message="Cue card notes"
-                        description={<Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{entry.question.cueCardPoints}</Paragraph>}
+                        message="Gợi ý triển khai"
+                        description={<CueCardText text={entry.question.cueCardPoints} />}
                     />
                 ) : null}
 
                 {answer?.audioUrl ? (
                     <div>
                         <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                            Bản ghi đã lưu
+                            <SoundOutlined /> Nghe lại câu trả lời
                         </Text>
-                        <audio controls preload="metadata" src={answer.audioUrl} style={{ width: '100%' }} />
-                        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                            <AudioOutlined /> {answer.durationSeconds != null ? `${answer.durationSeconds.toFixed(1)} giây` : 'Không có duration'}
-                        </Text>
+                        <audio aria-label="Nghe lại câu trả lời" controls preload="metadata" src={answer.audioUrl} style={{ width: '100%' }} />
                     </div>
                 ) : null}
 
-                <Row gutter={[12, 12]}>
-                    <Col xs={12} md={8}>
-                        <Statistic title="Thời lượng ghi âm" value={answer?.durationSeconds != null ? `${answer.durationSeconds.toFixed(1)}s` : '—'} />
-                    </Col>
-                    <Col xs={12} md={8}>
-                        <Statistic title="Tổng số từ phát âm" value={wordCount || '—'} />
-                    </Col>
-                    <Col xs={12} md={8}>
-                        <Statistic title="Tốc độ nói (WPM)" value={estimatedWpm ?? '—'} />
-                    </Col>
-                </Row>
+                {hasSavedAudio && (
+                    <Flex vertical gap={14} style={{ background: '#f6f9fd', padding: 16, borderRadius: 12 }}>
+                        <Row gutter={[20, 16]}>
+                            <Col xs={24} md={12}>
+                                <Text type="secondary"><ClockCircleOutlined /> Thời lượng bản ghi</Text>
+                                <Title level={5} style={{ margin: '4px 0' }}>
+                                    {answer?.durationSeconds != null ? `${answer.durationSeconds.toFixed(1)} giây` : 'Chưa đo được'}
+                                    {speakingAnalytics?.targetDurationSeconds ? ` · Gợi ý ${speakingAnalytics.targetDurationSeconds} giây` : ''}
+                                </Title>
+                                {speakingAnalytics?.coverageRatio != null &&
+                                    <Progress percent={Math.min(100, speakingAnalytics.coverageRatio * 100)}
+                                        strokeColor="#1754c4" size="small" showInfo={false} />}
+                                {speakingAnalytics?.coverageLabel && speakingAnalytics.coverageRatio != null &&
+                                    <div>{speakingCoverageLabelMap[speakingAnalytics.coverageLabel]} · {formatPercent(speakingAnalytics.coverageRatio)} thời lượng gợi ý</div>}
+                            </Col>
+                            <Col xs={24} md={12}>
+                                <Text type="secondary"><DashboardOutlined /> Tốc độ trung bình</Text>
+                                <Title level={5} style={{ margin: '4px 0' }}>
+                                    {estimatedWpm && estimatedWpm > 0 ? `${Math.round(estimatedWpm)} từ/phút` : 'Chưa đo được'}
+                                    {estimatedWpm && estimatedWpm > 0 && speakingAnalytics?.paceLabel ? ` · ${speakingPaceLabelMap[speakingAnalytics.paceLabel]}` : ''}
+                                </Title>
+                                {wordCount > 0 ? `Nhận diện được ${wordCount} từ. Mốc luyện tập của English4U là 85–155 từ/phút.` :
+                                    hasSpeakingScore ? 'Chưa nhận diện được từ nào. Hãy nghe lại bản ghi để kiểm tra âm thanh.' : 'Tốc độ sẽ hiển thị khi có bản chép lời.'}
+                            </Col>
+                        </Row>
+                        {speakingAnalytics && <>
+                            <Space wrap size={[12, 8]}>
+                                {speakingAnalytics.audioQualityLabel && <Tag color={getAudioQualityColor(speakingAnalytics.audioQualityLabel)}>
+                                    Âm thanh · {audioQualityLabelMap[speakingAnalytics.audioQualityLabel] ?? 'Chưa đánh giá'}
+                                </Tag>}
+                                {speakingAnalytics.speechRatio != null && <span>Có giọng nói trong <strong>{formatPercent(speakingAnalytics.speechRatio)}</strong> thời gian ghi âm</span>}
+                                {speakingAnalytics.pauseCount != null && <span>Tạm dừng {speakingAnalytics.pauseCount} lần
+                                    {speakingAnalytics.totalPauseSeconds != null && ` · Tổng cộng ${speakingAnalytics.totalPauseSeconds.toFixed(1)} giây`}</span>}
+                            </Space>
+                            {wordCount > 0 && <div style={{ borderLeft: '3px solid #2864dc', paddingLeft: 12 }}>
+                                <Text strong>Lần luyện tiếp theo</Text>
+                                <div>{speakingAnalytics.coverageLabel === 'too_short' ? 'Thử mở rộng câu trả lời bằng một lý do và một ví dụ cụ thể.' :
+                                    ['fast', 'very_fast'].includes(speakingAnalytics.paceLabel ?? '') ? 'Thử nói chậm hơn và nghỉ một nhịp sau mỗi ý chính.' :
+                                    speakingAnalytics.paceLabel === 'slow' ? 'Thử nói liền từng cụm từ thay vì dừng sau mỗi từ.' :
+                                    speakingAnalytics.coverageLabel === 'exceeds_target' ? 'Nêu ý chính trước, sau đó chọn một ví dụ ngắn để minh họa.' :
+                                    'Nghe lại một câu, sau đó diễn đạt cùng ý bằng cách dùng từ khác.'}</div>
+                            </div>}
+                            {lowConfidenceWords.length > 0 && <div>
+                                <Text strong>Từ nên nghe lại</Text>
+                                <Paragraph>Máy chưa nghe rõ những từ này. Bạn có thể đối chiếu với bản ghi trước khi luyện lại.</Paragraph>
+                                <Space wrap>{lowConfidenceWords.map((word, index) =>
+                                    <Tag key={index}>{word.word}{word.start != null && ` · ${word.start.toFixed(1)} giây`}</Tag>)}</Space>
+                            </div>}
+                        </>}
+                    </Flex>
+                )}
 
-                {speakingAnalytics ? (
-                    <Card
-                        size="small"
-                        style={{
-                            borderRadius: 16,
-                            background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)',
-                            border: '1px solid #e9d5ff',
-                            boxShadow: '0 4px 15px rgba(168, 85, 247, 0.04)',
-                        }}
-                    >
-                        <Space direction="vertical" size={12} style={{ width: '100%', padding: '4px' }}>
-                            <div>
-                                <Text strong style={{ color: '#7e22ce', fontSize: '0.92rem', display: 'block', marginBottom: 10 }}>
-                                    Phân Tích Chi Tiết Phát Âm & Độ Trôi Chảy từ AI
-                                </Text>
-                                <Row gutter={[16, 12]}>
-                                    <Col xs={24} sm={12}>
-                                        <Space direction="vertical" size={6} style={{ width: '100%' }}>
-                                            <div>
-                                                <Text type="secondary" style={{ fontSize: '0.78rem' }}>Chất lượng ghi âm: </Text>
-                                                <Tag color={getAudioQualityColor(speakingAnalytics.audioQualityLabel)} style={{ borderRadius: 6 }}>
-                                                    {audioQualityLabelMap[speakingAnalytics.audioQualityLabel ?? ''] || speakingAnalytics.audioQualityLabel || '—'}
-                                                </Tag>
-                                            </div>
-                                            {speakingAnalytics.meanWordConfidence != null ? (
-                                                <div>
-                                                    <Text type="secondary" style={{ fontSize: '0.78rem' }}>Độ rõ ràng của phát âm: </Text>
-                                                    <Text strong style={{ color: '#111827' }}>{formatPercent(speakingAnalytics.meanWordConfidence)}</Text>
-                                                </div>
-                                            ) : null}
-                                            {speakingAnalytics.speechRatio != null ? (
-                                                <div>
-                                                    <Text type="secondary" style={{ fontSize: '0.78rem' }}>Tỷ lệ nói liên tục: </Text>
-                                                    <Text strong style={{ color: '#111827' }}>{formatPercent(speakingAnalytics.speechRatio)}</Text>
-                                                </div>
-                                            ) : null}
-                                        </Space>
-                                    </Col>
-                                    <Col xs={24} sm={12}>
-                                        <Space direction="vertical" size={6} style={{ width: '100%' }}>
-                                            <div>
-                                                <Text type="secondary" style={{ fontSize: '0.78rem' }}>Tốc độ nói: </Text>
-                                                <Tag color={getAnalyticsTagColor(speakingAnalytics.paceLabel)} style={{ borderRadius: 6 }}>
-                                                    {speakingAnalytics.paceLabel ? speakingPaceLabelMap[speakingAnalytics.paceLabel] : 'Chưa rõ'}
-                                                </Tag>
-                                            </div>
-                                            <div>
-                                                <Text type="secondary" style={{ fontSize: '0.78rem' }}>Độ dài câu trả lời: </Text>
-                                                <Tag color={getAnalyticsTagColor(speakingAnalytics.coverageLabel)} style={{ borderRadius: 6 }}>
-                                                    {speakingAnalytics.coverageLabel ? speakingCoverageLabelMap[speakingAnalytics.coverageLabel] : 'Chưa rõ'}
-                                                </Tag>
-                                            </div>
-                                            {speakingAnalytics.estimatedFluencyBand != null ? (
-                                                <div>
-                                                    <Text type="secondary" style={{ fontSize: '0.78rem' }}>Điểm trôi chảy ước tính: </Text>
-                                                    <Tag color="purple" style={{ borderRadius: 6, fontWeight: 700 }}>{speakingAnalytics.estimatedFluencyBand.toFixed(1)} điểm</Tag>
-                                                </div>
-                                            ) : null}
-                                        </Space>
-                                    </Col>
-                                </Row>
-                            </div>
-
-                            <Divider style={{ margin: '6px 0', borderColor: '#e9d5ff' }} />
-
-                            <div>
-                                <Text type="secondary" style={{ fontSize: '0.8rem', display: 'block', marginBottom: 4 }}>
-                                    Nhịp điệu nói & Ngắt quãng:
-                                </Text>
-                                <Paragraph style={{ margin: 0, color: '#475569', fontSize: '0.82rem', lineHeight: 1.45 }}>
-                                    {speakingAnalytics.targetDurationSeconds != null
-                                        ? `Độ dài mục tiêu là khoảng ${speakingAnalytics.targetDurationSeconds} giây (Bài của bạn đã đạt ${speakingAnalytics.coverageRatio != null ? `${Math.round(speakingAnalytics.coverageRatio * 100)}%` : '—'} mục tiêu).`
-                                        : 'Chưa xác định thời lượng mục tiêu.'}
-                                    {speakingAnalytics.pauseCount != null || speakingAnalytics.totalPauseSeconds != null ? (
-                                        <span>
-                                            {` Đo được tổng cộng ${speakingAnalytics.pauseCount ?? 0} lần ngắt quãng`}
-                                            {speakingAnalytics.longPauseCount != null && speakingAnalytics.longPauseCount > 0 ? ` (trong đó có ${speakingAnalytics.longPauseCount} lần ngắt quãng dài hơn 2 giây)` : ''}
-                                            {speakingAnalytics.totalPauseSeconds != null ? `, tổng thời gian dừng là ${speakingAnalytics.totalPauseSeconds.toFixed(1)} giây.` : '.'}
-                                        </span>
-                                    ) : null}
-                                </Paragraph>
-                            </div>
-
-                            {(() => {
-                                const filteredWarnings = (speakingAnalytics.audioQualityWarnings ?? [])
-                                    .filter((w) => !w.toLowerCase().includes('ffmpeg') && !w.toLowerCase().includes('pyav'));
-                                if (filteredWarnings.length === 0) return null;
-                                return (
-                                    <div style={{ background: '#fffbeb', borderRadius: 8, padding: '8px 12px', border: '1px solid #fde68a' }}>
-                                        <Text strong style={{ color: '#b45309', fontSize: '0.78rem', display: 'block', marginBottom: 2 }}>Lưu ý chất lượng âm thanh:</Text>
-                                        <Text style={{ color: '#78350f', fontSize: '0.8rem' }}>{filteredWarnings.join('; ')}</Text>
-                                    </div>
-                                );
-                            })()}
-
-                            {lowConfidenceWords.length > 0 ? (
-                                <div>
-                                    <Text type="secondary" style={{ fontSize: '0.8rem', display: 'block', marginBottom: 6 }}>
-                                        Từ phát âm chưa chuẩn (cần lưu ý cải thiện):
-                                    </Text>
-                                    <Space wrap size={[6, 6]}>
-                                        {lowConfidenceWords.map((word, index) => (
-                                            <Tag key={`${entry.question.id}-low-${index}`} color="warning" style={{ borderRadius: 6, fontSize: '0.78rem' }}>
-                                                <Text strong>{word.word}</Text>
-                                                {word.start != null ? ` (giây thứ ${word.start.toFixed(1)})` : ''}
-                                            </Tag>
-                                        ))}
-                                    </Space>
-                                </div>
-                            ) : null}
-                        </Space>
-                    </Card>
-                ) : null}
-
-                {answer?.answerText ? (
+                {answer?.answerText && answer.answerText !== answer.transcriptText ? (
                     <Card size="small" style={{ borderRadius: 16, background: '#f8fafc' }}>
                         <Text strong style={{ display: 'block', marginBottom: 6 }}>
-                            Ghi chú / transcript
+                            Ghi chú của bạn
                         </Text>
                         <Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{answer.answerText}</Paragraph>
                     </Card>
@@ -255,7 +159,7 @@ export const SpeakingPromptCard: React.FC<SpeakingPromptCardProps> = ({
                 {answer?.transcriptText ? (
                     <Card size="small" style={{ borderRadius: 16, background: '#eefbf3' }}>
                         <Text strong style={{ display: 'block', marginBottom: 6 }}>
-                            Transcript tự động
+                            Lời nói được nhận diện tự động
                         </Text>
                         <Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{answer.transcriptText}</Paragraph>
                     </Card>
@@ -263,18 +167,13 @@ export const SpeakingPromptCard: React.FC<SpeakingPromptCardProps> = ({
 
                 {(answer?.feedbacks?.length ?? 0) > 0 ? (
                     <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                        <Text strong>Feedback 4 tiêu chí</Text>
+                        <Text strong>Nhận xét theo từng tiêu chí</Text>
                         {answer!.feedbacks!.map((feedback) => (
-                            <Card key={`${entry.question.id}-${feedback.criteria}`} size="small" style={{ borderRadius: 14 }}>
+                            <div key={`${entry.question.id}-${feedback.criteria}`} style={{ paddingBlock: 14, borderTop: '1px solid #e4ebf5' }}>
                                 <Space direction="vertical" size={6} style={{ width: '100%' }}>
                                     <Space wrap>
-                                        <Tag color="purple">{criteriaNameMap[feedback.criteria] || feedback.criteria}</Tag>
-                                        <Tag>{feedback.bandScore.toFixed(1)} điểm</Tag>
-                                        {feedback.confidenceScore != null ? (
-                                            <Tag color={feedback.confidenceScore >= 0.7 ? 'green' : feedback.confidenceScore >= 0.5 ? 'gold' : 'orange'}>
-                                                Độ tin cậy: {formatPercent(feedback.confidenceScore)}
-                                            </Tag>
-                                        ) : null}
+                                        <Text strong>{criteriaNameMap[feedback.criteria] || feedback.criteria}</Text>
+                                        <Tag color="blue">{feedback.bandScore.toFixed(1)} / 9</Tag>
                                     </Space>
                                     {feedback.comment ? <Paragraph style={{ margin: 0 }}>{feedback.comment}</Paragraph> : null}
                                     {(feedback.evidence?.length ?? 0) > 0 ? (
@@ -301,7 +200,7 @@ export const SpeakingPromptCard: React.FC<SpeakingPromptCardProps> = ({
                                         </Paragraph>
                                     ) : null}
                                 </Space>
-                            </Card>
+                            </div>
                         ))}
                     </Space>
                 ) : null}

@@ -24,13 +24,13 @@ export const SpeakingTranscriptAndAnalytics: React.FC<SpeakingTranscriptAndAnaly
     activeQuestionId,
 }) => {
     return (
-        <>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {isExaminerLeadingActivePrompt ? (
                 <Alert
                     type="info"
                     showIcon
-                    message="Examiner đang đọc prompt"
-                    description="Khi prompt kết thúc, microphone sẽ tự bật để bạn trả lời câu này."
+                    message="James đang hỏi"
+                    description="Micro sẽ tự bật khi James nói xong."
                 />
             ) : null}
 
@@ -45,11 +45,11 @@ export const SpeakingTranscriptAndAnalytics: React.FC<SpeakingTranscriptAndAnaly
 
             <div>
                 <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                    Transcript cho prompt này
+                    Câu trả lời của bạn
                 </Text>
                 <Card size="small" style={{ borderRadius: 16, background: activeTranscriptText ? '#eefbf3' : '#f8fafc' }}>
                     <TypoParagraph style={{ whiteSpace: 'pre-wrap', margin: 0, color: activeTranscriptText ? '#0f172a' : '#64748b' }}>
-                        {activeTranscriptText || 'Transcript sẽ xuất hiện ở đây ngay sau khi bạn dừng ghi âm và hệ thống nhận diện xong.'}
+                        {activeTranscriptText || 'Bản chép lời sẽ xuất hiện sau khi bạn dừng ghi âm.'}
                     </TypoParagraph>
                 </Card>
             </div>
@@ -117,7 +117,7 @@ export const SpeakingTranscriptAndAnalytics: React.FC<SpeakingTranscriptAndAnaly
                     </Space>
                 </Card>
             ) : null}
-        </>
+        </div>
     );
 };
 

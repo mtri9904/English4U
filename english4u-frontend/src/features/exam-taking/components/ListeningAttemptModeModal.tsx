@@ -5,6 +5,7 @@ import type { ListeningAttemptMode } from '../utils/listeningSession.utils';
 const { Paragraph, Text, Title } = Typography;
 
 interface ListeningAttemptModeModalProps {
+    speaking?: boolean;
     open: boolean;
     loading?: boolean;
     onCancel: () => void;
@@ -13,6 +14,7 @@ interface ListeningAttemptModeModalProps {
 
 export const ListeningAttemptModeModal = ({
     open,
+    speaking = false,
     loading = false,
     onCancel,
     onSelectMode,
@@ -23,17 +25,17 @@ export const ListeningAttemptModeModal = ({
         footer={null}
         centered
         width={620}
-        title="Chọn cách làm bài Listening"
+        title={speaking ? 'Chọn cách làm bài Speaking' : 'Chọn cách làm bài Listening'}
     >
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <Paragraph style={{ margin: 0, color: '#64748b' }}>
-                Bạn có thể vào bài theo chế độ thi thật hoặc luyện tập. Cả hai chế độ đều vẫn lưu đáp án như bình thường.
+                {speaking ? 'Chọn cách luyện nói với James cho lượt làm bài này.' : 'Bạn có thể vào bài theo chế độ thi thật hoặc luyện tập. Cả hai chế độ đều vẫn lưu đáp án như bình thường.'}
             </Paragraph>
 
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
                     gap: 14,
                 }}
             >
@@ -72,15 +74,15 @@ export const ListeningAttemptModeModal = ({
                                 <AudioOutlined />
                             </div>
                             <div>
-                                <Title level={5} style={{ margin: 0 }}>Mock test</Title>
+                                <Title level={5} style={{ margin: 0 }}>{speaking ? 'Thi thử' : 'Mock test'}</Title>
                                 <Text type="secondary">Giống thi thật</Text>
                             </div>
                         </Space>
                         <Paragraph style={{ margin: 0, color: '#334155' }}>
-                            Audio tự phát sau khoảng 10 giây, chạy một mạch tới cuối, không có nút dừng hay tua.
+                            {speaking ? 'Nghe James đặt câu hỏi và trả lời bằng micro. Nội dung câu hỏi sẽ được ẩn.' : 'Audio tự phát sau khoảng 10 giây, chạy một mạch tới cuối, không có nút dừng hay tua.'}
                         </Paragraph>
                         <Button type="primary" loading={loading} block>
-                            Vào thi mock test
+                            {speaking ? 'Bắt đầu thi thử' : 'Vào thi mock test'}
                         </Button>
                     </Space>
                 </div>
@@ -121,11 +123,11 @@ export const ListeningAttemptModeModal = ({
                             </div>
                             <div>
                                 <Title level={5} style={{ margin: 0 }}>Luyện tập</Title>
-                                <Text type="secondary">Chủ động điều khiển audio</Text>
+                                <Text type="secondary">{speaking ? 'Nghe và đọc câu hỏi' : 'Chủ động điều khiển audio'}</Text>
                             </div>
                         </Space>
                         <Paragraph style={{ margin: 0, color: '#334155' }}>
-                            Bạn có thể phát, tạm dừng và tua audio như hiện tại để luyện nghe theo tốc độ của mình.
+                            {speaking ? 'Đọc câu hỏi và gợi ý trên màn hình trong lúc nghe James để chuẩn bị câu trả lời.' : 'Bạn có thể phát, tạm dừng và tua audio như hiện tại để luyện nghe theo tốc độ của mình.'}
                         </Paragraph>
                         <Button block loading={loading}>
                             Vào chế độ luyện tập
