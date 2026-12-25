@@ -203,6 +203,7 @@ builder.Services.AddHttpClient<IGeminiCatalogService, GeminiCatalogService>(clie
 });
 
 var app = builder.Build();
+EdgeTtsService.ClearLegacyCache(app.Logger);
 var uploadRoot = Path.Combine(app.Environment.ContentRootPath, "uploads");
 Directory.CreateDirectory(uploadRoot);
 

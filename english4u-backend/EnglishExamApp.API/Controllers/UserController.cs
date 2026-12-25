@@ -124,14 +124,15 @@ public class UserController(
         var totalPracticeMinutes = completedSessions.Sum(session =>
             PracticeDuration.Minutes(session.StartedAt, session.EndedAt, session.DurationMinutes, session.TimeRemaining));
 
+        var progress = UserGamificationCalculator.BuildProgress(rawProfile.ExperiencePoints);
         var gamification = new UserGamificationDto(
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            rawProfile.DailyStreakCount,
+            progress.ExperiencePoints,
+            progress.CurrentLevel,
+            progress.CurrentLevelStartExperience,
+            progress.NextLevelExperience,
+            progress.ExperienceToNextLevel,
+            progress.LevelProgressPercent,
+            UserGamificationCalculator.CurrentStreak(rawProfile.DailyStreakCount, rawProfile.LastActivityAt),
             rawProfile.LongestStreakCount,
             VietnamDateTimeFormatter.ToDisplay(rawProfile.LastActivityAt));
         var learning = new UserLearningSnapshotDto(

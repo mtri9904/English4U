@@ -628,7 +628,7 @@ public sealed partial class ExamExecutionService
         var prevLevel = Math.Max(1, (prevXp / 150) + 1);
 
         user.ExperiencePoints += xpAwarded;
-        UpdateDailyStreak(user, DateTime.UtcNow);
+        UserGamificationCalculator.UpdateDailyStreak(user, DateTime.UtcNow);
         user.UpdatedAt = DateTime.UtcNow;
 
         await context.SaveChangesAsync(cancellationToken);
@@ -653,28 +653,6 @@ public sealed partial class ExamExecutionService
             progressPercent,
             user.DailyStreakCount,
             user.LongestStreakCount);
-    }
-
-    private static void UpdateDailyStreak(User user, DateTime activityAtUtc)
-    {
-        var activityDate = VietnamDateTimeFormatter.ToVietnamDate(activityAtUtc);
-        var lastActivityDate = VietnamDateTimeFormatter.ToVietnamDate(user.LastActivityAt);
-
-        if (lastActivityDate == activityDate)
-        {
-            user.DailyStreakCount = Math.Max(1, user.DailyStreakCount);
-        }
-        else if (lastActivityDate.HasValue && lastActivityDate.Value.AddDays(1) == activityDate)
-        {
-            user.DailyStreakCount = Math.Max(1, user.DailyStreakCount) + 1;
-        }
-        else
-        {
-            user.DailyStreakCount = 1;
-        }
-
-        user.LongestStreakCount = Math.Max(user.LongestStreakCount, user.DailyStreakCount);
-        user.LastActivityAt = activityAtUtc;
     }
 
     private static int? ComputeResumeQuestionNumber(

@@ -270,6 +270,11 @@ Return ONLY valid JSON with this exact schema:
             tokens.Add(new DictationClozeTokenDto(word, shouldMask, shouldMask && clean.Length > 2 ? $"{clean[0]}..." : null));
         }
 
+        if (maskedCount == 0)
+        {
+            var index = tokens.FindIndex(t => DictationScoring.Clean(t.Word).Length > 0);
+            if (index >= 0) tokens[index] = tokens[index] with { IsMasked = true };
+        }
         return tokens;
     }
 

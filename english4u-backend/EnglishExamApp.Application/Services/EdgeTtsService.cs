@@ -1,164 +1,77 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using EnglishExamApp.Application.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace EnglishExamApp.Application.Services;
 
-public class EdgeTtsService : ITtsService
+public class EdgeTtsService(ILogger<EdgeTtsService> logger) : ITtsService
 {
-    private readonly ILogger<EdgeTtsService> _logger;
-    private readonly string _cacheDirectory;
-
-    public EdgeTtsService(ILogger<EdgeTtsService> logger)
+    public static void ClearLegacyCache(ILogger logger)
     {
-        _logger = logger;
-        _cacheDirectory = Path.Combine(AppContext.BaseDirectory, "AudioCache");
-
+        var directory = Path.Combine(AppContext.BaseDirectory, "AudioCache");
+        if (!Directory.Exists(directory)) return;
         try
         {
-            if (!Directory.Exists(_cacheDirectory))
+            foreach (var path in Directory.EnumerateFiles(directory, "*.mp3"))
             {
-                Directory.CreateDirectory(_cacheDirectory);
+                if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path),
+                    @"^([a-f0-9]{64}|[a-f0-9]{32}\.tmp)\.mp3$"))
+                    File.Delete(path);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(ex, "Failed to initialize Edge TTS audio cache directory at {Path}", _cacheDirectory);
+            logger.LogWarning(ex, "Unable to clear legacy dictation audio");
         }
     }
 
     public async Task<byte[]?> SynthesizeSpeechAsync(
-        string text,
-        string voice = "en-US-JennyNeural",
-        string? rate = null,
-        CancellationToken cancellationToken = default)
+        string text, string voice = "en-US-JennyNeural", CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var (binary, prefix) = ResolveBinary();
+        var start = new ProcessStartInfo(binary)
         {
-            return null;
-        }
-
-        // Limit text length to avoid abuse
-        if (text.Length > 1000)
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        if (prefix.Length > 0)
         {
-            text = text[..1000];
+            start.ArgumentList.Add("-m");
+            start.ArgumentList.Add("edge_tts");
         }
+        start.ArgumentList.Add("--text=" + text[..Math.Min(text.Length, 1000)]);
+        start.ArgumentList.Add("--voice=" + voice);
+        start.ArgumentList.Add("--write-media=-");
 
-        voice = string.IsNullOrWhiteSpace(voice) ? "en-US-JennyNeural" : voice.Trim();
-        rate = string.IsNullOrWhiteSpace(rate) ? "+0%" : rate.Trim();
-
-        var cacheKey = ComputeCacheKey(text, voice, rate);
-        var cacheFilePath = Path.Combine(_cacheDirectory, $"{cacheKey}.mp3");
-
-        // 1. Return from disk cache if already synthesized
-        if (File.Exists(cacheFilePath))
-        {
-            try
-            {
-                var cachedBytes = await File.ReadAllBytesAsync(cacheFilePath, cancellationToken);
-                if (cachedBytes.Length > 0)
-                {
-                    return cachedBytes;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error reading cached audio file {File}", cacheFilePath);
-            }
-        }
-
-        // 2. Synthesize with edge-tts
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(25));
+        using var process = new Process { StartInfo = start };
         try
         {
-            var tempFile = Path.Combine(_cacheDirectory, $"{Guid.NewGuid():N}.tmp.mp3");
-            var rateParam = string.IsNullOrWhiteSpace(rate) ? string.Empty : $"--rate=\"{rate}\"";
-
-            // Clean text for command line (escape quotes)
-            var sanitizedText = text.Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
-            var (binaryPath, prefixArgs) = ResolveBinary();
-            var combinedArgs = string.IsNullOrWhiteSpace(prefixArgs)
-                ? $"--text \"{sanitizedText}\" --voice \"{voice}\" {rateParam} --write-media \"{tempFile}\""
-                : $"{prefixArgs} --text \"{sanitizedText}\" --voice \"{voice}\" {rateParam} --write-media \"{tempFile}\"";
-
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = binaryPath,
-                Arguments = combinedArgs,
-                RedirectStandardError = true,
-                RedirectStandardOutput = false,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            using var process = new Process { StartInfo = startInfo };
+            timeout.Token.ThrowIfCancellationRequested();
             process.Start();
-
-            // Use server-side timeout (25s) so client aborts don't kill background cache synthesis
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-
-            try
+            using var registration = timeout.Token.Register(() =>
             {
-                await process.WaitForExitAsync(cts.Token);
-            }
-            catch (Exception)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                }
-                catch
-                {
-                    // Ignore kill errors
-                }
-                throw;
-            }
-
-            if (process.ExitCode == 0 && File.Exists(tempFile))
-            {
-                var audioBytes = await File.ReadAllBytesAsync(tempFile, CancellationToken.None);
-
-                // Move / copy to permanent cache file
-                try
-                {
-                    if (File.Exists(cacheFilePath))
-                    {
-                        File.Delete(cacheFilePath);
-                    }
-                    File.Move(tempFile, cacheFilePath);
-                }
-                catch
-                {
-                    // If move fails due to concurrent access, just read tempFile
-                    if (File.Exists(tempFile))
-                    {
-                        try { File.Delete(tempFile); } catch { }
-                    }
-                }
-
-                return audioBytes;
-            }
-
-            var stdErr = await process.StandardError.ReadToEndAsync(cts.Token);
-            _logger.LogError("edge-tts failed with exit code {Code}: {Error}", process.ExitCode, stdErr);
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+                catch (Exception ex) { logger.LogWarning(ex, "Unable to stop dictation TTS"); }
+            });
+            using var audio = new MemoryStream();
+            await Task.WhenAll(
+                process.StandardOutput.BaseStream.CopyToAsync(audio, timeout.Token),
+                process.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
+                process.WaitForExitAsync(timeout.Token));
+            if (process.ExitCode == 0 && audio.Length > 0) return audio.ToArray();
+            logger.LogWarning("Dictation TTS failed with exit code {Code}", process.ExitCode);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Exception while synthesizing speech for text '{Text}' with voice '{Voice}'", text, voice);
+            logger.LogWarning(ex, "Dictation TTS unavailable");
         }
-
         return null;
-    }
-
-    private static string ComputeCacheKey(string text, string voice, string rate)
-    {
-        var raw = $"{voice}:{rate}:{text}";
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
-        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static (string fileName, string argsPrefix) ResolveBinary()

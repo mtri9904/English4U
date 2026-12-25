@@ -41,6 +41,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<UserFeedback> Feedbacks => Set<UserFeedback>();
     public DbSet<FeedbackActivityLog> FeedbackActivityLogs => Set<FeedbackActivityLog>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<DictationAttempt> DictationAttempts => Set<DictationAttempt>();
     public DbSet<QuestClaim> QuestClaims => Set<QuestClaim>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -550,6 +551,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(e => e.Subsystem);
             entity.HasIndex(e => e.Action);
             entity.HasIndex(e => e.UserId);
+        });
+
+        modelBuilder.Entity<DictationAttempt>(entity =>
+        {
+            entity.ToTable("dictation_attempts");
+            entity.HasIndex(a => new { a.UserId, a.FinishedAt });
+            entity.Property(a => a.Revision).IsConcurrencyToken();
+            entity.HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<QuestClaim>(entity =>

@@ -73,7 +73,7 @@ public class LeaderboardService(
                 u.Email,
                 u.AvatarUrl,
                 u.ExperiencePoints,
-                u.DailyStreakCount,
+                UserGamificationCalculator.CurrentStreak(u.DailyStreakCount, u.LastActivityAt),
                 u.LongestStreakCount,
                 u.LastActivityAt))
             .ToList();
@@ -105,7 +105,7 @@ public class LeaderboardService(
                     currentUserRaw.Email,
                     currentUserRaw.AvatarUrl,
                     currentUserRaw.ExperiencePoints,
-                    currentUserRaw.DailyStreakCount,
+                    UserGamificationCalculator.CurrentStreak(currentUserRaw.DailyStreakCount, currentUserRaw.LastActivityAt),
                     currentUserRaw.LongestStreakCount,
                     currentUserRaw.LastActivityAt));
             }
@@ -163,6 +163,7 @@ public class LeaderboardService(
                 Email = u.Email,
                 AvatarUrl = u.AvatarUrl,
                 ExperiencePoints = u.ExperiencePoints,
+                Level = UserGamificationCalculator.CalculateLevel(u.ExperiencePoints),
                 DailyStreakCount = u.DailyStreakCount,
                 LongestStreakCount = Math.Max(u.LongestStreakCount, u.DailyStreakCount),
                 TotalStudyHours = studyHours,
@@ -236,8 +237,7 @@ public class LeaderboardService(
         var weeklyQuests = await GetWeeklyQuestsAsync(currentUserId, cancellationToken);
 
         var totalXp = currentUserRank?.ExperiencePoints ?? 0;
-        var level = Math.Max(1, (totalXp / 150) + 1);
-        var nextLevelXp = level * 150;
+        var level = UserGamificationCalculator.BuildProgress(totalXp);
 
         return new LeaderboardOverviewDto
         {
@@ -252,8 +252,8 @@ public class LeaderboardService(
             {
                 CurrentRank = currentUserRank?.Rank ?? 1,
                 TotalXp = totalXp,
-                Level = level,
-                NextLevelXp = nextLevelXp,
+                Level = level.CurrentLevel,
+                NextLevelXp = level.NextLevelExperience,
                 DailyStreak = currentUserRank?.DailyStreakCount ?? 0,
                 BadgesUnlockedCount = badges.Count(b => b.Unlocked),
                 TotalBadgesCount = badges.Count,
@@ -292,11 +292,6 @@ public class LeaderboardService(
         var flashcardCount = await context.FlashcardItems
             .AsNoTracking()
             .Where(f => f.Deck.UserId == currentUserId)
-            .CountAsync(cancellationToken);
-
-        var totalAnsweredQuestions = await context.UserAnswers
-            .AsNoTracking()
-            .Where(a => a.Session.UserId == currentUserId)
             .CountAsync(cancellationToken);
 
         var badges = new List<BadgeItemDto>
@@ -363,21 +358,6 @@ public class LeaderboardService(
             },
             new()
             {
-                Id = "dictation_master_100",
-                Title = "Dictation Master (100 câu)",
-                Description = "Luyện chép chính tả và trả lời chuẩn xác 100 câu tiếng Anh học thuật.",
-                Category = "diligence",
-                Tier = "gold",
-                Icon = "🎧",
-                Unlocked = totalAnsweredQuestions >= 100,
-                UnlockedAt = totalAnsweredQuestions >= 100 ? DateTime.UtcNow : null,
-                CurrentProgress = Math.Min(totalAnsweredQuestions, 100),
-                TargetProgress = 100,
-                ProgressUnit = "câu",
-                XpReward = 120
-            },
-            new()
-            {
                 Id = "reading_scholar_5",
                 Title = "Reading Scholar",
                 Description = "Hoàn thành 5 bài thi Full Reading học thuật.",
@@ -423,6 +403,14 @@ public class LeaderboardService(
             }
         };
 
+        var progress = new DictationProgress(await DictationProgress.Load(context, currentUserId, cancellationToken), DateTime.UtcNow);
+        badges.AddRange(progress.Badges.Select(g => new BadgeItemDto
+        {
+            Id = g.Id, Title = g.Title, Description = $"Chép chính tả · {g.Title} ({g.Target} {g.Unit})",
+            Category = "diligence", Icon = "🎧", Tier = g.Target >= 100 ? "gold" : "silver",
+            CurrentProgress = Math.Min(g.Current, g.Target), TargetProgress = g.Target, ProgressUnit = g.Unit,
+            Unlocked = g.Completed, XpReward = g.Reward
+        }));
         return badges;
     }
 
@@ -435,7 +423,7 @@ public class LeaderboardService(
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken);
 
-        var streak = user?.DailyStreakCount ?? 0;
+        var streak = UserGamificationCalculator.CurrentStreak(user?.DailyStreakCount ?? 0, user?.LastActivityAt);
 
         var claimedQuestIds = currentUserId != Guid.Empty
             ? (await context.QuestClaims
@@ -462,19 +450,14 @@ public class LeaderboardService(
         var completedReading = weeklySessions.Count(s => s.ReadingScore.HasValue && s.ReadingScore.Value > 0);
         var hasHighBand = weeklySessions.Any(s => s.TotalBand.HasValue && s.TotalBand.Value >= 6.5);
 
-        // Real weekly answered questions
-        var weeklyAnswersCount = await context.UserAnswers
-            .AsNoTracking()
-            .Where(a => a.Session.UserId == currentUserId && a.SubmittedAt >= (weekStart ?? DateTime.UtcNow.AddDays(-7)))
-            .CountAsync(cancellationToken);
-
         // Real flashcards created/owned by user
         var userFlashcardCount = await context.FlashcardItems
             .AsNoTracking()
             .Where(f => f.Deck.UserId == currentUserId)
             .CountAsync(cancellationToken);
 
-        var daysRemaining = Math.Max(1, (int)(DateTime.UtcNow.Date.AddDays(7 - (int)DateTime.UtcNow.DayOfWeek) - DateTime.UtcNow.Date).TotalDays);
+        var localDay = DateTime.UtcNow.AddHours(7).Date;
+        var daysRemaining = (DictationProgress.Monday(localDay).AddDays(7) - localDay).Days;
 
         var quests = new List<WeeklyQuestDto>
         {
@@ -507,20 +490,6 @@ public class LeaderboardService(
                 daysRemaining: daysRemaining
             ),
             CreateQuest(
-                id: "quest_dictation_30",
-                title: "Chép chính tả / trả lời 30 câu học thuật",
-                description: "Rèn luyện tai nghe và kỹ năng bắt từ chi tiết với tính năng Dictation & bài tập luyện nghe.",
-                category: "dictation",
-                icon: "🎧",
-                current: Math.Min(weeklyAnswersCount, 30),
-                target: 30,
-                progressLabel: $"{Math.Min(weeklyAnswersCount, 30)}/30 câu",
-                reward: 60,
-                actionUrl: "/app/dictation",
-                isClaimed: claimedQuestIds.Contains("quest_dictation_30"),
-                daysRemaining: daysRemaining
-            ),
-            CreateQuest(
                 id: "quest_flashcard_40",
                 title: "Ôn tập 40 từ vựng Flashcard",
                 description: "Lật thẻ ghi nhớ phương pháp Spaced Repetition để mở rộng vốn từ Band 7.0+.",
@@ -550,6 +519,11 @@ public class LeaderboardService(
             )
         };
 
+        var progress = new DictationProgress(await DictationProgress.Load(context, currentUserId, cancellationToken), DateTime.UtcNow);
+        quests.AddRange(progress.WeeklyGoals.Select(g => CreateQuest(g.Id, g.Title,
+            "Tính theo lần kiểm tra đầu tiên của mỗi câu trong bài đã hoàn thành.", "dictation", "🎧",
+            Math.Min(g.Current, g.Target), g.Target, $"{Math.Min(g.Current, g.Target)}/{g.Target} {g.Unit}",
+            g.Reward, "/app/dictation", claimedQuestIds.Contains(g.Id), daysRemaining)));
         return quests;
     }
 
@@ -645,21 +619,23 @@ public class LeaderboardService(
             ClaimedAt = DateTime.UtcNow
         };
 
+        var db = (DbContext)context;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         context.QuestClaims.Add(claim);
-        user.ExperiencePoints += quest.XpReward;
-        user.UpdatedAt = DateTime.UtcNow;
 
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            await context.Users.Where(u => u.Id == currentUserId).ExecuteUpdateAsync(update => update
+                .SetProperty(u => u.ExperiencePoints, u => u.ExperiencePoints + quest.XpReward)
+                .SetProperty(u => u.UpdatedAt, DateTime.UtcNow), cancellationToken);
+            await db.Entry(user).ReloadAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
-            if (context is DbContext dbContext)
-            {
-                dbContext.Entry(claim).State = EntityState.Detached;
-                await dbContext.Entry(user).ReloadAsync(cancellationToken);
-            }
+            await transaction.RollbackAsync(cancellationToken);
+            db.Entry(claim).State = EntityState.Detached;
 
             return new ClaimQuestRewardResponseDto
             {
@@ -715,7 +691,7 @@ public class LeaderboardService(
                 u.Email,
                 u.AvatarUrl,
                 u.ExperiencePoints,
-                u.DailyStreakCount,
+                UserGamificationCalculator.CurrentStreak(u.DailyStreakCount, u.LastActivityAt),
                 u.LongestStreakCount,
                 u.LastActivityAt))
             .ToList();
@@ -767,12 +743,12 @@ public class LeaderboardService(
             .Select(g => new { UserId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
 
-        // User answers count per user
-        var answersByUser = await context.UserAnswers
-            .AsNoTracking()
-            .GroupBy(a => a.Session.UserId)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
+        var dictationRows = await context.DictationAttempts.AsNoTracking()
+            .Where(a => a.FinishedAt != null).Select(a => new { a.UserId, a.FinishedAt, a.Facts }).ToListAsync(cancellationToken);
+        var dictation = dictationRows.GroupBy(a => a.UserId).ToDictionary(g => g.Key, g =>
+            new DictationProgress(g.Select(a => new DictationEntry(a.FinishedAt!.Value,
+                System.Text.Json.JsonSerializer.Deserialize<DictationFacts>(a.Facts)!, 0, 0)).ToList(), DateTime.UtcNow));
+        var definitions = new DictationProgress([], DateTime.UtcNow);
 
         // 3. Aggregate user ranking items
         var userItems = new List<LeaderboardItemDto>();
@@ -801,6 +777,7 @@ public class LeaderboardService(
                 Email = u.Email,
                 AvatarUrl = u.AvatarUrl,
                 ExperiencePoints = u.ExperiencePoints,
+                Level = UserGamificationCalculator.CalculateLevel(u.ExperiencePoints),
                 DailyStreakCount = u.DailyStreakCount,
                 LongestStreakCount = Math.Max(u.LongestStreakCount, u.DailyStreakCount),
                 TotalStudyHours = studyHours,
@@ -898,9 +875,6 @@ public class LeaderboardService(
                 var u = users.FirstOrDefault(x => x.Id == uid);
                 return (u?.LongestStreakCount ?? 0) >= 30 || (u?.DailyStreakCount ?? 0) >= 30;
             }),
-            ("dictation_master_100", "Dictation Master (100 câu)", "diligence", "gold", "🎧", 120, uid => {
-                return answersByUser.GetValueOrDefault(uid, 0) >= 100;
-            }),
             ("reading_scholar_5", "Reading Scholar", "ielts", "silver", "📖", 90, uid => {
                 var sList = allSessionsByUser.GetValueOrDefault(uid, []);
                 return sList.Count(s => s.ReadingScore.HasValue && s.ReadingScore > 0) >= 5;
@@ -913,6 +887,9 @@ public class LeaderboardService(
             })
         };
 
+        foreach (var goal in definitions.Badges)
+            badgeDefinitions = [..badgeDefinitions, (goal.Id, goal.Title, "diligence", goal.Target >= 100 ? "gold" : "silver",
+                "🎧", goal.Reward, uid => dictation.TryGetValue(uid, out var stats) && stats.Badges.Any(g => g.Id == goal.Id && g.Completed))];
         var badgeDistribution = badgeDefinitions.Select(b =>
         {
             var unlockedCount = users.Count(u => b.CheckUnlocked(u.Id));
@@ -946,13 +923,6 @@ public class LeaderboardService(
 
         var weeklySessionsByUser = weeklySessionsAll.GroupBy(s => s.UserId).ToDictionary(g => g.Key, g => g.ToList());
 
-        var weeklyAnswersByUser = await context.UserAnswers
-            .AsNoTracking()
-            .Where(a => a.SubmittedAt >= (weekStart ?? DateTime.UtcNow.AddDays(-7)))
-            .GroupBy(a => a.Session.UserId)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.UserId, x => x.Count, cancellationToken);
-
         var questDefinitions = new (string Id, string Title, string Category, string Icon, int Target, int Xp, Func<Guid, bool> CheckCompleted)[]
         {
             ("quest_reading_2", "Hoàn thành 2 bài Full Reading tuần này", "reading", "📖", 2, 50, uid => {
@@ -963,9 +933,6 @@ public class LeaderboardService(
                 var u = users.FirstOrDefault(x => x.Id == uid);
                 return (u?.DailyStreakCount ?? 0) >= 5;
             }),
-            ("quest_dictation_30", "Chép chính tả / trả lời 30 câu học thuật", "dictation", "🎧", 30, 60, uid => {
-                return weeklyAnswersByUser.GetValueOrDefault(uid, 0) >= 30;
-            }),
             ("quest_flashcard_40", "Ôn tập 40 từ vựng Flashcard", "flashcard", "⚡", 40, 40, uid => {
                 return flashcardsByUser.GetValueOrDefault(uid, 0) >= 40;
             }),
@@ -975,6 +942,9 @@ public class LeaderboardService(
             })
         };
 
+        foreach (var goal in definitions.WeeklyGoals)
+            questDefinitions = [..questDefinitions, (goal.Id, goal.Title, "dictation", "🎧", goal.Target, goal.Reward,
+                uid => dictation.TryGetValue(uid, out var stats) && stats.WeeklyGoals.Any(g => g.Id == goal.Id && g.Completed))];
         var questOverview = questDefinitions.Select(q =>
         {
             var completedCount = users.Count(u => q.CheckCompleted(u.Id));
@@ -1048,7 +1018,7 @@ public class LeaderboardService(
         var now = DateTime.UtcNow;
         return period switch
         {
-            "week" => (now.Date.AddDays(-(int)now.DayOfWeek + 1), now),
+            "week" => (DictationProgress.Monday(now.AddHours(7)).AddHours(-7), now),
             "month" => (new DateTime(now.Year, now.Month, 1), now),
             _ => (null, null)
         };
@@ -1056,7 +1026,7 @@ public class LeaderboardService(
 
     private static int GetCurrentIsoWeekKey()
     {
-        var d = DateTime.UtcNow;
+        var d = DateTime.UtcNow.AddHours(7);
         return (System.Globalization.ISOWeek.GetYear(d) * 100) + System.Globalization.ISOWeek.GetWeekOfYear(d);
     }
 

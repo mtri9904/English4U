@@ -11,6 +11,7 @@ public class LeaderboardItemDto
     public string PrimaryMetricLabel { get; set; } = string.Empty;
     public string SecondaryMetricLabel { get; set; } = string.Empty;
     public int ExperiencePoints { get; set; }
+    public int Level { get; set; }
     public int DailyStreakCount { get; set; }
     public int LongestStreakCount { get; set; }
     public double TotalStudyHours { get; set; }

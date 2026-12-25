@@ -30,6 +30,7 @@ public sealed record DictationExerciseDto(
     string Title,
     string? FullParagraph,
     string? FullTranslation,
-    IReadOnlyList<DictationItemDto> Items
+    IReadOnlyList<DictationItemDto> Items,
+    Guid? AttemptId = null
 );
 

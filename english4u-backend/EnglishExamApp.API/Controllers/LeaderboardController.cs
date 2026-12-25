@@ -63,12 +63,13 @@ public class LeaderboardController(
         return Ok(quests);
     }
 
+    [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpPost("quests/{questId}/claim")]
     public async Task<IActionResult> ClaimQuestReward(
         string questId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value, out var userId)) return Unauthorized();
         var result = await leaderboardService.ClaimQuestRewardAsync(userId, questId, cancellationToken);
         return Ok(result);
     }

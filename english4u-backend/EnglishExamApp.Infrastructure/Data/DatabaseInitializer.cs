@@ -162,6 +162,19 @@ public static class DatabaseInitializer
         }
 
         await EnsureExamVersionsAsync(context, isSqlite);
+        await context.Database.ExecuteSqlRawAsync(isSqlite ? """
+            CREATE TABLE IF NOT EXISTS dictation_attempts (
+                Id TEXT PRIMARY KEY, UserId TEXT NOT NULL, CreatedAt TEXT NOT NULL, FinishedAt TEXT,
+                Exercise TEXT NOT NULL, Answers TEXT NOT NULL, Facts TEXT NOT NULL, Results TEXT NOT NULL,
+                PracticeXp INTEGER NOT NULL, BonusXp INTEGER NOT NULL, Revision INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS ix_dictation_user_time ON dictation_attempts(UserId, FinishedAt);
+            """ : """
+            CREATE TABLE IF NOT EXISTS dictation_attempts (
+                Id CHAR(36) PRIMARY KEY, UserId CHAR(36) NOT NULL, CreatedAt DATETIME(6) NOT NULL,
+                FinishedAt DATETIME(6), Exercise LONGTEXT NOT NULL, Answers LONGTEXT NOT NULL, Facts LONGTEXT NOT NULL, Results LONGTEXT NOT NULL,
+                PracticeXp INT NOT NULL, BonusXp INT NOT NULL, Revision INT NOT NULL,
+                INDEX ix_dictation_user_time (UserId, FinishedAt)) CHARACTER SET utf8mb4;
+            """);
 
         if (isSqlite)
         {
@@ -555,6 +568,8 @@ public static class DatabaseInitializer
             });
             logger.LogInformation("[+] Created Client Student account: {Email} / Student@123456", studentEmail);
         }
+
+        await context.SaveChangesAsync();
 
         if (!isSqlite && !await context.Exams.AnyAsync())
         {

@@ -1,3 +1,5 @@
+using EnglishExamApp.Domain.Entities;
+
 namespace EnglishExamApp.Application.Utilities;
 
 public sealed record UserGamificationProgressSnapshot(
@@ -10,8 +12,34 @@ public sealed record UserGamificationProgressSnapshot(
 
 public static class UserGamificationCalculator
 {
-    private const int BaseLevelRequirement = 100;
-    private const int LevelRequirementGrowth = 25;
+    public static int CurrentStreak(int count, DateTime? lastActivityAt)
+    {
+        var today = VietnamDateTimeFormatter.ToVietnamDate(DateTime.UtcNow);
+        return VietnamDateTimeFormatter.ToVietnamDate(lastActivityAt) >= today.AddDays(-1) ? count : 0;
+    }
+
+    public static void UpdateDailyStreak(User user, DateTime activityAtUtc)
+    {
+        var activityDate = VietnamDateTimeFormatter.ToVietnamDate(activityAtUtc);
+        var lastActivityDate = VietnamDateTimeFormatter.ToVietnamDate(user.LastActivityAt);
+
+        if (lastActivityDate == activityDate)
+        {
+            user.DailyStreakCount = Math.Max(1, user.DailyStreakCount);
+        }
+        else if (lastActivityDate.HasValue && lastActivityDate.Value.AddDays(1) == activityDate)
+        {
+            user.DailyStreakCount = Math.Max(1, user.DailyStreakCount) + 1;
+        }
+        else
+        {
+            user.DailyStreakCount = 1;
+        }
+
+        user.LongestStreakCount = Math.Max(user.LongestStreakCount, user.DailyStreakCount);
+        user.LastActivityAt = activityAtUtc;
+    }
+    private const int ExperiencePerLevel = 150;
     private const int BaseExperienceReward = 30;
     private const int MaxPerformanceBonus = 70;
 
@@ -36,30 +64,11 @@ public static class UserGamificationCalculator
             levelProgressPercent);
     }
 
-    public static int CalculateLevel(int experiencePoints)
-    {
-        var normalizedExperience = Math.Max(0, experiencePoints);
-        var level = 1;
+    public static int CalculateLevel(int experiencePoints) =>
+        Math.Max(0, experiencePoints) / ExperiencePerLevel + 1;
 
-        while (normalizedExperience >= GetLevelStartExperience(level + 1))
-        {
-            level += 1;
-        }
-
-        return level;
-    }
-
-    public static int GetLevelStartExperience(int level)
-    {
-        if (level <= 1)
-        {
-            return 0;
-        }
-
-        var completedLevelCount = level - 1;
-        return completedLevelCount * BaseLevelRequirement
-            + (completedLevelCount * (completedLevelCount - 1) / 2) * LevelRequirementGrowth;
-    }
+    public static int GetLevelStartExperience(int level) =>
+        (int)Math.Clamp(((long)level - 1) * ExperiencePerLevel, 0, int.MaxValue);
 
     public static int CalculateExperienceReward(double? totalBandScore, double accuracyPercent)
     {

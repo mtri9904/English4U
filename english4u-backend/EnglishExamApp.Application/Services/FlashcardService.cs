@@ -352,6 +352,8 @@ public class FlashcardService(
         item.IntervalDays = interval;
         item.LastReviewedAt = DateTime.UtcNow;
         item.NextReviewDate = DateTime.UtcNow.AddDays(interval);
+        var user = await context.Users.SingleAsync(u => u.Id == userId, cancellationToken);
+        UserGamificationCalculator.UpdateDailyStreak(user, DateTime.UtcNow);
         item.ReviewCount += 1;
         item.UpdatedAt = DateTime.UtcNow;
 
