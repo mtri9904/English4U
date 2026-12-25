@@ -4,13 +4,31 @@ import { ENV } from '@/constants/env';
 
 export { CURATED_VOICES };
 
-export function useDictationAudio() {
-    const [selectedVoiceId, setSelectedVoiceId] = useState<string>('en-US-JennyNeural');
+function audioUrl(text: string, voice: string) {
+    const base = (ENV.API_BASE_URL || '/api').replace(/\/+$/, '');
+    return `${base}/practice/dictation/audio?text=${encodeURIComponent(text.trim())}&voice=${encodeURIComponent(voice)}`;
+}
+
+interface AudioClip {
+    controller: AbortController;
+    ready: Promise<string | null>;
+    url?: string;
+}
+
+function releaseClip(clip: AudioClip) {
+    clip.controller.abort();
+    if (clip.url) URL.revokeObjectURL(clip.url);
+}
+
+export function useDictationAudio(initialVoiceId = 'en-US-JennyNeural') {
+    const [selectedVoiceId, setSelectedVoiceId] = useState<string>(initialVoiceId);
     const [rate, setRate] = useState<number>(1.0);
     const [isPlaying, setIsPlaying] = useState<boolean>(false);
     const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
     const [isNeuralMode, setIsNeuralMode] = useState<boolean>(true);
 
+    const clips = useRef(new Map<string, AudioClip>());
+    const playbackId = useRef(0);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const synthRef = useRef<SpeechSynthesis | null>(null);
     const lastSpokenTextRef = useRef<string>('');
@@ -19,6 +37,7 @@ export function useDictationAudio() {
 
     // Initialize Audio & SpeechSynthesis
     useEffect(() => {
+        const cache = clips.current;
         isDisposedRef.current = false;
         if (typeof window !== 'undefined') {
             audioRef.current = new Audio();
@@ -34,6 +53,9 @@ export function useDictationAudio() {
 
             return () => {
                 isDisposedRef.current = true;
+                playbackId.current++;
+                cache.forEach(releaseClip);
+                cache.clear();
                 isStoppedRef.current = true;
                 if (audioRef.current) {
                     audioRef.current.onplaying = null;
@@ -51,16 +73,20 @@ export function useDictationAudio() {
     }, []);
 
     // Stop all audio playback safely without triggering fallback synthesis
-    const stop = useCallback(() => {
+    const stop = useCallback((keepSource = false) => {
+        playbackId.current++;
         isStoppedRef.current = true;
         if (audioRef.current) {
             audioRef.current.onplaying = null;
             audioRef.current.onended = null;
             audioRef.current.onerror = null;
             audioRef.current.pause();
-            audioRef.current.currentTime = 0;
-            audioRef.current.removeAttribute('src');
-            audioRef.current.load();
+            if (keepSource) {
+                if (audioRef.current.readyState > 0) audioRef.current.currentTime = 0;
+            } else {
+                audioRef.current.removeAttribute('src');
+                audioRef.current.load();
+            }
         }
         if (synthRef.current) {
             synthRef.current.cancel();
@@ -151,47 +177,105 @@ export function useDictationAudio() {
         synthRef.current.speak(utterance);
     }, [selectedVoiceId]);
 
+    useEffect(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        audio.preservesPitch = true;
+        audio.defaultPlaybackRate = rate;
+        audio.playbackRate = rate;
+    }, [rate]);
+
+    // Only the current and following sentence are kept in memory.
+    const loadClip = useCallback((key: string) => {
+        const cache = clips.current;
+        const existing = cache.get(key);
+        if (existing) return existing;
+
+        const controller = new AbortController();
+        const clip: AudioClip = {
+            controller,
+            ready: fetch(key, { signal: controller.signal, cache: 'no-store' })
+                .then(async response => {
+                    if (!response.ok) throw new Error(String(response.status));
+                    const data = await response.blob();
+                    if (controller.signal.aborted) return null;
+                    clip.url = URL.createObjectURL(data);
+                    return clip.url;
+                })
+                .catch(() => {
+                    if (cache.get(key) === clip) cache.delete(key);
+                    return null;
+                }),
+        };
+        cache.set(key, clip);
+        return clip;
+    }, []);
+
+    const preload = useCallback((text: string, nextText?: string) => {
+        stop();
+        const keys = new Set([text, nextText].flatMap(value =>
+            isNeuralMode && value?.trim() ? [audioUrl(value, selectedVoiceId)] : []
+        ));
+        for (const [key, clip] of clips.current) {
+            if (!keys.has(key)) {
+                releaseClip(clip);
+                clips.current.delete(key);
+            }
+        }
+        keys.forEach(loadClip);
+    }, [isNeuralMode, selectedVoiceId, stop, loadClip]);
+
     // Main speak function using Edge Neural Audio API
     const speak = useCallback(
-        (text: string, customRate?: number, customVoiceId?: string) => {
+        async (text: string, customRate?: number, customVoiceId?: string) => {
             const cleanText = text.trim();
             if (!cleanText) return;
 
-            stop();
+            stop(true);
             isStoppedRef.current = false;
             lastSpokenTextRef.current = cleanText;
             const effectiveRate = customRate ?? rate;
             const effectiveVoice = customVoiceId ?? selectedVoiceId;
 
-            // Build API URL using backend base URL
-            const rawBase = ENV.API_BASE_URL || '/api';
-            const base = rawBase.replace(/\/+$/, '');
-            const apiUrl = `${base}/practice/dictation/audio?text=${encodeURIComponent(cleanText)}&voice=${encodeURIComponent(effectiveVoice)}&rate=${effectiveRate}`;
-
             if (audioRef.current && isNeuralMode) {
-                setIsLoadingAudio(true);
-                audioRef.current.src = apiUrl;
+                const audio = audioRef.current;
+                const id = playbackId.current;
+                const key = audioUrl(cleanText, effectiveVoice);
+                const clip = clips.current.get(key);
+                let url = key;
+                if (clip) {
+                    if (!clip.url) setIsLoadingAudio(true);
+                    const source = clip.url ?? await clip.ready;
+                    if (id !== playbackId.current || isDisposedRef.current) return;
+                    if (!source) {
+                        setIsLoadingAudio(false);
+                        playWithBrowserSynth(cleanText, customRate ?? audio.defaultPlaybackRate);
+                        return;
+                    }
+                    url = source;
+                }
+                const speed = customRate ?? audio.defaultPlaybackRate;
+                if (audio.getAttribute('src') !== url || audio.error) audio.src = url;
+                audio.playbackRate = speed;
+                setIsLoadingAudio(audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
 
                 audioRef.current.onplaying = () => {
-                    if (isStoppedRef.current || isDisposedRef.current) return;
+                    if (id !== playbackId.current || isStoppedRef.current || isDisposedRef.current) return;
                     setIsLoadingAudio(false);
                     setIsPlaying(true);
                 };
 
-                audioRef.current.onended = () => {
-                    setIsLoadingAudio(false);
-                    setIsPlaying(false);
-                };
+                audio.onended = () => stop(Boolean(clip));
 
                 audioRef.current.onerror = (e) => {
-                    if (isStoppedRef.current || isDisposedRef.current) return;
+                    if (id !== playbackId.current || isStoppedRef.current || isDisposedRef.current) return;
                     console.warn('[DictationAudio] Neural API unavailable, switching to browser synthesis with gender mapping:', e);
                     setIsLoadingAudio(false);
                     playWithBrowserSynth(cleanText, effectiveRate);
                 };
 
                 audioRef.current.play().catch((err) => {
-                    if (isStoppedRef.current || isDisposedRef.current) return;
+                    if (id !== playbackId.current || isStoppedRef.current || isDisposedRef.current) return;
                     if (err.name === 'AbortError') {
                         // User clicked another sound before first loaded; let the new one play
                         return;
@@ -223,6 +307,7 @@ export function useDictationAudio() {
         isNeuralMode,
         setIsNeuralMode,
         speak,
+        preload,
         replay,
         stop,
         personas: CURATED_VOICES,

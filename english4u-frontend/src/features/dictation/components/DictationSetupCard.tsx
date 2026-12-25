@@ -25,11 +25,13 @@ import { AccentBadge } from './AccentBadge';
 const { Text } = Typography;
 
 interface DictationSetupCardProps {
+    children?: React.ReactNode;
     onStart: (request: DictationGenerateRequest, voiceId: string) => void;
     isLoading: boolean;
 }
 
 export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
+    children,
     onStart,
     isLoading,
 }) => {
@@ -65,6 +67,7 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                         <i key={i} style={{height}} />)}
                 </div>
             </header>
+            {children}
             <section className="practice-panel">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                     {/* 1. Format Selection */}

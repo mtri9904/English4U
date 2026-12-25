@@ -1,3 +1,4 @@
+import { cleanWord } from '../utils/dictationDiff.utils';
 import React from 'react';
 import { Typography } from 'antd';
 import type { DictationClozeToken } from '../types/dictation.types';
@@ -40,12 +41,13 @@ export const DictationClozeInput: React.FC<DictationClozeInputProps> = ({
 
                 const val = inputs[tIdx] || '';
                 const isCorrectWord =
-                    isChecked && val.trim().toLowerCase() === token.word.trim().toLowerCase();
+                    isChecked && cleanWord(val) === cleanWord(token.word);
 
                 return (
                     <span key={tIdx} style={{ display: 'inline-block', marginRight: 6 }}>
                         <input
                             type="text"
+                            maxLength={100}
                             value={val}
                             onChange={(e) => onChange(tIdx, e.target.value)}
                             placeholder={token.hint || '____'}

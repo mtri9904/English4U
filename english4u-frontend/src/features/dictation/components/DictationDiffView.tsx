@@ -1,6 +1,6 @@
 import React from 'react';
-import { Space, Tag, Tooltip, Typography } from 'antd';
-import { WarningOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { Space, Tag, Typography } from 'antd';
+import { ArrowRightOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { SentenceEvaluation } from '../types/dictation.types';
 
@@ -40,7 +40,7 @@ export const DictationDiffView: React.FC<DictationDiffViewProps> = ({
                             marginBottom: 12,
                         }}
                     >
-                        <Space size={8}>
+                        <Space wrap size={8}>
                             <Text strong style={{ fontSize: 14, color: '#334155' }}>
                                 Kết quả đối chiếu chi tiết:
                             </Text>
@@ -58,109 +58,8 @@ export const DictationDiffView: React.FC<DictationDiffViewProps> = ({
                             </Tag>
                         </Space>
 
-                        <Space size={12} style={{ fontSize: 12 }}>
-                            <span style={{ color: '#10b981', fontWeight: 600 }}>● Đúng</span>
-                            <span style={{ color: '#ef4444', fontWeight: 600 }}>● Sai / Thiếu từ</span>
-                            <span style={{ color: '#d97706', fontWeight: 600 }}>● Điểm mù âm thanh</span>
-                        </Space>
                     </div>
-
-                    {/* Diff Tokens Output */}
-                    <div style={{ fontSize: 18, lineHeight: 2.2, marginBottom: 12 }}>
-                        {evaluation.tokens.map((token) => {
-                            if (token.status === 'correct') {
-                                return (
-                                    <span
-                                        key={token.id}
-                                        style={{
-                                            color: '#10b981',
-                                            fontWeight: 700,
-                                            marginRight: 8,
-                                        }}
-                                    >
-                                        {token.word}
-                                    </span>
-                                );
-                            }
-
-                            if (token.status === 'blindspot') {
-                                return (
-                                    <Tooltip
-                                        key={token.id}
-                                        title={`Điểm mù âm thanh: Bỏ sót mạo từ / từ nối "${token.targetWord}"`}
-                                    >
-                                        <span
-                                            style={{
-                                                background: '#fef3c7',
-                                                color: '#b45309',
-                                                border: '1px dashed #f59e0b',
-                                                borderRadius: 6,
-                                                padding: '2px 8px',
-                                                fontWeight: 700,
-                                                marginRight: 8,
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: 4,
-                                            }}
-                                        >
-                                            <WarningOutlined style={{ fontSize: 12 }} />
-                                            {token.targetWord}
-                                        </span>
-                                    </Tooltip>
-                                );
-                            }
-
-                            if (token.status === 'missing') {
-                                return (
-                                    <Tooltip key={token.id} title={`Bỏ sót từ: "${token.targetWord}"`}>
-                                        <span
-                                            style={{
-                                                background: '#fee2e2',
-                                                color: '#b91c1c',
-                                                border: '1px dashed #ef4444',
-                                                borderRadius: 6,
-                                                padding: '2px 8px',
-                                                fontWeight: 700,
-                                                marginRight: 8,
-                                            }}
-                                        >
-                                            {token.targetWord}
-                                        </span>
-                                    </Tooltip>
-                                );
-                            }
-
-                            // Incorrect / Typo
-                            return (
-                                <Tooltip
-                                    key={token.id}
-                                    title={token.suggestion ? `Sửa đúng: "${token.suggestion}"` : 'Từ không khớp'}
-                                >
-                                    <span
-                                        style={{
-                                            textDecoration: 'line-through',
-                                            color: '#ef4444',
-                                            fontWeight: 600,
-                                            marginRight: 4,
-                                        }}
-                                    >
-                                        {token.word}
-                                    </span>
-                                    {token.suggestion && (
-                                        <span
-                                            style={{
-                                                color: '#10b981',
-                                                fontWeight: 700,
-                                                marginRight: 8,
-                                            }}
-                                        >
-                                            ({token.suggestion})
-                                        </span>
-                                    )}
-                                </Tooltip>
-                            );
-                        })}
-                    </div>
+                    <DictationTokens evaluation={evaluation} sentence={targetSentence} />
 
                     {/* Target Sentence Display */}
                     {targetSentence && (
@@ -171,9 +70,9 @@ export const DictationDiffView: React.FC<DictationDiffViewProps> = ({
                                 marginTop: 10,
                             }}
                         >
-                            <Text type="secondary" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <Text type="secondary" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
                                 <CheckCircleOutlined style={{ color: '#16a34a' }} />
-                                <span>Câu gốc chuẩn: <strong>{targetSentence}</strong></span>
+                                <span>Câu gốc chuẩn: <strong data-dictation-word>{targetSentence}</strong></span>
                             </Text>
                         </div>
                     )}
@@ -183,3 +82,28 @@ export const DictationDiffView: React.FC<DictationDiffViewProps> = ({
     );
 };
 
+
+export function DictationTokens({ evaluation, sentence }: { evaluation: SentenceEvaluation; sentence?: string }) {
+    return (
+        <div data-flashcard-context={sentence} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 6px', alignItems: 'baseline',
+            overflowWrap: 'anywhere', marginBottom: 12, fontWeight: 600 }}>
+            {evaluation.tokens.map(({ id, word, status, targetWord }) => {
+                if (status === 'correct') {
+                    return <span key={id} data-dictation-word style={{ color: '#047857' }}>{word}</span>;
+                }
+                const missing = status === 'missing' || status === 'blindspot';
+                return (
+                    <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6,
+                        maxWidth: '100%', padding: '2px 7px', borderRadius: 6,
+                        background: missing ? '#fef3c7' : '#fee2e2', color: missing ? '#92400e' : '#b91c1c' }}>
+                        {missing && <small>Thiếu</small>}
+                        {status === 'extra' && <small>Thừa</small>}
+                        {word && <del>{word}</del>}
+                        {status === 'incorrect' && <ArrowRightOutlined aria-label="sửa thành" style={{ fontSize: 12 }} />}
+                        {targetWord && <strong data-dictation-word style={{ color: '#172554' }}>{targetWord}</strong>}
+                    </span>
+                );
+            })}
+        </div>
+    );
+}

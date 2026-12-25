@@ -12,13 +12,14 @@ import {
 } from '@ant-design/icons';
 import { motion } from 'framer-motion';
 import type {
+    FirstAnswers,
     DictationExercise,
     DictationItem,
     SentenceEvaluation,
 } from '../types/dictation.types';
 import { CURATED_VOICES } from '../constants/dictation.constants';
 import { useDictationAudio } from '../hooks/useDictationAudio';
-import { evaluateDictation } from '../utils/dictationDiff.utils';
+import { cleanWord, dictationAccuracy, evaluateDictation } from '../utils/dictationDiff.utils';
 import { DictationToolbar } from './DictationToolbar';
 import { DictationClozeInput } from './DictationClozeInput';
 import { DictationDiffView } from './DictationDiffView';
@@ -29,7 +30,8 @@ const { Text } = Typography;
 export interface DictationRunnerProps {
     exercise: DictationExercise;
     initialVoiceId?: string;
-    onFinish: (evaluations: SentenceEvaluation[], userInputs: string[]) => void;
+    onCheck: (answers: FirstAnswers) => void;
+    onFinish: (evaluations: SentenceEvaluation[], userInputs: string[], answers: FirstAnswers) => void;
     onExit: () => void;
 }
 
@@ -37,6 +39,7 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
     exercise,
     initialVoiceId = 'en-US-JennyNeural',
     onFinish,
+    onCheck,
     onExit,
 }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -60,8 +63,9 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
         isPlaying,
         isLoadingAudio,
         speak,
+        preload,
         stop,
-    } = useDictationAudio();
+    } = useDictationAudio(initialVoiceId);
 
     useEffect(() => {
         if (initialVoiceId) {
@@ -89,39 +93,63 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
         if (!currentItem) return;
         setIsChecked(false);
         setShowTranslation(false);
-        stop();
 
         const timer = setTimeout(() => {
             textareaRef.current?.focus();
         }, 100);
 
         return () => clearTimeout(timer);
-    }, [currentIndex, currentItem, stop]);
+    }, [currentIndex, currentItem]);
 
-    // Handle check evaluation
+    useEffect(() => {
+        if (currentItem) preload(currentItem.sentence, exercise.items[currentIndex + 1]?.sentence);
+    }, [currentIndex, currentItem, exercise.items, preload]);
+
+    const answerAt = (index: number) => {
+        const tokens = exercise.items[index].clozeTokens;
+        if (exercise.format !== 'cloze' || !tokens) return inputs[index] || '';
+        return tokens.map((t, idx) => t.isMasked ? clozeInputs[index]?.[idx] || '' : t.word).join(' ');
+    };
+
+    const invalidateAnswer = () => {
+        if (evaluations[currentIndex]) {
+            setEvaluations(prev => prev.map((ev, i) => i === currentIndex ? null : ev));
+        }
+        setIsChecked(false);
+    };
+
+    const firstAnswers = useRef<FirstAnswers>({});
+    const snapshot = (index: number) => {
+        const tokens = exercise.items[index].clozeTokens;
+        const words = exercise.format === 'cloze' && tokens
+            ? tokens.flatMap((t, k) => t.isMasked ? [clozeInputs[index]?.[k] || ''] : [])
+            : [answerAt(index)];
+        return { words, voice: selectedVoiceId };
+    };
+    const evaluate = (index: number): SentenceEvaluation => {
+        const item = exercise.items[index];
+        if (exercise.format !== 'cloze' || !item.clozeTokens)
+            return evaluateDictation(answerAt(index), item.sentence, item.blindSpots);
+        const tokens = item.clozeTokens.flatMap((t, k) => {
+            if (!t.isMasked) return [];
+            const word = clozeInputs[index]?.[k]?.trim() || '';
+            const status = !cleanWord(word) ? 'missing' : cleanWord(word) === cleanWord(t.word) ? 'correct' : 'incorrect';
+            return [{ id: String(k), word, status, targetWord: t.word } as const];
+        });
+        const correctCount = tokens.filter(t => t.status === 'correct').length;
+        const incorrectCount = tokens.length - correctCount;
+        return { tokens, correctCount, incorrectCount, totalTargetWords: tokens.length, blindSpotMissCount: 0,
+            accuracyPercent: dictationAccuracy(correctCount, incorrectCount), isComplete: incorrectCount === 0 };
+    };
+
     const handleCheck = () => {
         if (!currentItem) return;
-
-        let userText = inputs[currentIndex] || '';
-        if (exercise.format === 'cloze' && currentItem.clozeTokens) {
-            const words = currentItem.clozeTokens.map((t, idx) => {
-                if (t.isMasked) {
-                    return clozeInputs[currentIndex]?.[idx] || '';
-                }
-                return t.word;
-            });
-            userText = words.join(' ');
-            const nextInputs = [...inputs];
-            nextInputs[currentIndex] = userText;
-            setInputs(nextInputs);
+        if (!firstAnswers.current[currentIndex]) {
+            const answer = snapshot(currentIndex);
+            firstAnswers.current[currentIndex] = answer;
+            onCheck({ [currentIndex]: answer });
         }
-
-        const evaluation = evaluateDictation(
-            userText,
-            currentItem.sentence,
-            currentItem.blindSpots
-        );
-
+        const evaluation = evaluate(currentIndex);
         const nextEvals = [...evaluations];
         nextEvals[currentIndex] = evaluation;
         setEvaluations(nextEvals);
@@ -136,15 +164,10 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
         }
 
         if (isLast) {
-            const finalEvals: SentenceEvaluation[] = evaluations.map((ev, idx) => {
-                if (ev) return ev;
-                return evaluateDictation(
-                    inputs[idx] || '',
-                    exercise.items[idx].sentence,
-                    exercise.items[idx].blindSpots
-                );
-            });
-            onFinish(finalEvals, inputs);
+            const answers = exercise.items.map((_, i) => answerAt(i));
+            const finalEvals = evaluations.map((ev, idx) => ev ?? evaluate(idx));
+            const first = exercise.items.map((_, i) => firstAnswers.current[i] ?? snapshot(i));
+            onFinish(finalEvals, answers, Object.fromEntries(first.entries()));
         } else {
             setCurrentIndex((prev) => prev + 1);
         }
@@ -156,7 +179,8 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
     // Hotkey listener (Ctrl+Space: Play/Replay, Enter: Check/Next)
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || isChecked)) {
+            if (e.isComposing || e.defaultPrevented) return;
+            if (e.key === 'Enter' && !e.shiftKey && (e.ctrlKey || e.metaKey || e.target === textareaRef.current)) {
                 e.preventDefault();
                 handleNextRef.current();
             } else if ((e.ctrlKey || e.altKey) && e.code === 'Space') {
@@ -183,7 +207,7 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
                 [tokenIndex]: value,
             },
         }));
-        if (isChecked) setIsChecked(false);
+        invalidateAnswer();
     };
 
     const currentEval = evaluations[currentIndex];
@@ -284,7 +308,8 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
                             type="primary"
                             shape="circle"
                             size="large"
-                            icon={isLoadingAudio ? <LoadingOutlined /> : isPlaying ? <SoundOutlined /> : <PlayCircleOutlined />}
+                            aria-label={isLoadingAudio ? 'Đang tải câu nghe' : 'Phát câu nghe'}
+                            aria-busy={isLoadingAudio}
                             onClick={() => currentItem && speak(currentItem.sentence)}
                             disabled={isLoadingAudio}
                             style={{
@@ -294,17 +319,23 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
                                 background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
                                 border: 'none',
                                 boxShadow: '0 8px 24px rgba(79, 70, 229, 0.35)',
-                                display: 'grid',
-                                placeItems: 'center',
+                                padding: 0,
+                                color: '#fff',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
                             }}
-                        />
+                        >
+                            {isLoadingAudio ? <LoadingOutlined style={{ display: 'flex', lineHeight: 1 }} /> :
+                                isPlaying ? <SoundOutlined /> : <PlayCircleOutlined />}
+                        </Button>
                     </motion.div>
                 </div>
 
                 <div style={{ textAlign: 'center', marginBottom: 20 }}>
                     {isLoadingAudio ? (
                         <Text style={{ fontSize: 13, color: '#4f46e5', fontWeight: 600 }}>
-                            Đang tải giọng đọc AI phòng thu ({currentVoice.name})...
+                            Đang tải câu nghe ({currentVoice.name})...
                         </Text>
                     ) : (
                         <Text type="secondary" style={{ fontSize: 13 }}>
@@ -318,12 +349,13 @@ export const DictationRunner: React.FC<DictationRunnerProps> = ({
                     <div style={{ marginBottom: 20 }}>
                         <textarea
                             ref={textareaRef}
+                            maxLength={3000}
                             value={inputs[currentIndex] || ''}
                             onChange={(e) => {
                                 const nextInputs = [...inputs];
                                 nextInputs[currentIndex] = e.target.value;
                                 setInputs(nextInputs);
-                                if (isChecked) setIsChecked(false);
+                                invalidateAnswer();
                             }}
                             placeholder="Nghe và gõ lại chính xác những gì bạn nghe được ở đây..."
                             rows={3}

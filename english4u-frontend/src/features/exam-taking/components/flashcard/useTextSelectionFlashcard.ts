@@ -10,9 +10,10 @@ export interface FloatingButtonState {
 
 interface UseTextSelectionFlashcardProps {
     modalOpen: boolean;
+    selectionScope?: string;
 }
 
-export const useTextSelectionFlashcard = ({ modalOpen }: UseTextSelectionFlashcardProps) => {
+export const useTextSelectionFlashcard = ({ modalOpen, selectionScope }: UseTextSelectionFlashcardProps) => {
     const [floatingBtn, setFloatingBtn] = useState<FloatingButtonState>({
         visible: false,
         x: 0,
@@ -58,12 +59,15 @@ export const useTextSelectionFlashcard = ({ modalOpen }: UseTextSelectionFlashca
             const anchor = selection.anchorNode;
             const anchorEl = anchor instanceof Element ? anchor : anchor?.parentElement;
             if (
-                anchorEl?.closest(
+                !(selectionScope && anchorEl?.closest(selectionScope)) && anchorEl?.closest(
                     'input, textarea, [contenteditable="true"], .ant-modal, .ant-drawer, [data-copilot-drawer-root="true"]',
                 )
             ) {
                 return;
             }
+
+            const scope = selectionScope ? anchorEl?.closest(selectionScope) : null;
+            if (selectionScope && !scope?.contains(selection.focusNode)) return;
 
             try {
                 const range = selection.getRangeAt(0);
@@ -74,7 +78,8 @@ export const useTextSelectionFlashcard = ({ modalOpen }: UseTextSelectionFlashca
 
                 let context = '';
                 const blockEl = anchorEl?.closest('p, div, li, span, td, h1, h2, h3, h4, h5, h6') || anchorEl;
-                const parentText = blockEl?.textContent?.replace(/\s+/g, ' ').trim() || '';
+                const source = scope?.closest('[data-flashcard-context]')?.getAttribute('data-flashcard-context');
+                const parentText = source || blockEl?.textContent?.replace(/\s+/g, ' ').trim() || '';
                 if (parentText) {
                     const sentences = parentText.split(/(?<=[.!?])\s+/);
                     const matched = sentences.find((s) => s.toLowerCase().includes(cleanWord.toLowerCase()));
@@ -127,7 +132,7 @@ export const useTextSelectionFlashcard = ({ modalOpen }: UseTextSelectionFlashca
             document.removeEventListener('mouseup', handleMouseUp);
             window.removeEventListener('scroll', handleScroll);
         };
-    }, [modalOpen]);
+    }, [modalOpen, selectionScope]);
 
     const hideFloatingBtn = () => {
         setFloatingBtn((prev) => (prev.visible ? { ...prev, visible: false } : prev));

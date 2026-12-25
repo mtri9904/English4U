@@ -1,3 +1,5 @@
+import { DictationTokens } from './DictationDiffView';
+import { dictationAccuracy } from '../utils/dictationDiff.utils';
 import React, { useMemo } from 'react';
 import {
     Button,
@@ -35,6 +37,7 @@ export interface DictationSummaryCardProps {
     exercise: DictationExercise;
     evaluations: SentenceEvaluation[];
     userInputs: string[];
+    saving?: boolean;
     onRetry: () => void;
     onNewExercise: () => void;
 }
@@ -43,6 +46,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
     exercise,
     evaluations,
     userInputs,
+    saving,
     onRetry,
     onNewExercise,
 }) => {
@@ -63,9 +67,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
         });
 
         const overallAccuracy =
-            totalTargetWords > 0
-                ? Math.round((totalCorrect / totalTargetWords) * 100)
-                : 0;
+            dictationAccuracy(totalCorrect, totalIncorrect);
 
         return {
             overallAccuracy,
@@ -206,7 +208,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
                                         }}
                                     >
                                         <Statistic
-                                            title={<span style={{ color: '#991b1b', fontWeight: 600 }}>Lỗi chính tả</span>}
+                                            title={<span style={{ color: '#991b1b', fontWeight: 600 }}>Từ sai, thiếu hoặc thừa</span>}
                                             value={stats.totalIncorrect}
                                             prefix={<CloseCircleOutlined style={{ color: '#dc2626' }} />}
                                             valueStyle={{ color: '#b91c1c', fontWeight: 850 }}
@@ -388,66 +390,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
                             {/* Diff token rendering */}
                             <div style={{ fontSize: 16, lineHeight: 1.8, marginBottom: 8 }}>
                                 {ev ? (
-                                    ev.tokens.map((token) => {
-                                        if (token.status === 'correct') {
-                                            return (
-                                                <span
-                                                    key={token.id}
-                                                    style={{ color: '#10b981', fontWeight: 700, marginRight: 6 }}
-                                                >
-                                                    {token.word}
-                                                </span>
-                                            );
-                                        }
-                                        if (token.status === 'blindspot') {
-                                            return (
-                                                <span
-                                                    key={token.id}
-                                                    style={{
-                                                        background: '#fef3c7',
-                                                        color: '#b45309',
-                                                        borderRadius: 4,
-                                                        padding: '1px 5px',
-                                                        fontWeight: 700,
-                                                        marginRight: 6,
-                                                      }}
-                                                >
-                                                    {token.targetWord}
-                                                </span>
-                                            );
-                                        }
-                                        if (token.status === 'missing') {
-                                            return (
-                                                <span
-                                                    key={token.id}
-                                                    style={{
-                                                        background: '#fee2e2',
-                                                        color: '#b91c1c',
-                                                        borderRadius: 4,
-                                                        padding: '1px 5px',
-                                                        fontWeight: 700,
-                                                        marginRight: 6,
-                                                    }}
-                                                >
-                                                    {token.targetWord}
-                                                </span>
-                                            );
-                                        }
-                                        return (
-                                            <span
-                                                key={token.id}
-                                                style={{
-                                                    textDecoration: 'line-through',
-                                                    color: '#ef4444',
-                                                    fontWeight: 600,
-                                                    marginRight: 6,
-                                                }}
-                                            >
-                                                {token.word}
-                                                {token.suggestion && ` (${token.suggestion})`}
-                                            </span>
-                                        );
-                                    })
+                                    <DictationTokens evaluation={ev} sentence={item.sentence} />
                                 ) : (
                                     <Text>{userInputs[idx] || '(Chưa điền)'}</Text>
                                 )}
@@ -455,7 +398,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
 
                             <Text type="secondary" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 4 }}>
                                 <CheckCircleOutlined style={{ color: '#16a34a' }} />
-                                <span>Chuẩn: {item.sentence}</span>
+                                <span>Chuẩn: <span data-dictation-word>{item.sentence}</span></span>
                             </Text>
                             <Text type="secondary" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, color: '#64748b' }}>
                                 <TranslationOutlined />
@@ -471,6 +414,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
                 style={{
                     display: 'flex',
                     justifyContent: 'center',
+                    flexWrap: 'wrap',
                     gap: 16,
                     paddingTop: 12,
                 }}
@@ -478,6 +422,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
                 <Button
                     size="large"
                     icon={<RedoOutlined />}
+                    disabled={saving}
                     onClick={onRetry}
                     style={{
                         borderRadius: 14,
@@ -490,6 +435,7 @@ export const DictationSummaryCard: React.FC<DictationSummaryCardProps> = ({
                 <Button
                     type="primary"
                     size="large"
+                    disabled={saving}
                     onClick={onNewExercise}
                     style={{
                         borderRadius: 14,

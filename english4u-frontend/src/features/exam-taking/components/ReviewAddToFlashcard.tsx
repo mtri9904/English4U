@@ -14,7 +14,7 @@ import { FlashcardQuickAddModal } from './flashcard/FlashcardQuickAddModal';
 const EXAM_DECK_TITLE = 'Từ vựng bài thi';
 const CREATE_EXAM_DECK_KEY = '__CREATE_EXAM_DECK__';
 
-export const ReviewAddToFlashcard: React.FC = () => {
+export const ReviewAddToFlashcard: React.FC<{ selectionScope?: string }> = ({ selectionScope }) => {
     const queryClient = useQueryClient();
     const { data: decks = [], isLoading: isLoadingDecks } = useFlashcardDecksQuery();
 
@@ -36,7 +36,7 @@ export const ReviewAddToFlashcard: React.FC = () => {
     const modalOpenRef = useRef(false);
 
     // Hook for handling text selection floating button
-    const { floatingBtn, setFloatingBtn } = useTextSelectionFlashcard({ modalOpen });
+    const { floatingBtn, setFloatingBtn } = useTextSelectionFlashcard({ modalOpen, selectionScope });
 
     // Find default exam deck if exists
     const examDeck = useMemo(

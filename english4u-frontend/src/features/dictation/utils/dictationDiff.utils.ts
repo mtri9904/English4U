@@ -6,7 +6,7 @@ export const FUNCTION_WORDS = new Set([
 ]);
 
 export function cleanWord(raw: string): string {
-    return raw.trim().toLowerCase().replace(/[^\w']/g, '');
+    return raw.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/[^\p{L}\p{N}']/gu, '').replace(/^'+|'+$/g, '');
 }
 
 export function levenshteinDistance(a: string, b: string): number {
@@ -42,128 +42,86 @@ export function evaluateDictation(
         [...blindSpots, ...Array.from(FUNCTION_WORDS)].map((w) => cleanWord(w))
     );
 
-    const targetWords = targetSentence.trim().split(/\s+/).filter(Boolean);
-    const userWords = userInput.trim().split(/\s+/).filter(Boolean);
+
+    const split = (text: string) => text.split(/\s+/).filter(word => cleanWord(word));
+    const typed = split(userInput);
+    const expected = split(targetSentence);
+    const a = typed.map(cleanWord);
+    const b = expected.map(cleanWord);
+    const m = a.length;
+    const n = b.length;
+
+    // Prefer an exact match, then a likely typo, then a replacement over two gaps.
+    const gap = 10;
+    const replacement = (x: string, y: string) => {
+        if (x === y) return 0;
+        const length = Math.max(x.length, y.length);
+        if (length >= 4 && length <= 40 && Math.abs(x.length - y.length) <= 3 &&
+            levenshteinDistance(x, y) <= Math.ceil(length / 3)) return 6;
+        return 11;
+    };
+
+    // Align suffixes so ties keep the earliest matching occurrence of repeated words.
+    const costs = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m; i >= 0; i--) {
+        for (let j = n; j >= 0; j--) {
+            if (i === m || j === n) {
+                costs[i][j] = (m - i + n - j) * gap;
+                continue;
+            }
+            let best = Math.min(
+                costs[i + 1][j + 1] + replacement(a[i], b[j]),
+                costs[i + 1][j] + gap,
+                costs[i][j + 1] + gap
+            );
+            // Keep a reversed pair together even when one of the words has a typo.
+            if (i + 1 < m && j + 1 < n && (a[i] === b[j + 1] || a[i + 1] === b[j]) &&
+                replacement(a[i], b[j + 1]) + replacement(a[i + 1], b[j]) <= 6) {
+                best = Math.min(best, costs[i + 2][j + 2] + 14);
+            }
+            costs[i][j] = best;
+        }
+    }
 
     const tokens: DiffToken[] = [];
-    let correctCount = 0;
-    let incorrectCount = 0;
-    let blindSpotMissCount = 0;
-
-    // Use Longest Common Subsequence (LCS) to align user input with target
-    const m = userWords.length;
-    const n = targetWords.length;
-    const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
-
-    for (let i = 1; i <= m; i++) {
-        for (let j = 1; j <= n; j++) {
-            if (cleanWord(userWords[i - 1]) === cleanWord(targetWords[j - 1])) {
-                dp[i][j] = dp[i - 1][j - 1] + 1;
-            } else {
-                dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
-            }
+    let extras = 0;
+    let i = 0;
+    let j = 0;
+    while (i < m || j < n) {
+        const id = i + '-' + j;
+        const cost = costs[i][j];
+        if (i < m && j < n && cost === costs[i + 1][j + 1] + replacement(a[i], b[j])) {
+            const status = a[i] === b[j] ? 'correct' : 'incorrect';
+            tokens.push({ id, status, word: typed[i++], targetWord: expected[j++] });
+        } else if (i < m && cost === costs[i + 1][j] + gap) {
+            tokens.push({ id, status: 'extra', word: typed[i++] });
+            extras++;
+        } else if (j < n && cost === costs[i][j + 1] + gap) {
+            const isBlindSpot = blindSpotSet.has(b[j]);
+            tokens.push({ id, status: isBlindSpot ? 'blindspot' : 'missing', isBlindSpot,
+                word: '', targetWord: expected[j++] });
+        } else {
+            tokens.push({ id, status: 'incorrect', word: typed.slice(i, i + 2).join(' '),
+                targetWord: expected.slice(j, j + 2).join(' ') });
+            i += 2;
+            j += 2;
         }
     }
 
-    // Backtrack to build aligned tokens
-    let i = m;
-    let j = n;
-    const aligned: Array<{ user?: string; target?: string }> = [];
-
-    while (i > 0 || j > 0) {
-        if (i > 0 && j > 0 && cleanWord(userWords[i - 1]) === cleanWord(targetWords[j - 1])) {
-            aligned.unshift({ user: userWords[i - 1], target: targetWords[j - 1] });
-            i--;
-            j--;
-        } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-            aligned.unshift({ target: targetWords[j - 1] });
-            j--;
-        } else if (i > 0 && (j === 0 || dp[i][j - 1] < dp[i - 1][j])) {
-            aligned.unshift({ user: userWords[i - 1] });
-            i--;
-        }
-    }
-
-    // Process aligned pairs into classified DiffTokens
-    let tokenIdx = 0;
-    for (let k = 0; k < aligned.length; k++) {
-        const pair = aligned[k];
-        const nextPair = aligned[k + 1];
-
-        // Case 1: Match
-        if (pair.user && pair.target && cleanWord(pair.user) === cleanWord(pair.target)) {
-            tokens.push({
-                id: `token-${tokenIdx++}`,
-                word: pair.user,
-                targetWord: pair.target,
-                status: 'correct',
-            });
-            correctCount++;
-        }
-        // Case 2: User substituted a word (user token next to target token)
-        else if (pair.user && !pair.target && nextPair && !nextPair.user && nextPair.target) {
-            const dist = levenshteinDistance(cleanWord(pair.user), cleanWord(nextPair.target));
-            const isTypo = dist <= 2 || dist <= nextPair.target.length * 0.35;
-
-            tokens.push({
-                id: `token-${tokenIdx++}`,
-                word: pair.user,
-                targetWord: nextPair.target,
-                status: 'incorrect',
-                suggestion: isTypo ? nextPair.target : undefined,
-            });
-            incorrectCount++;
-            k++; // consume nextPair
-        }
-        // Case 3: Missing word from target
-        else if (!pair.user && pair.target) {
-            const cleanT = cleanWord(pair.target);
-            const isBlind = blindSpotSet.has(cleanT);
-
-            if (isBlind) {
-                blindSpotMissCount++;
-                tokens.push({
-                    id: `token-${tokenIdx++}`,
-                    word: `[${pair.target}]`,
-                    targetWord: pair.target,
-                    status: 'blindspot',
-                    isBlindSpot: true,
-                    suggestion: `Bỏ sót điểm mù âm thanh "${pair.target}"`,
-                });
-            } else {
-                tokens.push({
-                    id: `token-${tokenIdx++}`,
-                    word: `[${pair.target}]`,
-                    targetWord: pair.target,
-                    status: 'missing',
-                    suggestion: `Thiếu từ "${pair.target}"`,
-                });
-            }
-        }
-        // Case 4: Extra word typed by user
-        else if (pair.user && !pair.target) {
-            tokens.push({
-                id: `token-${tokenIdx++}`,
-                word: pair.user,
-                status: 'extra',
-                suggestion: 'Từ thừa',
-            });
-            incorrectCount++;
-        }
-    }
-
-    const totalTarget = targetWords.length;
-    const accuracy = totalTarget > 0 ? Math.round((correctCount / totalTarget) * 100) : 0;
-    const isComplete = correctCount === totalTarget && incorrectCount === 0;
-
+    const correctCount = tokens.filter(t => t.status === 'correct').length;
+    const incorrectCount = n + extras - correctCount;
     return {
         tokens,
-        accuracyPercent: Math.max(0, Math.min(100, accuracy)),
-        isComplete,
+        accuracyPercent: dictationAccuracy(correctCount, incorrectCount),
+        isComplete: n > 0 && incorrectCount === 0,
         correctCount,
         incorrectCount,
-        blindSpotMissCount,
-        totalTargetWords: totalTarget,
+        blindSpotMissCount: tokens.filter(t => t.status === 'blindspot').length,
+        totalTargetWords: n,
     };
 }
 
+export function dictationAccuracy(correct: number, incorrect: number) {
+    if (!correct) return 0;
+    return incorrect ? Math.min(99, Math.round(100 * correct / (correct + incorrect))) : 100;
+}
