@@ -1,4 +1,5 @@
 import './admin-layout.css';
+import './notification-inbox.css';
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Layout, Segmented, Tooltip, Button, Dropdown, Avatar, MenuProps, message, Badge, Popover, Spin } from 'antd';
@@ -143,7 +144,7 @@ export const AdminLayout: React.FC = () => {
     const visibleItems = onlyUnread ? notificationItems.filter(item => !item.isRead) : notificationItems;
     const unread = clientNotificationStats?.unread ?? 0;
     const notificationPopoverContent = (
-        <section className="cms-inbox" aria-label="Thông báo gần đây">
+        <section className="notification-inbox" aria-label="Thông báo gần đây">
             <div className="inbox-heading">
                 <h2>Thông báo</h2>
                 {unread > 0 && <span>{unread} chưa đọc</span>}

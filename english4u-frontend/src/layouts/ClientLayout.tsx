@@ -1,7 +1,9 @@
 import { LevelProgress, useLevelUp } from '@/features/gamification/LevelProgress';
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
-import React, { useState, useEffect, useMemo } from 'react';
-import { Layout, Tooltip, Avatar, Dropdown, Badge, Button, theme, Popover, Divider, Empty, Spin } from 'antd';
+import { LoadMore, nextPage } from '@/components/LoadMore';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { Layout, Tooltip, Avatar, Dropdown, Badge, Button, theme, Popover, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import {
     HomeOutlined,
@@ -24,7 +26,8 @@ import {
     CustomerServiceOutlined,
     GlobalOutlined,
     TrophyOutlined,
-    LockOutlined,
+    MailOutlined,
+    ClockCircleOutlined,
     WarningOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -33,7 +36,7 @@ import { isTokenExpired } from '@/apis/axios.instance';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     useClientNotificationStatsQuery,
-    useClientNotificationsQuery,
+    notificationService,
     useMarkAllClientNotificationsReadMutation,
     useUpdateClientNotificationReadMutation,
     useBrowserNotification,
@@ -42,9 +45,9 @@ import { getStreakDisplayMeta } from '@/features/gamification';
 import { useRealtimeSync } from '@/features/realtime/hooks/useRealtimeSync';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import { FeedbackDrawer } from '@/features/feedbacks';
-import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 
 import './client-layout.css';
+import './notification-inbox.css';
 
 const { Content } = Layout;
 
@@ -77,7 +80,7 @@ export const ClientLayout: React.FC = () => {
     const { data: profile } = useUserProfileQuery();
     const queryClient = useQueryClient();
     const { token: { colorBgContainer, borderRadiusLG } } = theme.useToken();
-    const notificationQueryParams = useMemo(() => ({ pageNumber: 1, pageSize: 8 }), []);
+
     const isExamRunner = /^\/app\/sessions\/[^/]+\/(reading|listening|writing)$/i.test(location.pathname);
     useRealtimeSync(hasToken);
 
@@ -87,17 +90,17 @@ export const ClientLayout: React.FC = () => {
     } = useClientNotificationStatsQuery({
         enabled: hasUserId,
     });
-    const {
-        data: clientNotificationsPaged,
-        isLoading: isNotificationsLoading,
-        isFetching: isNotificationsFetching,
-        refetch: refetchNotifications,
-    } = useClientNotificationsQuery(notificationQueryParams, {
+    const inbox = useInfiniteQuery({
+        queryKey: ['client', 'notifications', 'infinite', localStorage.getItem('userId')],
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) => notificationService.getMyNotifications({ pageNumber: pageParam, pageSize: 8 }),
+        getNextPageParam: nextPage,
         enabled: hasUserId && isNotificationOpen,
     });
+    const { isLoading: isNotificationsLoading, isFetching: isNotificationsFetching, refetch: refetchNotifications } = inbox;
     const updateNotificationReadMutation = useUpdateClientNotificationReadMutation();
     const markAllNotificationsReadMutation = useMarkAllClientNotificationsReadMutation();
-    const notificationItems = clientNotificationsPaged?.items ?? [];
+    const notificationItems = Array.from(new Map(inbox.data?.pages.flatMap(p => p.items.map(item => [item.id, item] as const))).values());
     useLevelUp(profile);
     const level = profile?.gamification.nextLevelExperience ? profile.gamification : null;
     const streakCount = profile?.gamification.dailyStreakCount ?? 0;
@@ -165,138 +168,56 @@ export const ClientLayout: React.FC = () => {
         }
     };
 
+    const unread = clientNotificationStats?.unread ?? notificationItems.filter(item => !item.isRead).length;
     const notificationPopoverContent = (
-        <div style={{ width: 360, maxWidth: 'calc(100vw - 56px)', maxHeight: '75dvh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>Thông báo</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Button
-                        type="text"
-                        size="small"
-                        aria-label="Tải lại thông báo"
-                        icon={<ReloadOutlined spin={isNotificationsFetching} />}
-                        onClick={() => refetchNotifications()}
-                    />
-                    <Button
-                        type="text"
-                        size="small"
-                        icon={<CheckCircleOutlined />}
-                        loading={markAllNotificationsReadMutation.isPending}
-                        onClick={handleMarkAllRead}
-                    >
-                        Đọc tất cả
-                    </Button>
-                </div>
+        <section className="notification-inbox" aria-label="Thông báo của bạn">
+            <div className="inbox-heading">
+                <h2>Thông báo</h2>
+                {unread > 0 && <span>{unread} chưa đọc</span>}
+                <Button type="text" aria-label="Tải lại thông báo" icon={<ReloadOutlined spin={inbox.isRefetching} />}
+                    disabled={isNotificationsFetching} onClick={() => refetchNotifications()} />
             </div>
-
-            {browserPermission === 'default' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        padding: '8px 10px',
-                        background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
-                        borderRadius: 8,
-                        border: '1px solid #bfdbfe',
-                        marginTop: 8,
-                        marginBottom: 4,
-                    }}
-                >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#1e40af' }}>
-                        <BellOutlined />
-                        <span style={{ fontWeight: 600 }}>Bật thông báo trên máy tính</span>
+            <div className="inbox-filter">
+                <small>{inbox.data ? `${inbox.data.pages[0].totalCount} thông báo` : ''}</small>
+                <Button type="link" size="small" icon={<CheckCircleOutlined />}
+                    loading={markAllNotificationsReadMutation.isPending} disabled={!unread} onClick={handleMarkAllRead}>
+                    Đánh dấu đã đọc tất cả
+                </Button>
+            </div>
+            <div className="inbox-items">
+                {isNotificationsLoading || isNotificationStatsLoading ? <div className="inbox-state"><Spin /></div>
+                    : inbox.isError && !inbox.data ? <div className="inbox-state" role="alert">
+                        Không tải được thông báo.
+                        <Button onClick={() => refetchNotifications()}>Thử lại</Button>
                     </div>
-                    <Button
-                        type="primary"
-                        size="small"
-                        onClick={handleRequestBrowserPermission}
-                        style={{ fontSize: '0.75rem', height: 26, borderRadius: 6, background: '#2563eb' }}
-                    >
-                        Bật ngay
-                    </Button>
-                </div>
-            )}
-
-            {browserPermission === 'granted' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '4px 6px',
-                        fontSize: '0.72rem',
-                        color: '#059669',
-                        marginTop: 4,
-                        marginBottom: 2,
-                    }}
-                >
-                    <CheckCircleOutlined style={{ color: '#059669' }} />
-                    <span>Đã bật thông báo trên trình duyệt</span>
-                </div>
-            )}
-
-            {browserPermission === 'denied' && (
-                <div
-                    style={{
-                        padding: '6px 10px',
-                        fontSize: '0.72rem',
-                        color: '#b45309',
-                        background: '#fffbeb',
-                        borderRadius: 6,
-                        border: '1px solid #fef3c7',
-                        marginTop: 4,
-                        marginBottom: 4,
-                        lineHeight: 1.35,
-                    }}
-                >
-                    <WarningOutlined style={{ color: '#f59e0b', marginRight: 4 }} />
-                    Thông báo trên trình duyệt đang bị chặn. Bấm vào icon ổ khóa <LockOutlined /> trên thanh địa chỉ để cho phép lại.
-                </div>
-            )}
-
-            <Divider style={{ margin: '10px 0' }} />
-
-            {isNotificationsLoading || isNotificationStatsLoading ? (
-                <div style={{ display: 'grid', placeItems: 'center', minHeight: 120 }}>
-                    <Spin size="small" />
-                </div>
-            ) : notificationItems.length === 0 ? (
-                <Empty description="Chưa có thông báo" image={APP_EMPTY_IMAGE} imageStyle={{ height: 64 }} />
-            ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
-                    {notificationItems.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleUpdateNotificationRead(item.id, true)}
-                            style={{
-                                border: '1px solid #e2e8f0',
-                                borderLeft: `3px solid ${item.isRead ? '#94a3b8' : '#2563eb'}`,
-                                background: item.isRead ? '#ffffff' : '#f8fbff',
-                                borderRadius: 10,
-                                padding: '10px 10px 8px',
-                                textAlign: 'left',
-                                cursor: 'pointer',
-                                width: '100%',
-                            }}
-                        >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                                <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.85rem' }}>{item.title}</div>
-                                {!item.isRead && <Badge color="#2563eb" />}
-                            </div>
-                            <div style={{ color: '#475569', fontSize: '0.78rem', marginTop: 4, lineHeight: 1.35 }}>
-                                {item.message || 'Không có nội dung chi tiết.'}
-                            </div>
-                            <div style={{ marginTop: 6, color: '#94a3b8', fontSize: '0.72rem' }}>
-                                {formatDateTimeToMinute(item.createdAt) || 'N/A'}
-                            </div>
+                    : !notificationItems.length ? <div className="inbox-state"><MailOutlined />Chưa có thông báo</div>
+                    : notificationItems.map(item => (
+                        <button key={item.id} type="button" data-unread={!item.isRead}
+                            onClick={() => { if (!item.isRead) void handleUpdateNotificationRead(item.id, true); }}>
+                            <span className="inbox-icon">{item.isRead ? <CheckCircleOutlined /> : <MailOutlined />}</span>
+                            <span className="min-w-0 flex-1">
+                                <span className={item.isRead ? 'font-medium' : 'font-bold text-blue-950'}>{item.title}</span>
+                                {item.message && <span className="mt-1 block whitespace-pre-wrap text-[13px] leading-5 text-slate-600">{item.message}</span>}
+                                <small><ClockCircleOutlined className="mr-1" />{formatDateTimeToMinute(item.createdAt)}</small>
+                            </span>
+                            {!item.isRead && <span className="mt-2 size-2 shrink-0 rounded-full bg-blue-600">
+                                <span className="sr-only">Chưa đọc</span>
+                            </span>}
                         </button>
                     ))}
-                </div>
-            )}
-        </div>
+                <LoadMore query={inbox} auto={isNotificationOpen} />
+            </div>
+            {browserPermission === 'default' && <div className="inbox-permission">
+                <span><BellOutlined className="mr-1" /> Nhận thông báo trên trình duyệt</span>
+                <Button type="primary" size="small" onClick={handleRequestBrowserPermission}>Bật ngay</Button>
+            </div>}
+            {browserPermission === 'granted' && <div className="inbox-permission">
+                <span><CheckCircleOutlined className="mr-1 text-emerald-700" /> Đã bật thông báo trên trình duyệt</span>
+            </div>}
+            {browserPermission === 'denied' && <div className="inbox-permission">
+                <span><WarningOutlined className="mr-1 text-amber-700" /> Trình duyệt đang chặn thông báo. Bạn có thể bật lại trong phần quyền của trang web.</span>
+            </div>}
+        </section>
     );
 
     const userMenuItems: MenuProps['items'] = [
@@ -384,8 +305,11 @@ export const ClientLayout: React.FC = () => {
                         <BugOutlined /><span>Báo lỗi</span>
                     </button>
                     <Popover trigger="click" placement={isMobile ? 'bottom' : 'bottomRight'} open={isNotificationOpen}
+                        arrow={false} styles={{ body: { padding: 0, borderRadius: 16, overflow: 'hidden' } }}
                         onOpenChange={setIsNotificationOpen} content={notificationPopoverContent}>
-                        <button type="button" aria-label={`Thông báo, ${clientNotificationStats?.unread ?? 0} chưa đọc`}>
+                        <button type="button" aria-expanded={isNotificationOpen}
+                            className="!rounded-xl border border-slate-200 bg-slate-50 aria-expanded:!border-blue-300 aria-expanded:!bg-blue-50"
+                            aria-label={`Thông báo, ${clientNotificationStats?.unread ?? 0} chưa đọc`}>
                             <Badge count={clientNotificationStats?.unread ?? 0} size="small"
                                 className={isBellRinging ? 'bell-badge-pulse' : ''}>
                                 <BellOutlined className={isBellRinging ? 'bell-ringing-active' : ''} />

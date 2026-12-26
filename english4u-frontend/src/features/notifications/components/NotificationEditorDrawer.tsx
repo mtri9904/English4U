@@ -16,6 +16,8 @@ interface NotificationEditorDrawerProps {
     form: FormInstance<NotificationFormValues>;
     userOptions: Array<{ label: React.ReactNode; value: string; searchValue: string }>;
     isUsersLoading: boolean;
+    onLoadUsers: () => void;
+    usersFooter: React.ReactNode;
     selectedUsers: UserOverviewDto[];
     onSearchUsers: (term: string) => void;
     onUsersChange: (values: string[]) => void;
@@ -30,7 +32,7 @@ export const NotificationEditorDrawer: React.FC<NotificationEditorDrawerProps> =
     isSaving,
     form,
     userOptions,
-    isUsersLoading,
+    isUsersLoading, onLoadUsers, usersFooter,
     selectedUsers,
     onSearchUsers,
     onUsersChange,
@@ -63,7 +65,12 @@ export const NotificationEditorDrawer: React.FC<NotificationEditorDrawerProps> =
                             <Form.Item name="targetUserIds" label="Người nhận"
                                 rules={[{ required: true, message: 'Vui lòng chọn ít nhất một người dùng.' }]}>
                                 <Select mode="multiple" size="large" placeholder="Tìm theo tên hoặc email"
-                                    filterOption={(input, option) => (option?.searchValue ?? '').toLowerCase().includes(input.toLowerCase())}
+                                    filterOption={false} onSelect={() => onSearchUsers('')}
+                                    onPopupScroll={event => {
+                                        const el = event.currentTarget;
+                                        if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) onLoadUsers();
+                                    }}
+                                    popupRender={menu => <div onMouseDown={e => e.preventDefault()}>{menu}{usersFooter}</div>}
                                     onSearch={onSearchUsers} onChange={onUsersChange} options={userOptions}
                                     maxTagCount={0} maxTagPlaceholder={values => values.length + ' người đã chọn'}
                                     loading={isUsersLoading} notFoundContent={isUsersLoading ? 'Đang tìm…' : 'Không tìm thấy người dùng'} />

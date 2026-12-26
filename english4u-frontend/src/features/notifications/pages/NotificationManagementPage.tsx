@@ -16,7 +16,10 @@ import {
     useUpdateNotificationMutation,
     type NotificationListItemDto,
 } from '@/features/notifications';
-import { useAdminUsersQuery, type UserOverviewDto } from '@/features/students';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { nextPage, LoadMore } from '@/components/LoadMore';
+import { studentService } from '@/features/students/services/student.service';
+import { type UserOverviewDto } from '@/features/students';
 import {
     DEFAULT_FORM,
     type RoleFilter,
@@ -67,17 +70,19 @@ export const NotificationManagementPage = () => {
     const [form] = Form.useForm<NotificationFormValues>();
 
     const [userSearchTerm, setUserSearchTerm] = useState('');
-    const { data: usersPaged, isLoading: isUsersLoading } = useAdminUsersQuery(
-        {
-            pageNumber: 1,
-            pageSize: 50,
-            searchTerm: userSearchTerm.trim() || undefined,
-            isActive: true,
-        },
-        {
-            enabled: editorOpen && editorMode === 'create',
-        },
-    );
+    const search = userSearchTerm.trim();
+    const recipients = useInfiniteQuery({
+        queryKey: ['admin', 'users', 'recipients', search],
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) => studentService.getAdminUsers({
+            pageNumber: pageParam, pageSize: 50, searchTerm: search || undefined, isActive: true,
+        }),
+        getNextPageParam: nextPage,
+        enabled: editorOpen && editorMode === 'create',
+    });
+    const users = useMemo(() => Array.from(new Map(recipients.data?.pages.flatMap(
+        page => page.items.map(user => [user.id, user] as const)
+    )).values()), [recipients.data]);
 
     const [selectedUsers, setSelectedUsers] = useState<UserOverviewDto[]>([]);
 
@@ -85,7 +90,7 @@ export const NotificationManagementPage = () => {
         const newSelected = [...selectedUsers];
         values.forEach((val) => {
             if (!newSelected.some((u) => u.id === val)) {
-                const userObj = usersPaged?.items.find((u) => u.id === val);
+                const userObj = users.find((u) => u.id === val);
                 if (userObj) {
                     newSelected.push(userObj);
                 }
@@ -97,7 +102,7 @@ export const NotificationManagementPage = () => {
     };
 
     const userOptions = useMemo(() => {
-        return (usersPaged?.items ?? []).map((u) => ({
+        return users.map((u) => ({
             label: (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 0' }}>
                     <Avatar src={u.avatarUrl || undefined} size="small" style={{ backgroundColor: '#0ea5e9', flexShrink: 0 }}>
@@ -116,7 +121,7 @@ export const NotificationManagementPage = () => {
             value: u.id,
             searchValue: `${u.displayName || ''} ${u.email || ''} ${u.roleName || ''}`,
         }));
-    }, [usersPaged]);
+    }, [users]);
 
     const queryParams = useMemo(
         () => ({
@@ -153,6 +158,7 @@ export const NotificationManagementPage = () => {
     const isSaving = broadcastMutation.isPending || updateMutation.isPending;
 
     const openCreate = () => {
+        setUserSearchTerm('');
         setEditorMode('create');
         setEditing(null);
         setSelectedUsers([]);
@@ -327,7 +333,14 @@ export const NotificationManagementPage = () => {
                 isSaving={isSaving}
                 form={form}
                 userOptions={userOptions}
-                isUsersLoading={isUsersLoading}
+                isUsersLoading={recipients.isFetching}
+                onLoadUsers={() => {
+                    if (recipients.hasNextPage && !recipients.isFetching && !recipients.isFetchNextPageError)
+                        void recipients.fetchNextPage({ cancelRefetch: false });
+                }}
+                usersFooter={recipients.isError && !recipients.data
+                    ? <Button block onClick={() => recipients.refetch()}>Thử tải lại</Button>
+                    : <LoadMore query={recipients} auto={false} />}
                 selectedUsers={selectedUsers}
                 onSearchUsers={setUserSearchTerm}
                 onUsersChange={handleUsersChange}

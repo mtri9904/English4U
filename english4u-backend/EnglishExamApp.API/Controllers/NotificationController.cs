@@ -42,7 +42,7 @@ public class NotificationController(
 
             var totalCount = await query.CountAsync(CancellationToken.None);
             var items = await query
-                .OrderByDescending(n => n.CreatedAt)
+                .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .Select(n => new NotificationListItemDto(

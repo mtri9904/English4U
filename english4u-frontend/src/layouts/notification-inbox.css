@@ -1,0 +1,33 @@
+.notification-inbox {
+    width: min(400px, calc(100vw - 40px));
+    max-height: min(600px, calc(100dvh - 92px));
+    display: flex; flex-direction: column; color: #101f3d; background: white;
+}
+.inbox-heading, .inbox-footer, .inbox-permission { display: flex; align-items: center; gap: 10px; padding: 14px 18px; }
+.inbox-heading { border-bottom: 1px solid #e4ebf5; }
+.inbox-heading h2 { margin: 0; font-weight: 740; font-size: 18px; }
+.inbox-heading > span { background: #eaf2ff; color: #164fb8; font-weight: 600; font-size: 12px; border-radius: 16px; padding: 3px 9px; }
+.inbox-heading button { margin-left: auto; }
+.inbox-filter { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 16px; flex-wrap: wrap; }
+.inbox-filter small { color: #536680; font-size: 12px; }
+.inbox-items { overflow-y: auto; overscroll-behavior: contain; min-height: 70px; }
+.inbox-items button[data-unread] {
+    width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 15px 18px;
+    text-align: left; cursor: pointer; border-bottom: 1px solid #ebeff6; overflow-wrap: anywhere;
+}
+.inbox-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #f1f4f8; color: #546985; flex: none; font-size: 17px; }
+.inbox-items button[data-unread=true] { background: #f2f7ff; }
+.inbox-items button[data-unread=true] .inbox-icon { background: #dfeaff; color: #1756c9; }
+.inbox-items button[data-unread]:hover { background: #eaf2ff; }
+.inbox-items button[data-unread]:focus-visible { outline: 2px solid #1756c9; outline-offset: -3px; }
+.inbox-copy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #425674; font-size: 13px; }
+.inbox-items small { display: block; margin-top: 4px; font-size: 12px; color: #566981; }
+.inbox-state { min-height: 126px; display: grid; justify-items: center; align-content: center; gap: 8px; color: #546985; }
+.inbox-state > .anticon { font-size: 24px; color: #1756c9; }
+.inbox-permission { justify-content: space-between; padding-block: 10px; background: #f7f9fc; font-size: 12px; color: #495e7a; }
+.inbox-footer { justify-content: space-between; flex-wrap: wrap; border-top: 1px solid #e4ebf5; padding: 10px 16px 10px 6px; }
+.inbox-footer a { color: #1756c9; font-weight: 600; }
+@media (max-height: 460px) {
+    .notification-inbox { overflow-y: auto; }
+    .inbox-items { flex: none; }
+}
