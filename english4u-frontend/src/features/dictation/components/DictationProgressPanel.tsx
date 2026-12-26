@@ -2,7 +2,8 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { useState } from 'react';
 import { Alert, Button, Flex, Progress, Skeleton, Tabs, Segmented } from 'antd';
 import { AudioOutlined, AimOutlined, CalendarOutlined, EditOutlined, FlagOutlined, ReadOutlined, StarFilled, TrophyFilled, SafetyCertificateFilled, InfoCircleOutlined, ArrowRightOutlined, BookOutlined, HistoryOutlined, TrophyOutlined, CheckCircleFilled, ThunderboltOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
+import { LoadMore, nextPage } from '@/components/LoadMore';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { AppDrawer } from '@/components/AppDrawer';
 import { useWeeklyQuestsQuery, useClaimQuestRewardMutation } from '@/features/leaderboard/hooks/useLeaderboardQueries';
 import { dictationService } from '../services/dictation.service';
@@ -53,18 +54,32 @@ function Goals({ goals, weekly = false, badges = false }: { goals: Goal[]; weekl
 export function DictationProgressPanel({ onPractice }: { onPractice: (words: string[]) => void }) {
     const [range, setRange] = useState(7);
     const [tab, setTab] = useState('');
+    const key = ['dictation-progress', localStorage.getItem('userId')];
     const query = useQuery({
-        queryKey: ['dictation-progress', localStorage.getItem('userId')],
+        queryKey: key,
         queryFn: dictationService.progress, retry: 1, gcTime: 0,
+    });
+    const historyQuery = useInfiniteQuery({
+        queryKey: [...key, 'history'],
+        initialPageParam: 1, getNextPageParam: nextPage, enabled: tab === 'history', staleTime: 60000,
+        queryFn: ({ pageParam }) => dictationService.history(pageParam),
+    });
+    const mistakesQuery = useInfiniteQuery({
+        queryKey: [...key, 'mistakes'],
+        initialPageParam: 1, getNextPageParam: nextPage, enabled: tab === 'mistakes', staleTime: 60000,
+        queryFn: ({ pageParam }) => dictationService.mistakes(pageParam),
     });
     if (!query.data) return query.isError
         ? <Alert type="warning" message="Chưa tải được tiến độ. Bạn vẫn có thể luyện tập."
             action={<Button onClick={() => query.refetch()}>Thử lại</Button>} />
         : <Skeleton active paragraph={{ rows: 1 }} title={false} />;
-    const { progress, history, mistakes } = query.data;
+    const { progress } = query.data;
+    const history = historyQuery.data?.pages.flatMap(p => p.items) ?? [];
+    const mistakes = mistakesQuery.data?.pages.flatMap(p => p.items) ?? [];
+    const activeList = tab === 'history' ? historyQuery : tab === 'mistakes' ? mistakesQuery : null;
     const practice = mistakes.filter(m => m.last !== m.word && /^[a-z][a-z'-]{0,38}$/i.test(m.word)).slice(0, 5);
     const recent = history.slice(0, range).reverse().map((entry, index) => ({ ...entry, order: index + 1 }));
-    const corrected = mistakes.filter(m => m.word === m.last).length;
+    const summary = mistakesQuery.data?.pages[0];
     const emptyView = (words = false) => (
         <div className="mx-auto flex max-w-sm flex-col items-center py-8 text-center">
             <img alt="" className="mb-6 w-52 rounded-2xl bg-blue-50" src={words ? '/images/review-notes.svg' : '/images/study-desk.svg'} />
@@ -124,17 +139,17 @@ export function DictationProgressPanel({ onPractice }: { onPractice: (words: str
                 </ResponsiveContainer>
             </div>
             <h3 className="text-lg font-bold">Bài đã luyện</h3>
-            {history.map(h => <div key={h.at} className="flex items-center gap-3 border-b border-slate-100 py-4">
+            {history.map(h => <div key={h.id} className="flex items-center gap-3 border-b border-slate-100 py-4">
                 <Progress type="circle" size={54} percent={h.accuracy} format={n => n + '%'} strokeColor={h.accuracy >= 90 ? '#047857' : '#2563eb'} />
                 <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <strong>{h.title}</strong>
                     <div className="mt-1 text-xs text-slate-600">{new Date(h.at).toLocaleString('vi-VN', {dateStyle:'short', timeStyle:'short'})}</div>
                 </div>
                 <strong className="text-blue-700">+{h.xp} XP</strong>
-            </div>)}</> : emptyView() },
+            </div>)}<LoadMore query={historyQuery} /></> : emptyView() },
         { key: 'mistakes', icon: <BookOutlined />, label: 'Từ hay sai', children: mistakes.length ? <>
-            <h3 className="text-lg font-bold">{corrected}/{mistakes.length} từ đã viết đúng ở lần gần nhất</h3>
-            <p className="mb-4 mt-1 text-slate-600">Tổng hợp từ 50 bài gần nhất. Bôi đen từ đúng để thêm vào Flashcard.</p>
+            <h3 className="text-lg font-bold">{summary?.corrected}/{summary?.totalCount} từ đã viết đúng ở lần gần nhất</h3>
+            <p className="mb-4 mt-1 text-slate-600">Tổng hợp từ tất cả bài đã luyện. Bôi đen từ đúng để thêm vào Flashcard.</p>
             {practice.length > 0 && <Button type="primary" onClick={() => {
                 setTab('');
                 onPractice(practice.map(m => m.word));
@@ -146,14 +161,14 @@ export function DictationProgressPanel({ onPractice }: { onPractice: (words: str
                     <div>{m.example ? <>Đã viết <del>{m.example}</del></> : 'Đã bỏ sót'} · {m.misses} lần sai</div>
                 </div>
                 {m.last === m.word && <span style={{ color: '#047857' }}>Đã đúng lần gần nhất</span>}
-            </Flex>)}</> : emptyView(true) },
+            </Flex>)}<LoadMore query={mistakesQuery} /></> : emptyView(true) },
         { key: 'badges', icon: <TrophyOutlined />, label: 'Huy hiệu', children: <>
             <GroupTitle title="Bộ sưu tập" goals={progress.badges} />
             <Goals badges goals={progress.badges} />
         </> },
     ];
     return <>
-        <Flex align="center" justify="space-between" wrap gap={6} wrap style={{ marginBottom: 16 }}>
+        <Flex align="center" justify="space-between" wrap gap={6} style={{ marginBottom: 16 }}>
             <Flex align="center" wrap gap={14}>
                 <strong style={{ color: '#1756c9' }}>{progress.xp} XP luyện tập</strong>
                 <span>{progress.count} câu đã luyện</span>
@@ -176,7 +191,9 @@ export function DictationProgressPanel({ onPractice }: { onPractice: (words: str
                     <p className="mt-1 text-sm text-slate-600">Tổng cộng {progress.count} câu · {progress.xp} XP</p>
                 </div>
             </div>
-            {tabs.find(t => t.key === tab)?.children}
+            {activeList && !activeList.data
+                ? activeList.isError ? <Button onClick={() => activeList.refetch()}>Thử tải lại</Button> : <Skeleton active />
+                : tabs.find(t => t.key === tab)?.children}
         </AppDrawer>
     </>;
 }

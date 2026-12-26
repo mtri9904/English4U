@@ -1,3 +1,4 @@
+import { nextPage } from '@/components/LoadMore';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedbackService } from '../services/feedback.service';
 import type {
@@ -21,9 +22,7 @@ export const useFeedbackListQuery = (scope: 'recent' | 'my', enabled: boolean, p
         queryKey: [...(mine ? FEEDBACK_QUERY_KEYS.MY : FEEDBACK_QUERY_KEYS.RECENT), pageSize],
         initialPageParam: 1,
         queryFn: ({ pageParam }) => getPage(pageParam, pageSize),
-        getNextPageParam: last => last.pageNumber * last.pageSize < last.totalCount
-            ? last.pageNumber + 1
-            : undefined,
+        getNextPageParam: nextPage,
         enabled,
         staleTime: 10_000,
     });

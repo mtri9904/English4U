@@ -30,10 +30,11 @@ public class LeaderboardController(
     public async Task<IActionResult> GetOverview(
         [FromQuery] string category = "diligence",
         [FromQuery] string period = "week",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int pageNumber = 1, int pageSize = 10)
     {
         var userId = GetCurrentUserId();
-        var result = await leaderboardService.GetLeaderboardOverviewAsync(userId, category, period, cancellationToken);
+        var result = await leaderboardService.GetLeaderboardOverviewAsync(userId, category, period, cancellationToken, pageNumber, pageSize);
         return Ok(result);
     }
 

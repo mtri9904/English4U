@@ -71,7 +71,7 @@ export type FirstAnswers = Record<number, { words: string[]; voice: string }>;
 export type Goal = { id: string; title: string; target: number; current: number; unit: string; reward: number; completed: boolean };
 export interface DictationReport {
     progress: { dailyGoals: Goal[]; weeklyGoals: Goal[]; badges: Goal[]; todayXp: number; xp: number; count: number };
-    history: { at: string; title: string; accuracy: number; xp: number }[];
+    history: { id: string; at: string; title: string; accuracy: number; xp: number }[];
     mistakes: { word: string; misses: number; last: string; example: string }[];
 }
 export type Receipt = { empty?: boolean; alreadySaved?: boolean; accuracy: number; xp: number; earned?: Goal[]; practiceXp?: number; bonusXp?: number };

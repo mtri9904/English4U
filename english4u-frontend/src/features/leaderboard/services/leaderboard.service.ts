@@ -14,10 +14,10 @@ export const leaderboardService = {
     async getOverview(
         category: LeaderboardCategory = 'diligence',
         period: LeaderboardPeriod = 'week',
-        signal?: AbortSignal
+        signal?: AbortSignal, pageNumber = 1, pageSize = 10
     ): Promise<LeaderboardOverview> {
         const response = await axiosInstance.get<LeaderboardOverview>(ApiRouters.LEADERBOARD.BASE, {
-            params: { category, period },
+            params: { category, period, pageNumber, pageSize },
             signal,
         });
         return response.data;

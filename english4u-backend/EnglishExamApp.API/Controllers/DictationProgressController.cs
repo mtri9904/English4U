@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using EnglishExamApp.API.Authentication;
 using EnglishExamApp.Application.DTOs.Dictation;
 using EnglishExamApp.Application.Services;
@@ -13,29 +14,83 @@ namespace EnglishExamApp.API.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/practice/dictation")]
-public class DictationProgressController(ApplicationDbContext db, ICurrentUserService user) : ControllerBase
+public class DictationProgressController(ApplicationDbContext db, ICurrentUserService user, IMemoryCache cache) : ControllerBase
 {
     [HttpGet("progress")]
     public async Task<IActionResult> Progress(CancellationToken ct)
     {
         if (!user.TryGetUserId(out var uid)) return Unauthorized();
         var progress = new DictationProgress(await DictationProgress.Load(db, uid, ct), DateTime.UtcNow);
-        var recent = await DictationProgress.Finished(db, uid).OrderByDescending(a => a.FinishedAt)
-            .Take(50).Select(a => new { a.FinishedAt, a.Results, a.PracticeXp, a.BonusXp }).ToListAsync(ct);
-        var history = recent.Select(a => new {
-            at = DateTime.SpecifyKind(a.FinishedAt!.Value, DateTimeKind.Utc),
-            result = JsonSerializer.Deserialize<PracticeResult>(a.Results)!,
-            xp = a.PracticeXp + a.BonusXp
-        }).ToList();
-        var mistakes = history.SelectMany(h => h.result.Lines).SelectMany(l => l.Words)
-            .Where(w => w.Target.Length > 0).GroupBy(w => w.Target)
-            .Select(g => new { word = g.Key, misses = g.Count(w => w.Typed != w.Target),
-                last = g.First().Typed, example = g.FirstOrDefault(w => w.Typed != w.Target)?.Typed })
-            .Where(g => g.misses > 0).OrderByDescending(g => g.misses).Take(100);
-        return Ok(new {
-            progress, mistakes,
-            history = history.Select(h => new { h.at, h.result.Title, h.result.Accuracy, h.xp })
+        return Ok(new { progress });
+    }
+
+    [HttpGet("history")]
+    public async Task<IActionResult> History(CancellationToken ct, int pageNumber = 1, int pageSize = 30)
+    {
+        if (!user.TryGetUserId(out var uid)) return Unauthorized();
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageNumber = Math.Max(1, pageNumber);
+        var query = DictationProgress.Finished(db, uid);
+        var totalCount = await query.CountAsync(ct);
+        var offset = (int)Math.Min(totalCount, (pageNumber - 1L) * pageSize);
+        var rows = await query.OrderByDescending(a => a.FinishedAt).ThenByDescending(a => a.Id)
+            .Skip(offset).Take(pageSize)
+            .Select(a => new { a.Id, a.FinishedAt, a.Results, a.PracticeXp, a.BonusXp }).ToListAsync(ct);
+        var items = rows.Select(a => {
+            var result = JsonSerializer.Deserialize<PracticeResult>(a.Results)!;
+            return new {
+                a.Id, at = DateTime.SpecifyKind(a.FinishedAt!.Value, DateTimeKind.Utc),
+                result.Title, result.Accuracy, xp = a.PracticeXp + a.BonusXp
+            };
         });
+        return Ok(new { items, totalCount, pageNumber, pageSize });
+    }
+
+    [HttpGet("mistakes")]
+    public async Task<IActionResult> Mistakes(CancellationToken ct, int pageNumber = 1, int pageSize = 20)
+    {
+        if (!user.TryGetUserId(out var uid)) return Unauthorized();
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        pageNumber = Math.Max(1, pageNumber);
+        // Finished attempts are immutable. A new completion changes the cache key.
+        var count = await DictationProgress.Finished(db, uid).CountAsync(ct);
+        var summary = await cache.GetOrCreateAsync(("dictation-mistakes", uid, count), entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2);
+            return SummarizeMistakes(uid, ct);
+        });
+        var totalCount = summary.Items.Count;
+        var offset = (int)Math.Min(totalCount, (pageNumber - 1L) * pageSize);
+        return Ok(new { items = summary.Items.Skip(offset).Take(pageSize), totalCount, summary.Corrected, pageNumber, pageSize });
+    }
+
+    private record Mistake(string Word, int Misses, string Last, string? Example);
+
+    private async Task<(List<Mistake> Items, int Corrected)> SummarizeMistakes(Guid uid, CancellationToken ct)
+    {
+        var words = new Dictionary<string, (int Misses, string Last, string? Example)>();
+        var results = DictationProgress.Finished(db, uid)
+            .OrderByDescending(a => a.FinishedAt).ThenByDescending(a => a.Id)
+            .Select(a => a.Results).AsAsyncEnumerable();
+        await foreach (var json in results.WithCancellation(ct))
+        {
+            var result = JsonSerializer.Deserialize<PracticeResult>(json)!;
+            foreach (var w in result.Lines.SelectMany(l => l.Words))
+            {
+                if (string.IsNullOrEmpty(w.Target)) continue;
+                if (!words.TryGetValue(w.Target, out var stat)) stat = (0, w.Typed, null);
+                if (w.Typed != w.Target)
+                {
+                    stat.Misses++;
+                    stat.Example ??= w.Typed;
+                }
+                words[w.Target] = stat;
+            }
+        }
+        var missed = words.Where(w => w.Value.Misses > 0)
+            .OrderByDescending(w => w.Value.Misses).ThenBy(w => w.Key, StringComparer.Ordinal)
+            .Select(w => new Mistake(w.Key, w.Value.Misses, w.Value.Last, w.Value.Example)).ToList();
+        return (missed, missed.Count(w => w.Word == w.Last));
     }
 
     public record SaveRequest(Dictionary<int, DictationAnswer> Answers, bool Finish);

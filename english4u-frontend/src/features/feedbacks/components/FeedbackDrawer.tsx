@@ -1,4 +1,5 @@
 import { AppDrawer } from '@/components/AppDrawer';
+import { LoadMore } from '@/components/LoadMore';
 import React, { useState, useRef } from 'react';
 import { Button, Flex, Input, Spin, message } from 'antd';
 import {
@@ -67,18 +68,6 @@ export const FeedbackDrawer: React.FC<FeedbackDrawerProps> = ({
         const rows = list.data?.pages.flatMap(page => page.items) ?? [];
         return [...new Map(rows.map(row => [row.id, row])).values()];
     }, [list.data]);
-    const nextPage = React.useRef<HTMLButtonElement>(null);
-    const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = list;
-    React.useEffect(() => {
-        const button = nextPage.current;
-        if (!open || !button || !hasNextPage || isFetching || isFetchNextPageError ||
-            typeof IntersectionObserver === 'undefined') return;
-        const observer = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
-        });
-        observer.observe(button);
-        return () => observer.disconnect();
-    }, [open, activeTab, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
     const busy = isUploading || createMutation.isPending;
     const formId = React.useId();
@@ -312,12 +301,7 @@ export const FeedbackDrawer: React.FC<FeedbackDrawerProps> = ({
                         <small>{list.data?.pages[0]?.totalCount} phản hồi</small>
                     </Flex>
                     {items.map(renderFeedbackItem)}
-                    {hasNextPage && (
-                        <Button ref={nextPage} loading={list.isFetchingNextPage}
-                            onClick={() => void fetchNextPage({ cancelRefetch: false })}>
-                            {isFetchNextPageError ? 'Tải thêm thất bại. Thử lại' : 'Tải thêm phản hồi'}
-                        </Button>
-                    )}
+                    <LoadMore key={activeTab} query={list} auto={open} label="Tải thêm phản hồi" />
                 </Flex>
             ) : (
                 <Flex vertical align="center" justify="center" gap="middle" className="min-h-48 text-slate-600">

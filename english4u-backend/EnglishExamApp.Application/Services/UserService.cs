@@ -51,7 +51,7 @@ public class UserService(IApplicationDbContext context) : IUserService
         }
 
         // Default sorting
-        query = request.SortBy switch
+        var ordered = request.SortBy switch
         {
             "Email" => request.SortDescending ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
             "DisplayName" => request.SortDescending ? query.OrderByDescending(u => u.DisplayName) : query.OrderBy(u => u.DisplayName),
@@ -62,7 +62,7 @@ public class UserService(IApplicationDbContext context) : IUserService
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var pagedUsers = await query
+        var pagedUsers = await ordered.ThenBy(u => u.Id)
             .Skip((request.PageNumber - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);

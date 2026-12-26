@@ -16,11 +16,11 @@ export const LEADERBOARD_QUERY_KEYS = {
 
 export const useLeaderboardOverviewQuery = (
     category: LeaderboardCategory = 'diligence',
-    period: LeaderboardPeriod = 'week'
+    period: LeaderboardPeriod = 'week', pageNumber = 1, pageSize = 10
 ) => {
     return useQuery({
-        queryKey: LEADERBOARD_QUERY_KEYS.overview(category, period),
-        queryFn: ({ signal }) => leaderboardService.getOverview(category, period, signal),
+        queryKey: [...LEADERBOARD_QUERY_KEYS.overview(category, period), pageNumber, pageSize],
+        queryFn: ({ signal }) => leaderboardService.getOverview(category, period, signal, pageNumber, pageSize),
         staleTime: 0,
         refetchOnMount: 'always',
         refetchOnWindowFocus: false,

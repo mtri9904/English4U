@@ -8,7 +8,8 @@ public interface ILeaderboardService
         Guid currentUserId,
         string category = "diligence",
         string period = "week",
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int pageNumber = 1, int pageSize = 10);
 
     Task<List<BadgeItemDto>> GetUserBadgesAsync(
         Guid currentUserId,

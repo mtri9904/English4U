@@ -42,7 +42,8 @@ public class LeaderboardService(
         Guid currentUserId,
         string category = "diligence",
         string period = "week",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int pageNumber = 1, int pageSize = 10)
     {
         category = string.IsNullOrWhiteSpace(category) ? "diligence" : category.ToLowerInvariant();
         period = string.IsNullOrWhiteSpace(period) ? "week" : period.ToLowerInvariant();
@@ -182,6 +183,7 @@ public class LeaderboardService(
                     .OrderByDescending(u => u.DailyStreakCount)
                     .ThenByDescending(u => u.LongestStreakCount)
                     .ThenByDescending(u => u.ExperiencePoints)
+                    .ThenBy(u => u.UserId)
                     .ToList();
 
                 for (var i = 0; i < userItems.Count; i++)
@@ -201,6 +203,7 @@ public class LeaderboardService(
                     .OrderByDescending(u => u.AverageBandScore ?? 0.0)
                     .ThenByDescending(u => u.ExamsCompletedCount)
                     .ThenByDescending(u => u.ExperiencePoints)
+                    .ThenBy(u => u.UserId)
                     .ToList();
 
                 for (var i = 0; i < userItems.Count; i++)
@@ -219,6 +222,7 @@ public class LeaderboardService(
                     .OrderByDescending(u => u.TotalStudyHours)
                     .ThenByDescending(u => u.ExamsCompletedCount)
                     .ThenByDescending(u => u.ExperiencePoints)
+                    .ThenBy(u => u.UserId)
                     .ToList();
 
                 for (var i = 0; i < userItems.Count; i++)
@@ -239,11 +243,14 @@ public class LeaderboardService(
         var totalXp = currentUserRank?.ExperiencePoints ?? 0;
         var level = UserGamificationCalculator.BuildProgress(totalXp);
 
+        // Keep the podium visible while paging the remaining ranks.
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var offset = Math.Min(userItems.Count, 3L + (Math.Max(1, pageNumber) - 1L) * pageSize);
         return new LeaderboardOverviewDto
         {
             Category = category,
             Period = period,
-            Rankings = userItems.Take(50).ToList(),
+            Rankings = userItems.Take(3).Concat(userItems.Skip((int)offset).Take(pageSize)).ToList(),
             CurrentUserRank = currentUserRank,
             TotalParticipants = userItems.Count,
             Badges = badges,

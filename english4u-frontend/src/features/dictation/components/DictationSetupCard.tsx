@@ -19,10 +19,30 @@ import type {
     DictationGenerateRequest,
     DictationLevel,
 } from '../types/dictation.types';
-import { CURATED_VOICES } from '../constants/dictation.constants';
+import { ACCENT_NAME_MAP, CURATED_VOICES } from '../constants/dictation.constants';
 import { AccentBadge } from './AccentBadge';
 
 const { Text } = Typography;
+
+const voiceGroups = Object.entries(ACCENT_NAME_MAP).map(([accent, country]) => ({
+    label: <span className="font-semibold text-slate-700"><AccentBadge accent={accent} /> Giọng {country}</span>,
+    options: CURATED_VOICES.filter(v => v.accent === accent).map(v => {
+        const description = v.description.split('–')[1]?.trim();
+        const name = <span className="shrink-0 font-semibold">{v.name} ({v.gender === 'female' ? 'Nữ' : 'Nam'})</span>;
+        return {
+            value: v.id,
+            selectedLabel: <span className="flex min-w-0 items-center gap-2">
+                <AccentBadge accent={accent} />
+                {name}
+                <span className="hidden truncate text-sm text-slate-600 sm:block">{description}</span>
+            </span>,
+            label: <span className="block whitespace-normal py-1 leading-5">
+                {name}
+                <span className="block text-[13px] font-normal text-slate-600">{description}</span>
+            </span>,
+        };
+    }),
+}));
 
 interface DictationSetupCardProps {
     children?: React.ReactNode;
@@ -199,7 +219,7 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                             </Radio.Group>
                         </div>
 
-                        <div>
+                        <div className="min-w-0">
                             <Text strong style={{ fontSize: 14, color: '#334155', display: 'block', marginBottom: 10 }}>
                                 Giọng đọc AI tự nhiên
                             </Text>
@@ -208,105 +228,12 @@ export const DictationSetupCard: React.FC<DictationSetupCardProps> = ({
                                 onChange={(val) => setSelectedVoiceId(val)}
                                 size="large"
                                 style={{ width: '100%', height: 40 }}
-                                dropdownStyle={{ borderRadius: 14 }}
-                                popupMatchSelectWidth={false}
-                                options={[
-                                    {
-                                        label: (
-                                            <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                                <AccentBadge accent="US" style={{ marginRight: 6 }} /> Giọng Mỹ (United States)
-                                            </span>
-                                        ),
-                                        options: CURATED_VOICES.filter((v) => v.accent === 'US').map((v) => ({
-                                            value: v.id,
-                                            label: (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <AccentBadge accent={v.accent} />
-                                                    <span style={{ fontWeight: 650 }}>{v.name}</span>
-                                                    <span style={{ color: '#64748b', fontSize: 13 }}>
-                                                        ({v.gender === 'female' ? 'Nữ' : 'Nam'}) – {v.description.split('–')[1]?.trim() ?? ''}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        })),
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                                <AccentBadge accent="UK" style={{ marginRight: 6 }} /> Giọng Anh (United Kingdom)
-                                            </span>
-                                        ),
-                                        options: CURATED_VOICES.filter((v) => v.accent === 'UK').map((v) => ({
-                                            value: v.id,
-                                            label: (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <AccentBadge accent={v.accent} />
-                                                    <span style={{ fontWeight: 650 }}>{v.name}</span>
-                                                    <span style={{ color: '#64748b', fontSize: 13 }}>
-                                                        ({v.gender === 'female' ? 'Nữ' : 'Nam'}) – {v.description.split('–')[1]?.trim() ?? ''}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        })),
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                                <AccentBadge accent="AU" style={{ marginRight: 6 }} /> Giọng Úc (Australia)
-                                            </span>
-                                        ),
-                                        options: CURATED_VOICES.filter((v) => v.accent === 'AU').map((v) => ({
-                                            value: v.id,
-                                            label: (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <AccentBadge accent={v.accent} />
-                                                    <span style={{ fontWeight: 650 }}>{v.name}</span>
-                                                    <span style={{ color: '#64748b', fontSize: 13 }}>
-                                                        ({v.gender === 'female' ? 'Nữ' : 'Nam'}) – {v.description.split('–')[1]?.trim() ?? ''}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        })),
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                                <AccentBadge accent="CA" style={{ marginRight: 6 }} /> Giọng Canada
-                                            </span>
-                                        ),
-                                        options: CURATED_VOICES.filter((v) => v.accent === 'CA').map((v) => ({
-                                            value: v.id,
-                                            label: (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <AccentBadge accent={v.accent} />
-                                                    <span style={{ fontWeight: 650 }}>{v.name}</span>
-                                                    <span style={{ color: '#64748b', fontSize: 13 }}>
-                                                        ({v.gender === 'female' ? 'Nữ' : 'Nam'}) – {v.description.split('–')[1]?.trim() ?? ''}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        })),
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                                                <AccentBadge accent="IE" style={{ marginRight: 6 }} /> Giọng Ireland & <AccentBadge accent="IN" style={{ marginRight: 6 }} /> Ấn Độ
-                                            </span>
-                                        ),
-                                        options: CURATED_VOICES.filter((v) => v.accent === 'IE' || v.accent === 'IN').map((v) => ({
-                                            value: v.id,
-                                            label: (
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <AccentBadge accent={v.accent} />
-                                                    <span style={{ fontWeight: 650 }}>{v.name}</span>
-                                                    <span style={{ color: '#64748b', fontSize: 13 }}>
-                                                        ({v.gender === 'female' ? 'Nữ' : 'Nam'}) – {v.description.split('–')[1]?.trim() ?? ''}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        })),
-                                    },
-                                ]}
+                                aria-label="Giọng đọc AI tự nhiên"
+                                popupMatchSelectWidth
+                                virtual={false}
+                                optionLabelProp="selectedLabel"
+                                styles={{ popup: { root: { borderRadius: 14 } } }}
+                                options={voiceGroups}
                             />
                         </div>
                     </div>

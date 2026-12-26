@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
-import { Input, Button, Empty, Skeleton, Spin } from 'antd';
+import { Input, Button, Empty, Skeleton } from 'antd';
+import { LoadMore } from '@/components/LoadMore';
 import { SearchOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import './news.css';
 import type { NewsCategory, NewsItem } from '../types/news.types';
@@ -33,7 +34,6 @@ export const NewsPage: React.FC = () => {
     // In-memory cache per category/keyword to keep UI smooth while revalidating from API
     const categoryCacheRef = useRef<Map<string, CategoryCacheEntry>>(new Map());
     const requestSeqRef = useRef<number>(0);
-    const endRef = useRef<HTMLDivElement>(null);
     const busyRef = useRef(false);
     const [loadMoreFailed, setLoadMoreFailed] = useState(false);
     const filterRef = useRef<HTMLDivElement>(null);
@@ -163,16 +163,6 @@ export const NewsPage: React.FC = () => {
         }
     }, [articles, currentPage, debouncedKeyword, hasMore, isReaderOpen, searchKeyword, selectedCategory]);
 
-    useEffect(() => {
-        const end = endRef.current;
-        if (!end || isLoading || isLoadingMore || loadMoreFailed || !hasMore || isReaderOpen) return;
-        const observer = new IntersectionObserver(([entry]) => {
-            if (entry.isIntersecting) void handleLoadMore();
-        }, { rootMargin: '0px 0px 160px 0px' });
-        observer.observe(end);
-        return () => observer.disconnect();
-    }, [handleLoadMore, hasMore, isLoading, isLoadingMore, isReaderOpen, loadMoreFailed]);
-
     const handleSelectArticle = (article: NewsItem) => {
         setSelectedArticle(article);
         setIsReaderOpen(true);
@@ -226,11 +216,11 @@ export const NewsPage: React.FC = () => {
                             </div>
                         </section>
                     )}
-                    <div ref={endRef} className="news-actions">
-                        <span role="status" className="empty:hidden">
-                            {isLoadingMore && <><Spin size="small" /> Đang tải thêm bài viết…</>}
-                            {loadMoreFailed && <>Không tải được bài tiếp theo. <Button type="link" onClick={handleLoadMore}>Thử lại</Button></>}
-                        </span>
+                    <div className="news-actions">
+                        <LoadMore hasMore={hasMore} loading={isLoadingMore} failed={loadMoreFailed}
+                            auto={!isLoading && !isReaderOpen && searchKeyword === debouncedKeyword}
+                            onLoad={handleLoadMore} rootMargin="0px 0px 160px 0px"
+                            loadingText="Đang tải thêm bài viết…" errorText="Không tải được bài tiếp theo." />
                         <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
                             Đầu trang <ArrowUpOutlined />
                         </button>

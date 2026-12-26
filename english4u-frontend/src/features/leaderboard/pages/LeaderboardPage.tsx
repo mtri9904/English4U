@@ -32,11 +32,17 @@ export const LeaderboardPage: React.FC = () => {
     const update = (key: string, value: string) => {
         const next = new URLSearchParams(searchParams);
         next.set(key, value);
+        if (key === 'category' || key === 'period') next.delete('page');
         setSearchParams(next, { replace: true });
     };
 
     const { data: userProfile } = useUserProfileQuery();
-    const { data: overview, isLoading, isError, refetch } = useLeaderboardOverviewQuery(category, period);
+    const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+    const { data: overview, isLoading, isError, refetch } = useLeaderboardOverviewQuery(category, period, page);
+    const total = Math.max(0, (overview?.totalParticipants ?? 0) - 3);
+    React.useEffect(() => {
+        if (overview && page > Math.max(1, Math.ceil(total / 10))) update('page', '1');
+    }, [overview, page, total]);
 
     const rankings = overview?.rankings ?? [];
     const topThree = rankings.slice(0, 3);
@@ -56,7 +62,7 @@ export const LeaderboardPage: React.FC = () => {
                 ? <Empty description="Chưa có kết quả trong thời gian này." />
                 : <>
                     <LeaderboardPodium topThree={topThree} />
-                    <LeaderboardTable key={category + period} items={rankings} currentUserRank={currentUserRank} />
+                    <LeaderboardTable key={category + period} items={rankings} total={total} page={page} onPage={p => update('page', String(p))} currentUserRank={currentUserRank} />
                 </>}
         </>
     );
