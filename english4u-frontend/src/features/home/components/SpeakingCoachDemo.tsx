@@ -135,7 +135,7 @@ export function SpeakingCoachDemo() {
                 />}
                 <div className="james-name"><b>James</b>Giám khảo AI</div>
                 {isModelAvailable !== true && <div className="james-loading" role="status">
-                    {isModelAvailable === null ? 'Đang tải James…' : 'Chế độ chỉ nghe'}
+                    {isModelAvailable === null ? 'James đang vào…' : 'Chế độ chỉ nghe'}
                 </div>}
                 <button className="script-toggle" onClick={() => setTranscript(!transcript)}
                     aria-expanded={transcript} aria-controls="james-transcript" aria-label="Nội dung câu hỏi" title={transcript ? 'Ẩn câu hỏi' : 'Hiện câu hỏi'}>

@@ -88,6 +88,7 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
 
         let disposed = false;
         let visible = false;
+        let firstFrame = true;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let frameId: number | null = null;
         let modelRoot: THREE.Object3D | null = null;
@@ -226,6 +227,10 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
             }
 
             renderer.render(scene, camera);
+            if (firstFrame) {
+                firstFrame = false;
+                onAvailabilityChange?.(true);
+            }
             frameId = window.requestAnimationFrame(tick);
         };
 
@@ -265,7 +270,6 @@ export const SpeakingExaminerModel: FC<SpeakingExaminerModelProps> = ({
                 frameModel(modelRoot);
                 scene.add(modelRoot);
                 updateCameraForContainer();
-                onAvailabilityChange?.(true);
                 if (visible) tick();
             },
             undefined,
