@@ -28,7 +28,6 @@ export * from './components/GalaxyBackground';
 export { ExamManagementPage } from './pages/ExamManagementPage';
 export { ExamDetailPage } from './pages/ExamDetailPage';
 export { ExamEditorPage } from './pages/ExamEditorPage';
-export { ExamAiGenerationPage } from './pages/ExamAiGenerationPage';
 export { PracticeCatalogPage } from './pages/PracticeCatalogPage';
 export { PracticeExamDetailPage } from './pages/PracticeExamDetailPage';
 export { MyExamsPage } from './pages/MyExamsPage';

@@ -1,7 +1,8 @@
+import { ExamAiGenerationDrawer } from '../components/management/ExamAiGenerationDrawer';
 import { ExamVersionDrawer } from '../components/management/ExamVersionDrawer';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Card, Empty, Modal, Table, message } from 'antd';
+import { Grid, Empty, Modal, Table, message } from 'antd';
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useUrlFilters } from '@/shared/hooks';
@@ -23,7 +24,7 @@ import { examService } from '@/features/exams/services/exam.service';
 import { ExamManagementHeader } from '../components/management/ExamManagementHeader';
 import { ExamOverviewStats } from '../components/management/ExamOverviewStats';
 import { ExamFilterBar, type PublishFilter } from '../components/management/ExamFilterBar';
-import { ExamPdfUploadModal } from '../components/management/ExamPdfUploadModal';
+import { ExamPdfUploadDrawer } from '../components/management/ExamPdfUploadDrawer';
 import { createExamColumns } from '../configs/exam.columns';
 import { createTablePagination } from '@/components/AppPagination';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
@@ -58,8 +59,9 @@ const DEFAULT_EXAM_FILTERS: ExamUrlFilters = {
     pageSize: 10,
 };
 
-export const ExamManagement = () => {
+export const ExamManagement = ({ showAi = false }: { showAi?: boolean }) => {
     const navigate = useNavigate();
+    const compact = !Grid.useBreakpoint().xl;
     const {
         filters,
         getSearchInputValue,
@@ -72,13 +74,13 @@ export const ExamManagement = () => {
         pageKey: 'page',
     });
 
-    const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+    const [isPdfDrawerOpen, setIsPdfDrawerOpen] = useState(false);
     const [selectedPdfFile, setSelectedPdfFile] = useState<File | null>(null);
     const { job: pdfGenerationJob, openUploadModalTrigger } = usePdfGenerationJobStore();
 
     useEffect(() => {
         if (openUploadModalTrigger) {
-            setIsPdfModalOpen(true);
+            setIsPdfDrawerOpen(true);
             pdfGenerationJobStore.setOpenUploadModalTrigger(false);
         }
     }, [openUploadModalTrigger]);
@@ -98,7 +100,7 @@ export const ExamManagement = () => {
     const exams = useMemo(() => pagedData?.items ?? [], [pagedData?.items]);
     const totalCount = pagedData?.totalCount ?? 0;
 
-    const { data: examStats, isLoading: isStatsLoading } = useExamStatsQuery();
+    const { data: examStats, isError: statsFailed, isLoading: isStatsLoading } = useExamStatsQuery();
 
     const deleteMutation = useDeleteExamMutation();
     const updateStatusMutation = useUpdateExamStatusMutation();
@@ -122,16 +124,16 @@ export const ExamManagement = () => {
 
     const resetPdfForm = () => {
         setSelectedPdfFile(null);
-        setIsPdfModalOpen(false);
+        setIsPdfDrawerOpen(false);
     };
 
     const handleOpenPdfModal = () => {
         if (isPdfGenerationLocked) {
-            message.warning('PDF đang được generate. Chỉ có thể upload file mới sau khi tiến trình hoàn tất hoặc thất bại.');
+            message.warning('Đang tạo đề từ PDF. Vui lòng đợi trước khi tải tệp khác lên.');
             return;
         }
 
-        setIsPdfModalOpen(true);
+        setIsPdfDrawerOpen(true);
     };
 
     const handleStartGenerateFromPdf = () => {
@@ -303,6 +305,7 @@ export const ExamManagement = () => {
     const columns = useMemo(
         () =>
             createExamColumns({
+                compact,
                 onView: (id) => navigate(`/admin/exams/${id}`),
                 onHistory: setHistoryId,
                 onEdit: handleEdit,
@@ -313,7 +316,7 @@ export const ExamManagement = () => {
                 isDeleting: (id) =>
                     deleteMutation.isPending && deleteMutation.variables === id,
             }),
-        [navigate, updateStatusMutation, deleteMutation, handleEdit, handleDelete, handleToggleStatus]
+        [compact, navigate, updateStatusMutation, deleteMutation, handleEdit, handleDelete, handleToggleStatus]
     );
 
     return (
@@ -330,9 +333,9 @@ export const ExamManagement = () => {
                 variants={containerVariants}
                 initial="hidden"
                 animate="visible"
-                style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
+                className="@container mx-auto grid max-w-[1500px] min-w-0 grid-cols-1 gap-5 text-[#101f3d]"
             >
-                <motion.div variants={itemVariants}>
+                <motion.div variants={itemVariants} className="overflow-hidden rounded-2xl border border-[#dfe7f2] bg-white">
                     <ExamManagementHeader
                         isPdfGenerationLocked={isPdfGenerationLocked}
                         pdfJobPercent={pdfJobPercent}
@@ -340,21 +343,12 @@ export const ExamManagement = () => {
                         onOpenPdfModal={handleOpenPdfModal}
                         onCreateExam={() => navigate('/admin/exams/create')}
                     />
+                    <ExamOverviewStats overview={examOverview} isLoading={isStatsLoading} failed={statsFailed} />
                 </motion.div>
 
-                <motion.div variants={itemVariants}>
-                    <ExamOverviewStats overview={examOverview} isLoading={isStatsLoading} />
-                </motion.div>
-
-                <motion.div variants={itemVariants}>
-                    <Card
-                        title="Danh sách đề thi"
-                        style={{ borderRadius: 14, border: '1px solid #e2e8f0' }}
-                        headStyle={{
-                            borderBottom: '1px solid #e2e8f0',
-                            fontWeight: 700,
-                        }}
-                    >
+                <motion.div variants={itemVariants} className="min-w-0 rounded-2xl border border-[#dfe7f2] bg-white p-4 @[700px]:p-6">
+                    <section className="@container">
+                        <h2 className="mb-4 text-lg font-bold">{isLoading || isError ? 'Danh sách đề thi' : totalCount.toLocaleString('vi-VN') + ' đề thi'}</h2>
                         <ExamFilterBar
                             searchText={getSearchInputValue('search')}
                             onSearchTextChange={(val) => setFilter('search', val)}
@@ -381,7 +375,9 @@ export const ExamManagement = () => {
                                 columns={columns}
                                 dataSource={exams}
                                 loading={isLoading}
-                                scroll={{ x: 'max-content' }}
+                                tableLayout="fixed"
+                                showHeader={!compact}
+                                size={compact ? 'small' : 'large'}
                                 pagination={createTablePagination({
                                     current: filters.page,
                                     pageSize: filters.pageSize,
@@ -403,12 +399,13 @@ export const ExamManagement = () => {
                                 }}
                             />
                         )}
-                    </Card>
+                    </section>
                 </motion.div>
             </motion.div>
 
-            <ExamPdfUploadModal
-                open={isPdfModalOpen}
+            {showAi && <ExamAiGenerationDrawer />}
+            <ExamPdfUploadDrawer
+                open={isPdfDrawerOpen}
                 selectedPdfFile={selectedPdfFile}
                 isPdfGenerationLocked={isPdfGenerationLocked}
                 isPending={generateFromPdfMutation.isPending}

@@ -25,7 +25,6 @@ import {
     ExamManagementPage,
     ExamDetailPage,
     ExamEditorPage,
-    ExamAiGenerationPage,
     PracticeCatalogPage,
     PracticeExamDetailPage,
     MyExamsPage,
@@ -159,7 +158,7 @@ export const appRouter = createBrowserRouter([
             },
             {
                 path: 'exams/generate-ai',
-                element: <ExamAiGenerationPage />,
+                element: <ExamManagementPage showAi />,
             },
             {
                 path: 'exams/edit/:id',

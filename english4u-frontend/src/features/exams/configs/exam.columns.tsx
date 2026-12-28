@@ -1,23 +1,17 @@
 import type { ColumnsType } from 'antd/es/table';
-import { Button, Space, Switch, Tag, Tooltip } from 'antd';
+import { Button, Switch, Tag, Tooltip } from 'antd';
 import {
     DeleteOutlined,
     EditOutlined,
     EyeOutlined,
+    HistoryOutlined,
 } from '@ant-design/icons';
 import type { ExamDto } from '../types/exam.types';
-import { examTypeColorMap, skillColors } from '../constants/exam.constants';
+import { skillColors } from '../constants/exam.constants';
 import { getPrimarySkill } from '../utils/exam.utils';
 
-const iconButtonStyle = {
-    borderRadius: 10,
-    width: 34,
-    height: 34,
-    border: '1px solid #e2e8f0',
-    background: '#fff',
-};
-
 export interface CreateExamColumnsOptions {
+    compact: boolean;
     onView: (id: string) => void;
     onHistory: (id: string) => void;
     onEdit: (id: string) => void;
@@ -28,6 +22,7 @@ export interface CreateExamColumnsOptions {
 }
 
 export const createExamColumns = ({
+    compact,
     onView,
     onHistory,
     onEdit,
@@ -35,150 +30,64 @@ export const createExamColumns = ({
     onToggleStatus,
     isStatusUpdating,
     isDeleting,
-}: CreateExamColumnsOptions): ColumnsType<ExamDto> => [
-    {
-        title: 'Tên đề thi',
-        dataIndex: 'title',
-        key: 'title',
-        width: 360,
-        render: (_: string, record) => (
-            <div style={{ minWidth: 280 }}>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{record.title}</div>
-                <div
-                    style={{
-                        marginTop: 3,
-                        color: '#64748b',
-                        fontSize: '0.78rem',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        maxWidth: 350,
-                    }}
-                >
-                    {record.description?.trim() || 'Chưa có mô tả đề thi.'}
-                </div>
+}: CreateExamColumnsOptions): ColumnsType<ExamDto> => {
+    const title = (exam: ExamDto) => (
+        <div className="min-w-0">
+            <button type="button" className="cursor-pointer text-left font-semibold text-[#101f3d] hover:text-blue-700 [overflow-wrap:anywhere]"
+                onClick={() => onView(exam.id)}>{exam.title}</button>
+            {exam.description?.trim() && <p className="mt-1 truncate text-xs text-slate-500" title={exam.description}>{exam.description}</p>}
+        </div>
+    );
+    const skill = (exam: ExamDto) => {
+        const name = getPrimarySkill(exam);
+        return <Tag color={skillColors[name] || 'default'} className="m-0!">{name || 'Chưa có'}</Tag>;
+    };
+    const duration = (exam: ExamDto) => exam.durationMinutes ? `${exam.durationMinutes} phút` : '—';
+    const date = (exam: ExamDto) => new Date(exam.createdAt).toLocaleDateString('vi-VN');
+    const status = (exam: ExamDto) => (
+        <Switch aria-label={'Xuất bản ' + exam.title} checked={exam.isPublished}
+            checkedChildren="Đã xuất bản" unCheckedChildren="Nháp"
+            onChange={checked => onToggleStatus(exam.id, checked)} loading={isStatusUpdating(exam.id)} />
+    );
+    const history = (exam: ExamDto) => (
+        <Button type="link" size="small" className="px-0!" icon={<HistoryOutlined />}
+            aria-label={'Lịch sử phiên bản ' + exam.title} onClick={() => onHistory(exam.id)}>
+            V{exam.versionNumber ?? 1}
+            {exam.isPublished && exam.versions?.some(v => !v.isArchived && !v.isPublished) && ' · Có nháp'}
+        </Button>
+    );
+    const actions = (exam: ExamDto) => {
+        const edit = exam.isPublished ? 'Chỉnh sửa bản nháp' : 'Chỉnh sửa';
+        return <div className="flex items-center gap-1">
+            <Tooltip title="Xem chi tiết"><Button type="text" aria-label={'Xem ' + exam.title}
+                icon={<EyeOutlined />} onClick={() => onView(exam.id)} /></Tooltip>
+            <Tooltip title={edit}><Button type="text" aria-label={edit + ' ' + exam.title}
+                icon={<EditOutlined />} onClick={() => onEdit(exam.id)} /></Tooltip>
+            <Tooltip title="Xóa"><Button type="text" danger aria-label={'Xóa ' + exam.title}
+                icon={<DeleteOutlined />} onClick={() => onDelete(exam)} loading={isDeleting(exam.id)} /></Tooltip>
+        </div>;
+    };
+    if (compact) return [{
+        key: 'exam',
+        render: (_, exam) => <div className="grid min-w-0 grid-cols-1 gap-2 py-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                {skill(exam)} {exam.examType} · {duration(exam)} · {date(exam)}
             </div>
-        ),
-    },
-    {
-        title: 'Loại',
-        dataIndex: 'examType',
-        key: 'examType',
-        width: 120,
-        render: (type: string | null) => {
-            const style = (type && examTypeColorMap[type]) || { bg: '#f1f5f9', color: '#475569' };
-            return (
-                <Tag
-                    style={{
-                        background: style.bg,
-                        color: style.color,
-                        border: 'none',
-                        borderRadius: 999,
-                        padding: '2px 12px',
-                        fontWeight: 700,
-                    }}
-                >
-                    {type || 'N/A'}
-                </Tag>
-            );
-        },
-    },
-    {
-        title: 'Kỹ năng',
-        key: 'skills',
-        width: 150,
-        render: (_, record: ExamDto) => {
-            const skill = getPrimarySkill(record);
-
-            if (!skill) {
-                return <Tag style={{ borderRadius: 8, color: '#64748b' }}>Chưa có</Tag>;
-            }
-
-            return (
-                <Tag
-                    color={skillColors[skill] || 'default'}
-                    style={{ borderRadius: 8, margin: 0, fontWeight: 700 }}
-                >
-                    {skill}
-                </Tag>
-            );
-        },
-    },
-    {
-        title: 'Thời gian',
-        dataIndex: 'durationMinutes',
-        key: 'durationMinutes',
-        width: 115,
-        render: (value: number | null) => (
-            <span style={{ color: '#475569' }}>{value ? `${value} phút` : '—'}</span>
-        ),
-    },
-    {
-        title: 'Trạng thái',
-        dataIndex: 'isPublished',
-        key: 'isPublished',
-        width: 195,
-        render: (published: boolean, record: ExamDto) => (
-            <Space direction="vertical" size={2}>
-                <Switch
-                    checked={published}
-                    checkedChildren="Xuất bản"
-                    unCheckedChildren="Nháp"
-                    onChange={(checked) => onToggleStatus(record.id, checked)}
-                    loading={isStatusUpdating(record.id)}
-                />
-                <Button type="link" size="small" onClick={() => onHistory(record.id)}>
-                    Lịch sử V{record.versionNumber ?? 1}
-                    {record.isPublished && record.versions?.some(v => !v.isArchived && !v.isPublished) && ' · Có nháp'}
-                </Button>
-            </Space>
-        ),
-    },
-    {
-        title: 'Ngày tạo',
-        dataIndex: 'createdAt',
-        key: 'createdAt',
-        width: 130,
-        render: (date: string) => (
-            <span style={{ color: '#64748b', fontSize: '0.8125rem' }}>
-                {new Date(date).toLocaleDateString('vi-VN')}
-            </span>
-        ),
-    },
-    {
-        title: 'Thao tác',
-        key: 'actions',
-        width: 140,
-        render: (_: unknown, record: ExamDto) => (
-            <Space size={8}>
-                <Tooltip title="Xem chi tiết">
-                    <Button
-                        icon={<EyeOutlined />}
-                        onClick={() => onView(record.id)}
-                        style={{ ...iconButtonStyle, color: '#0ea5e9' }}
-                    />
-                </Tooltip>
-                <Tooltip title={record.isPublished ? 'Chỉnh sửa bản nháp' : 'Chỉnh sửa'}>
-                    <Button
-                        icon={<EditOutlined />}
-                        onClick={() => onEdit(record.id)}
-                        style={{
-                            ...iconButtonStyle,
-                            color: '#b45309',
-                        }}
-                    />
-                </Tooltip>
-                <Tooltip title="Xóa">
-                    <Button
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => onDelete(record)}
-                        loading={isDeleting(record.id)}
-                        style={iconButtonStyle}
-                    />
-                </Tooltip>
-            </Space>
-        ),
-    },
-];
-
+            {title(exam)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-3">{status(exam)}{history(exam)}</div>
+                {actions(exam)}
+            </div>
+        </div>,
+    }];
+    return [
+        { title: 'Đề thi', key: 'title', render: (_, exam) => title(exam) },
+        { title: 'Kỹ năng', key: 'skill', width: 124, render: (_, exam) =>
+            <div className="flex flex-col items-start gap-1">{skill(exam)}<small className="text-slate-600">{exam.examType}</small></div> },
+        { title: 'Thời lượng', key: 'duration', width: 125, render: (_, exam) => duration(exam) },
+        { title: 'Trạng thái', key: 'status', width: 152, render: (_, exam) =>
+            <div className="flex flex-col items-start gap-1">{status(exam)}{history(exam)}</div> },
+        { title: 'Ngày tạo', key: 'created', width: 127, render: (_, exam) => date(exam) },
+        { title: 'Thao tác', key: 'actions', width: 142, render: (_, exam) => actions(exam) },
+    ];
+};

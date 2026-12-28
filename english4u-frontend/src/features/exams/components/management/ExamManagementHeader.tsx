@@ -1,8 +1,7 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Button } from 'antd';
 import {
-    InboxOutlined,
+    FilePdfOutlined,
     PlusOutlined,
     ThunderboltOutlined,
 } from '@ant-design/icons';
@@ -23,95 +22,22 @@ export const ExamManagementHeader: React.FC<ExamManagementHeaderProps> = ({
     onCreateExam,
 }) => {
     return (
-        <div
-            style={{
-                borderRadius: 18,
-                padding: 22,
-                background: 'radial-gradient(circle at 0% 0%, #0ea5e9 0%, #1d4ed8 52%, #0f172a 100%)',
-                border: '1px solid rgba(148, 163, 184, 0.35)',
-                color: '#fff',
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                }}
-            >
-                <div>
-                    <div style={{ fontSize: '1.55rem', fontWeight: 800, marginBottom: 6 }}>
-                        Quản lý Đề thi
-                    </div>
-                    <div style={{ color: 'rgba(226, 232, 240, 0.92)' }}>
-                        Theo dõi, xuất bản và quản lý kho đề theo từng kỹ năng trong CMS.
-                    </div>
-                </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                        <Button
-                            icon={<ThunderboltOutlined />}
-                            onClick={onGenerateAi}
-                            style={{
-                                borderRadius: 10,
-                                border: '1px solid rgba(255, 255, 255, 0.45)',
-                                height: 40,
-                                paddingInline: 16,
-                                fontWeight: 700,
-                                color: '#e2e8f0',
-                                background: 'rgba(99, 102, 241, 0.35)',
-                            }}
-                        >
-                            Sinh đề bằng AI
-                        </Button>
-                    </motion.div>
-
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                        <Button
-                            icon={<InboxOutlined />}
-                            onClick={onOpenPdfModal}
-                            disabled={isPdfGenerationLocked}
-                            style={{
-                                borderRadius: 10,
-                                border: isPdfGenerationLocked
-                                    ? '1px solid rgba(148, 163, 184, 0.35)'
-                                    : '1px solid rgba(255, 255, 255, 0.45)',
-                                height: 40,
-                                paddingInline: 16,
-                                fontWeight: 700,
-                                color: isPdfGenerationLocked ? 'rgba(226, 232, 240, 0.6)' : '#e2e8f0',
-                                background: isPdfGenerationLocked
-                                    ? 'rgba(15, 23, 42, 0.18)'
-                                    : 'rgba(15, 23, 42, 0.35)',
-                            }}
-                        >
-                            {isPdfGenerationLocked ? `Đang generate ${pdfJobPercent}%` : 'Gen đề từ PDF'}
-                        </Button>
-                    </motion.div>
-
-                    <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                        <Button
-                            icon={<PlusOutlined />}
-                            onClick={onCreateExam}
-                            style={{
-                                borderRadius: 10,
-                                border: 'none',
-                                height: 40,
-                                paddingInline: 16,
-                                fontWeight: 700,
-                                color: '#fff',
-                                background: 'linear-gradient(135deg, #22d3ee 0%, #2563eb 58%, #4338ca 100%)',
-                                boxShadow: '0 8px 20px rgba(37, 99, 235, 0.35)',
-                            }}
-                        >
-                            Tạo đề thi mới
-                        </Button>
-                    </motion.div>
-                </div>
+        <header className="relative isolate flex flex-wrap items-center justify-between gap-5 overflow-hidden bg-[#103365] px-5 py-6 @[700px]:px-7">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[url('/images/admin-exam-sky.svg')] bg-cover bg-center" />
+            <img alt="" src="/images/admin-exam-sheet.svg"
+                className="pointer-events-none absolute right-0 top-3 -z-10 w-24 @[480px]:right-2 @[480px]:w-32 @[600px]:top-auto @[600px]:bottom-0 @[600px]:w-48 @[1020px]:left-[48%] @[1020px]:right-auto @[1020px]:-translate-x-1/2 @[1200px]:w-56" />
+            <div className="pr-16 @[480px]:pr-28 @[600px]:pr-0">
+                <h1 className="text-2xl font-bold tracking-tight text-white @[700px]:text-[30px]">Quản lý đề thi</h1>
+                <p className="mt-1 text-blue-100">Soạn đề, xem lịch sử phiên bản và quản lý xuất bản.</p>
             </div>
-        </div>
+            <div className="grid w-full grid-cols-2 gap-2 @[550px]:flex @[1020px]:w-auto">
+                <Button className="h-10! px-2!" icon={<ThunderboltOutlined />} onClick={onGenerateAi}>Tạo bằng AI</Button>
+                <Button className="h-10! px-2! disabled:bg-blue-100! disabled:text-blue-900!" icon={<FilePdfOutlined />}
+                    disabled={isPdfGenerationLocked} onClick={onOpenPdfModal}>
+                    {isPdfGenerationLocked ? `Đang tạo ${pdfJobPercent}%` : 'Nhập PDF'}
+                </Button>
+                <Button type="primary" className="col-span-2 h-10! border-transparent! bg-[#ffca55]! font-semibold! text-[#102853]! hover:bg-[#ffdb85]! active:bg-[#ffb82e]!" icon={<PlusOutlined />} onClick={onCreateExam}>Tạo đề mới</Button>
+            </div>
+        </header>
     );
 };
-

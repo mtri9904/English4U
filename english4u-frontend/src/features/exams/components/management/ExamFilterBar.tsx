@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, Input, Select } from 'antd';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { ClearOutlined, SearchOutlined } from '@ant-design/icons';
 
 export type PublishFilter = 'ALL' | 'PUBLISHED' | 'DRAFT';
 
@@ -28,51 +28,49 @@ export const ExamFilterBar: React.FC<ExamFilterBarProps> = ({
     onResetFilters,
 }) => {
     return (
-        <div
-            style={{
-                marginBottom: 14,
-                display: 'flex',
-                gap: 10,
-                flexWrap: 'wrap',
-                alignItems: 'center',
-            }}
-        >
+        <div className="mb-4 grid gap-3 @[420px]:grid-cols-2 @[750px]:grid-cols-[1fr_160px_170px_auto]">
             <Input
+                size="large"
                 value={searchText}
                 onChange={(event) => onSearchTextChange(event.target.value)}
                 allowClear
                 prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                 placeholder="Tìm theo tên đề hoặc mô tả..."
-                style={{ minWidth: 250, flex: 2, borderRadius: 10 }}
+                aria-label="Tìm đề thi"
+                className="@[420px]:col-span-2 @[750px]:col-span-1"
             />
 
             <Select
+                size="large"
                 value={filterSkill}
                 onChange={onFilterSkillChange}
-                style={{ minWidth: 150, flex: 1 }}
+                aria-label="Kỹ năng"
                 options={[
                     { value: 'ALL', label: 'Tất cả kỹ năng' },
                     ...skillFilterOptions.map((skill) => ({
                         value: skill,
-                        label: skill,
+                        label: skill[0] + skill.slice(1).toLowerCase(),
                     })),
                 ]}
             />
             <Select
+                size="large"
                 value={publishFilter}
                 onChange={(value: PublishFilter) => onPublishFilterChange(value)}
-                style={{ minWidth: 160, flex: 1 }}
+                aria-label="Trạng thái xuất bản"
                 options={[
                     { value: 'ALL', label: 'Tất cả trạng thái' },
-                    { value: 'PUBLISHED', label: 'Đang xuất bản' },
-                    { value: 'DRAFT', label: 'Đề nháp' },
+                    { value: 'PUBLISHED', label: 'Đã xuất bản' },
+                    { value: 'DRAFT', label: 'Bản nháp' },
                 ]}
             />
             <Button
-                icon={<ReloadOutlined />}
+                size="large"
+                icon={<ClearOutlined />}
                 onClick={onResetFilters}
                 disabled={!hasActiveFilter}
-                style={{ borderRadius: 10 }}
+                type="text"
+                className="@[420px]:col-span-2 @[750px]:col-span-1"
             >
                 Xóa lọc
             </Button>
