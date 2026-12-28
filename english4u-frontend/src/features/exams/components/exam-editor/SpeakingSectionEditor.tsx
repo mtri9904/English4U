@@ -21,7 +21,7 @@ export const SpeakingSectionEditor = ({
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {parts.map((part, partIdx) => (
-                <div key={partIdx} style={{ background: '#fff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
+                <div key={partIdx} id={`exam-part-${partIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 rounded-2xl border border-[#dbe5f3] bg-white p-3 focus-visible:outline-blue-500 @[720px]:p-6">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <span style={{ fontWeight: 700, color: SKILL_COLORS.Speaking }}>Part {part.partNumber ?? partIdx + 1}</span>
                         {parts.length > 1 && (
@@ -35,7 +35,7 @@ export const SpeakingSectionEditor = ({
                         )}
                     </div>
                     {part.questions.map((question, questionIdx) => (
-                        <div key={questionIdx} style={{ padding: '10px', background: '#fef2f2', borderRadius: '8px', marginBottom: '8px', border: '1px solid #fecaca' }}>
+                        <div key={questionIdx} style={{ padding: '10px', background: '#f7f9fc', borderRadius: '10px', marginBottom: '12px', border: '1px solid #e2e8f0' }}>
                             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '6px' }}>
                                 <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#991b1b' }}>Q{questionIdx + 1}</span>
                                 {part.questions.length > 1 && (

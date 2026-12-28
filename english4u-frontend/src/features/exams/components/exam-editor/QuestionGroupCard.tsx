@@ -234,16 +234,15 @@ export const QuestionGroupCard: React.FC<QuestionGroupCardProps> = ({
     return (
         <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', background: 'linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)', border: '1px solid #dbeafe', borderRadius: '10px', boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '999px' }}>
-                        <AppstoreOutlined style={{ color: '#1d4ed8', fontSize: '0.75rem' }} />
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1e40af', whiteSpace: 'nowrap' }}>Dạng câu:</span>
-                    </div>
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-blue-900">
+                        <AppstoreOutlined /> Dạng câu hỏi
+                    </span>
                     <Select
+                        aria-label="Dạng câu hỏi"
                         value={groupType}
                         size="large"
-                        style={{ width: 320, maxWidth: '72vw' }}
-                        popupMatchSelectWidth={false}
+                        style={{ width: 320, maxWidth: '100%', minWidth: 0 }}
                         showSearch
                         optionFilterProp="label"
                         title="Chọn dạng câu hỏi cho nhóm này"

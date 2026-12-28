@@ -98,7 +98,7 @@ export const ListeningSectionEditor = ({
                 </div>
             </div>
             {parts.map((part, pIdx) => (
-                <div key={pIdx} style={{ background: '#fff', borderRadius: '12px', padding: '16px', border: '1px solid #e2e8f0' }}>
+                <div key={pIdx} id={`exam-part-${pIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 rounded-2xl border border-[#dbe5f3] bg-white p-3 focus-visible:outline-blue-500 @[720px]:p-6">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <span style={{ fontWeight: 700, color: SKILL_COLORS.Listening }}>Part {pIdx + 1}</span>
                         {parts.length > 1 && (

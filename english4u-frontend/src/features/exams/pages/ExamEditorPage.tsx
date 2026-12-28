@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, FloatButton, Input, InputNumber, Select, Tag, message } from 'antd';
+import { Alert, Button, Modal, FloatButton, Input, InputNumber, Select, Tag, message } from 'antd';
 import {
-    ArrowLeftOutlined,
+    FileTextOutlined,
     SaveOutlined,
     VerticalAlignTopOutlined,
     ReadOutlined,
@@ -9,7 +9,7 @@ import {
     EditOutlined,
     AudioOutlined,
 } from '@ant-design/icons';
-import { motion } from 'framer-motion';
+import { ExamToolbar, ExamContents } from '../components/ExamWorkspace';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
 import { useUnsavedChangesWarning } from '@/shared/hooks';
@@ -32,7 +32,6 @@ import {
     getSharedListeningAudioUrl,
     normalizeObjectiveQuestionPointsForSubmit,
     sanitizeSpeakingSectionsForSubmit,
-    SKILL_COLORS,
     getDefaultDurationForSkill,
     validateExamStructureLimits,
 } from '@/features/exams/components/exam-editor/examEditor.helpers';
@@ -406,8 +405,35 @@ export const ExamEditorPage = () => {
         });
     };
 
+    const busy = isGeneratingTranscript || createMutation.isPending || updateMutation.isPending;
+    const makesDraft = isEdit && (initialData?.isPublished || initialData?.isArchived);
+    const selectSkill = (skill: SkillType) => {
+        if (skill === activeSkill || busy) return;
+        if (!globalAudioUrl && JSON.stringify(activeSection) === JSON.stringify(emptySection(activeSkill))) {
+            handleChangeSkill(skill);
+            return;
+        }
+        Modal.confirm({
+            title: `Đổi sang ${skill}?`,
+            content: `Nội dung ${activeSkill} đang soạn sẽ bị xóa khỏi biểu mẫu và thời gian làm bài sẽ được đặt lại.`,
+            okText: 'Đổi kỹ năng',
+            okButtonProps: { danger: true },
+            cancelText: 'Giữ nguyên',
+            onOk: () => handleChangeSkill(skill),
+        });
+    };
+
     return (
-        <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto', background: '#f8fafc', minHeight: '100vh' }}>
+        <div className="@container mx-auto grid max-w-[1280px] grid-cols-1 gap-5 pb-10 text-[#102853]">
+            <ExamToolbar title={isEdit ? 'Chỉnh sửa đề thi' : 'Tạo đề thi mới'} busy={busy}
+                subtitle={`${form.examType} · ${activeSkill} · ${isDirty ? 'Chưa lưu thay đổi' : isEdit ? 'Phiên bản ' + (initialData?.versionNumber ?? 1) : 'Đề mới'}`}>
+                <Button size="large" disabled={saved || busy} onClick={() => navigate('/admin/exams')}>Hủy</Button>
+                <Button size="large" type="primary" icon={<SaveOutlined />} loading={busy}
+                    disabled={saved || busy} onClick={handleSubmit}
+                    className="border-transparent! bg-[#ffca55]! font-semibold! text-[#102853]! hover:bg-[#ffdb85]!">
+                    {isGeneratingTranscript ? 'Đang tạo bản chép lời…' : makesDraft ? 'Lưu thành bản nháp' : isEdit ? 'Lưu thay đổi' : 'Lưu đề thi'}
+                </Button>
+            </ExamToolbar>
             {isEdit && (initialData?.isPublished || initialData?.isArchived) && (
                 <Alert
                     type="warning"
@@ -417,74 +443,30 @@ export const ExamEditorPage = () => {
                     style={{ marginBottom: 16 }}
                 />
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <Button
-                        icon={<ArrowLeftOutlined />}
-                        onClick={() => navigate('/admin/exams')}
-                    />
-                    <div>
-                        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                            {isEdit ? 'Chỉnh sửa bài thi' : 'Tạo đề thi mới'}
-                        </h2>
-                        <span style={{ color: '#64748b', fontSize: '0.875rem' }}>
-                            {isEdit ? `ID: ${id}` : 'Nhập thông tin đề thi để lưu vào hệ thống'}
-                        </span>
-                    </div>
-                </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <Button
-                        disabled={saved || isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
-                        onClick={() => navigate('/admin/exams')}
-                        style={{ height: '40px', fontWeight: 600, padding: '0 24px' }}
-                    >
-                        Hủy
-                    </Button>
-                    <Button
-                        type="primary"
-                        icon={<SaveOutlined />}
-                        loading={isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
-                        disabled={saved || isGeneratingTranscript || createMutation.isPending || updateMutation.isPending}
-                        onClick={handleSubmit}
-                        style={{
-                            background: 'linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%)',
-                            border: 'none',
-                            height: '40px',
-                            fontWeight: 600,
-                            padding: '0 24px',
-                        }}
-                    >
-                        {isGeneratingTranscript
-                            ? 'Đang tạo transcript...'
-                            : isEdit
-                                ? 'Cập nhật đề thi'
-                                : 'Lưu đề thi'}
-                    </Button>
-                </div>
-            </div>
-
-            <Card styles={{ body: { padding: '24px' } }} style={{ borderRadius: '16px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div>
-                            <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', display: 'block', marginBottom: '4px' }}>Tên đề thi *</label>
-                            <Input value={form.title} onPaste={e => {
+            <section className="rounded-2xl border border-[#dbe5f3] bg-white p-4 @[720px]:p-6">
+                <h2 className="mb-5 flex items-center gap-2 text-lg font-bold"><FileTextOutlined className="text-blue-700!" /> Thông tin đề thi</h2>
+                <div className="grid grid-cols-2 gap-4 @[720px]:grid-cols-[1fr_150px_170px] [&_label]:mb-2 [&_label]:block [&_label]:font-semibold">
+                    <div className="col-span-2 min-w-0 @[720px]:col-span-1">
+                        <label htmlFor="exam-title">Tên đề thi <span className="text-red-600">*</span></label>
+                            <Input id="exam-title" size="large" aria-required value={form.title} onPaste={e => {
                                 const newVal = getCleanPastedInputValue(e, form.title || '');
                                 if (newVal === null) return;
                                 updateForm({ title: newVal });
                             }} onChange={(event) => updateForm({ title: event.target.value })} placeholder="VD: IELTS Mock Test 2026" />
-                        </div>
-                        <div>
-                            <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', display: 'block', marginBottom: '4px' }}>Loại đề</label>
-                            <Select
-                                value={form.examType}
-                                onChange={(value) => updateForm({ examType: value })}
-                                style={{ width: '100%' }}
-                                options={[{ label: 'IELTS', value: 'IELTS' }]}
-                            />
-                        </div>
                     </div>
-                    <Input.TextArea
+                    <div>
+                        <label htmlFor="exam-type">Loại đề</label>
+                        <Select id="exam-type" size="large" className="w-full" value={form.examType}
+                            onChange={value => updateForm({ examType: value })} options={[{ label: 'IELTS', value: 'IELTS' }]} />
+                    </div>
+                    <div>
+                        <label htmlFor="exam-duration">Thời gian (phút)</label>
+                        <InputNumber id="exam-duration" size="large" value={form.durationMinutes} min={1}
+                            onChange={value => updateForm({ durationMinutes: value ?? 60 })} style={{ width: '100%' }} />
+                    </div>
+                    <div className="col-span-full">
+                        <label htmlFor="exam-description">Mô tả <span className="font-normal text-slate-500">(tùy chọn)</span></label>
+                    <Input.TextArea id="exam-description"
                         value={form.description}
                         onPaste={e => {
                             const newVal = getCleanPastedInputValue(e, form.description || '');
@@ -495,97 +477,44 @@ export const ExamEditorPage = () => {
                         placeholder="Mô tả đề thi..."
                         autoSize={{ minRows: 2, maxRows: 4 }}
                     />
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', alignItems: 'end' }}>
-                        <div>
-                            <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', display: 'block', marginBottom: '4px' }}>Thời gian (phút)</label>
-                            <InputNumber value={form.durationMinutes} onChange={(value) => updateForm({ durationMinutes: value ?? 60 })} min={1} style={{ width: '100%' }} />
-                        </div>
-                        <div>
-                            <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', display: 'block', marginBottom: '4px' }}>
-                                Kỹ năng đề thi
-                            </label>
-                            <Select
-                                value={activeSkill}
-                                style={{ width: '100%' }}
-                                onChange={handleChangeSkill}
-                                options={[
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <ReadOutlined />
-                                                <span>Reading</span>
-                                            </span>
-                                        ),
-                                        value: 'Reading',
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <CustomerServiceOutlined />
-                                                <span>Listening</span>
-                                            </span>
-                                        ),
-                                        value: 'Listening',
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <EditOutlined />
-                                                <span>Writing</span>
-                                            </span>
-                                        ),
-                                        value: 'Writing',
-                                    },
-                                    {
-                                        label: (
-                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                <AudioOutlined />
-                                                <span>Speaking</span>
-                                            </span>
-                                        ),
-                                        value: 'Speaking',
-                                    },
-                                ]}
-                            />
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, minHeight: 32 }}>
-                            {activeQuestionLimit != null && (
-                                <Tag color={activeObjectiveQuestionCount > activeQuestionLimit ? 'red' : 'green'} style={{ margin: 0 }}>
-                                    {activeSkill} {activeObjectiveQuestionCount}/{activeQuestionLimit} câu
-                                </Tag>
-                            )}
-                            <Tag
-                                style={{
-                                    borderRadius: 999,
-                                    padding: '6px 12px',
-                                    margin: 0,
-                                    border: 'none',
-                                    background: `${SKILL_COLORS[activeSkill] || '#0ea5e9'}18`,
-                                    color: SKILL_COLORS[activeSkill] || '#0ea5e9',
-                                    fontWeight: 700,
-                                }}
-                            >
-                                {activeSkill}
-                            </Tag>
-                        </div>
                     </div>
-
-                    {hasLegacyMultiSection && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            style={{ borderRadius: 12 }}
-                            message="Đề thi tích hợp nhiều kỹ năng"
-                            description={`Hệ thống quản lý đề thi theo chuẩn từng kỹ năng riêng biệt. Bạn đang chỉnh sửa phần thi chính (${activeSkill}).`}
-                        />
-                    )}
-
-                    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                        {renderSectionContent(activeSection, 0)}
-                    </motion.div>
+                    <fieldset className="col-span-full min-w-0">
+                        <legend className="mb-2 font-semibold">Kỹ năng</legend>
+                        <div className="grid grid-cols-2 gap-2 @[600px]:grid-cols-4">
+                            {([
+                                ['Reading', ReadOutlined, 'text-emerald-700'],
+                                ['Listening', CustomerServiceOutlined, 'text-indigo-600'],
+                                ['Writing', EditOutlined, 'text-amber-700'],
+                                ['Speaking', AudioOutlined, 'text-rose-600'],
+                            ] as const).map(([skill, Icon, tone]) => (
+                                <button key={skill} type="button" aria-pressed={skill === activeSkill} disabled={busy}
+                                    onClick={() => selectSkill(skill)}
+                                    className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 py-3 font-semibold hover:border-blue-400 aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 aria-pressed:ring-1 aria-pressed:ring-blue-600">
+                                    <Icon className={`text-lg ${tone}`} /> {skill}
+                                </button>
+                            ))}
+                        </div>
+                    </fieldset>
                 </div>
-            </Card>
+            </section>
+            {hasLegacyMultiSection && (
+                <Alert
+                    type="info"
+                    showIcon
+                    style={{ borderRadius: 12 }}
+                    message="Đề thi tích hợp nhiều kỹ năng"
+                    description={`Hệ thống quản lý đề thi theo chuẩn từng kỹ năng riêng biệt. Bạn đang chỉnh sửa phần thi chính (${activeSkill}).`}
+                />
+            )}
 
+            <ExamContents section={activeSection} skill={activeSkill}>
+                {activeQuestionLimit != null && (
+                    <Tag color={activeObjectiveQuestionCount > activeQuestionLimit ? 'red' : 'blue'}>
+                        {activeObjectiveQuestionCount}/{activeQuestionLimit} câu
+                    </Tag>
+                )}
+            </ExamContents>
+            <div key={activeSkill} className="min-w-0">{renderSectionContent(activeSection, 0)}</div>
             {/* Unsaved Changes Confirmation Modal */}
             <ConfirmationModal />
 

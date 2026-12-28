@@ -1,11 +1,10 @@
 import { Tag, Empty, Button, FloatButton, Alert } from 'antd';
-import { motion } from 'framer-motion';
+import { ExamContents, ExamToolbar } from '../components/ExamWorkspace';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PageLoadingState, PageErrorState } from '@/components';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import { useExamDetailQuery } from '@/features/exams/hooks/useExamQueries';
-import { BookOutlined, ArrowLeftOutlined, EditOutlined, VerticalAlignTopOutlined } from '@ant-design/icons';
-import { SKILL_COLORS } from '../constants/examDetail.constants';
+import { ClockCircleOutlined, EditOutlined, VerticalAlignTopOutlined } from '@ant-design/icons';
 import { renderFormattedText } from '../utils/examDetail.utils';
 import { ExamDetailSectionView } from '../components/exam-detail/ExamDetailSectionView';
 
@@ -46,79 +45,30 @@ export const ExamDetailPage = () => {
     const primarySkill = (primarySection?.skillType ?? '').trim().toUpperCase();
     const isObjectiveSection = primarySkill === 'READING' || primarySkill === 'LISTENING';
     const scoreSummaryLabel = isObjectiveSection
-        ? `Tổng số câu objective: ${exam.totalPoints ?? '—'}`
-        : 'Thang điểm: 0-10';
+        ? `Tổng số câu: ${exam.totalPoints ?? '—'}`
+        : '';
 
     return (
-        <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '40px' }}
-        >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/admin/exams')}>
-                        Quay lại
-                    </Button>
-                    <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Chi tiết đề thi</h2>
-                </div>
-                <Button
-                    type="primary"
-                    icon={<EditOutlined />}
-                    onClick={() => {
-                        navigate(`/admin/exams/edit/${exam?.draftId ?? id}`);
-                    }}
-                    style={{ fontWeight: 600, borderRadius: '8px', background: '#4f46e5' }}
-                >
-                    Chỉnh sửa đề thi
+        <div className="@container mx-auto grid max-w-[1280px] grid-cols-1 gap-5 pb-10 text-[#102853]">
+            <ExamToolbar title="Chi tiết đề thi"
+                subtitle={`${exam.examType} · ${primarySection?.skillType ?? 'Chưa chọn kỹ năng'}`}>
+                <Button type="primary" size="large" icon={<EditOutlined />}
+                    className="border-transparent! bg-[#ffca55]! font-semibold! text-[#102853]! hover:bg-[#ffdb85]!"
+                    onClick={() => navigate(`/admin/exams/edit/${exam.draftId ?? id}`)}>
+                    {exam.draftId ? 'Chỉnh sửa bản nháp' : 'Chỉnh sửa đề thi'}
                 </Button>
-            </div>
-
-            <div
-                style={{
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    borderRadius: '16px',
-                    padding: '32px',
-                    color: '#fff',
-                }}
-            >
-                <h2 style={{ margin: 0, fontSize: '1.875rem', fontWeight: 800 }}>{exam.title}</h2>
-                <p style={{ margin: '12px 0 0', opacity: 0.85, fontSize: '1.125rem', whiteSpace: 'pre-wrap' }}>
-                    {exam.description ? renderFormattedText(exam.description) : 'Không có mô tả'}
-                </p>
-                <div style={{ display: 'flex', gap: '16px', marginTop: '24px', flexWrap: 'wrap' }}>
-                    <Tag
-                        style={{
-                            background: 'rgba(255,255,255,0.2)',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: '8px',
-                            padding: '6px 16px',
-                            fontSize: '1rem',
-                        }}
-                    >
-                        {exam.examType || 'N/A'}
+            </ExamToolbar>
+            <section className="rounded-2xl border border-[#dbe5f3] bg-white p-4 [overflow-wrap:anywhere] @[720px]:p-6">
+                <div className="mb-3 flex flex-wrap items-center gap-3">
+                    <Tag color={exam.isArchived ? 'default' : exam.isPublished ? 'green' : 'gold'}>
+                        V{exam.versionNumber ?? 1} · {exam.isArchived ? 'Đã lưu trữ' : exam.isPublished ? 'Đã xuất bản' : 'Bản nháp'}
                     </Tag>
-                    {primarySection ? (
-                        <Tag
-                            style={{
-                                background: 'rgba(255,255,255,0.2)',
-                                color: '#fff',
-                                border: 'none',
-                                borderRadius: '8px',
-                                padding: '6px 16px',
-                                fontSize: '1rem',
-                            }}
-                        >
-                            {primarySection.skillType}
-                        </Tag>
-                    ) : null}
-                    <span style={{ opacity: 0.9, fontSize: '1rem' }}>⏱ {exam.durationMinutes ?? '—'} phút</span>
-                    <span style={{ opacity: 0.9, fontSize: '1rem' }}>{scoreSummaryLabel}</span>
-                    <span style={{ opacity: 0.9, fontSize: '1rem' }}>V{exam.versionNumber} · {exam.isArchived ? 'Đã lưu trữ' : exam.isPublished ? 'Đã xuất bản' : 'Nháp'}</span>
+                    <span><ClockCircleOutlined /> {exam.durationMinutes ?? '—'} phút</span>
+                    {scoreSummaryLabel && <span>{scoreSummaryLabel}</span>}
                 </div>
-            </div>
-
+                <h2 className="text-xl font-bold leading-snug @[720px]:text-2xl">{exam.title}</h2>
+                {exam.description && <div className="mt-2 whitespace-pre-wrap leading-6 text-slate-600">{renderFormattedText(exam.description)}</div>}
+            </section>
             {hasLegacyMultiSection && (
                 <Alert
                     type="info"
@@ -129,24 +79,17 @@ export const ExamDetailPage = () => {
                 />
             )}
 
-            <div style={{ background: '#fff', borderRadius: '16px', padding: '24px', border: '1px solid #f1f5f9' }}>
+            {primarySection && <ExamContents section={primarySection} skill={primarySkill} />}
+            <div className="min-w-0 [overflow-wrap:anywhere]">
                 {primarySection ? (
-                    <div>
-                        <div style={{ fontWeight: 700, fontSize: '1.125rem', marginBottom: '16px', color: '#0f172a' }}>
-                            <BookOutlined
-                                style={{
-                                    marginRight: '8px',
-                                    color: SKILL_COLORS[primarySection.skillType] || '#0ea5e9',
-                                }}
-                            />
-                            {primarySection.title || primarySection.skillType}
-                        </div>
-                        <div>
-                            <ExamDetailSectionView section={primarySection} />
-                        </div>
-                    </div>
+                    <>
+                        {primarySection.title && primarySection.title.toLowerCase() !== `${primarySkill.toLowerCase()} section` && (
+                            <h3 className="mb-3 text-lg font-semibold">{primarySection.title}</h3>
+                        )}
+                        <ExamDetailSectionView section={primarySection} />
+                    </>
                 ) : (
-                    <Empty image={APP_EMPTY_IMAGE} imageStyle={{ height: 88 }} description="Đề thi chưa có section nào." />
+                    <Empty image={APP_EMPTY_IMAGE} imageStyle={{ height: 88 }} description="Đề thi chưa có nội dung." />
                 )}
                 <FloatButton.BackTop
                     type="primary"
@@ -156,6 +99,6 @@ export const ExamDetailPage = () => {
                     tooltip={<div>Lên đầu trang</div>}
                 />
             </div>
-        </motion.div>
+        </div>
     );
 };

@@ -27,7 +27,7 @@ export const ExamDetailSectionView: React.FC<ExamDetailSectionViewProps> = ({ se
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 {passages.map((p, pIdx) => (
                     <div
-                        key={pIdx}
+                        key={pIdx} id={`exam-part-${pIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 focus-visible:outline-blue-500"
                         style={{
                             background: '#fff',
                             borderRadius: '12px',
@@ -137,7 +137,7 @@ export const ExamDetailSectionView: React.FC<ExamDetailSectionViewProps> = ({ se
                 )}
                 {parts.map((lp, lpIdx) => (
                     <div
-                        key={lpIdx}
+                        key={lpIdx} id={`exam-part-${lpIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 focus-visible:outline-blue-500"
                         style={{
                             background: '#fff',
                             borderRadius: '12px',
@@ -310,7 +310,7 @@ export const ExamDetailSectionView: React.FC<ExamDetailSectionViewProps> = ({ se
 
                     return (
                         <div
-                            key={tIdx}
+                            key={tIdx} id={`exam-part-${tIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 focus-visible:outline-blue-500"
                             style={{
                                 background: '#fff',
                                 borderRadius: '12px',
@@ -384,7 +384,7 @@ export const ExamDetailSectionView: React.FC<ExamDetailSectionViewProps> = ({ se
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {parts.map((sp, spIdx) => (
                     <div
-                        key={spIdx}
+                        key={spIdx} id={`exam-part-${spIdx}`} tabIndex={-1} className="min-w-0 scroll-mt-64 focus-visible:outline-blue-500"
                         style={{
                             background: '#fff',
                             borderRadius: '12px',
