@@ -1,3 +1,4 @@
+import { WordDrop } from '../components/WordDrop';
 import { AppDrawer } from '@/components/AppDrawer';
 import React, { useState } from 'react';
 import {
@@ -272,6 +273,7 @@ export const FlashcardDeckListPage: React.FC = () => {
                             <div className="practice-tools">
                                 <span>{deck.totalCards} thẻ</span>
                                 <Button onClick={() => navigate('/app/flashcards/' + deck.id)}>Chi tiết</Button>
+                                <WordDrop deck={deck} />
                                 <Button type="primary" icon={<PlayCircleOutlined />} disabled={!deck.totalCards}
                                     onClick={() => navigate('/app/flashcards/' + deck.id + '/study')}>Học ngay</Button>
                             </div>

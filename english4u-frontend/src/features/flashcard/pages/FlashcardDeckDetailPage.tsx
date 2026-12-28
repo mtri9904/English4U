@@ -1,3 +1,4 @@
+import { WordDrop } from '../components/WordDrop';
 import React, { useState } from 'react';
 import {
     Card,
@@ -157,6 +158,7 @@ export const FlashcardDeckDetailPage: React.FC = () => {
                 </div>
 
                 <Space wrap size="middle">
+                    <WordDrop deck={deck} />
                     <Button
                         type="primary"
                         size="large"
