@@ -1,86 +1,44 @@
-import React, { useState, useMemo } from 'react';
-import { Table, Input, Card } from 'antd';
+import { useMemo, useState } from 'react';
+import { Input, Table } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
 import { createTablePagination } from '@/components/AppPagination';
-import type { LeaderboardItem } from '../types/leaderboard.types';
+import type { LeaderboardCategory, LeaderboardItem } from '../types/leaderboard.types';
 import { createAdminLeaderboardColumns } from '../configs/adminLeaderboard.columns';
 
-interface AdminLeaderboardTableProps {
+interface Props {
     items: LeaderboardItem[];
+    activeLearners: number;
+    category: LeaderboardCategory;
 }
 
-export const AdminLeaderboardTable: React.FC<AdminLeaderboardTableProps> = ({ items }) => {
-    const [searchText, setSearchText] = useState('');
-    const navigate = useNavigate();
+export function AdminLeaderboardTable({ items, activeLearners, category }: Props) {
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [size, setSize] = useState(10);
+    const query = search.trim().toLowerCase();
+    const rows = useMemo(() => !query ? items : items.filter(item =>
+        [item.displayName, item.email, item.topBadge].some(value => value?.toLowerCase().includes(query))
+    ), [items, query]);
+    const columns = useMemo(() => createAdminLeaderboardColumns(category), [category]);
 
-    const filteredItems = useMemo(() => {
-        if (!searchText.trim()) return items;
-        const q = searchText.toLowerCase();
-        return items.filter(
-            (item) =>
-                item.displayName.toLowerCase().includes(q) ||
-                item.email.toLowerCase().includes(q) ||
-                (item.topBadge && item.topBadge.toLowerCase().includes(q))
-        );
-    }, [items, searchText]);
-
-    const columns = useMemo(
-        () =>
-            createAdminLeaderboardColumns({
-                onViewUserDetail: () => navigate('/admin/users'),
-            }),
-        [navigate]
-    );
-
-    return (
-        <Card
-            bordered={false}
-            style={{
-                borderRadius: '16px',
-                background: '#fff',
-                boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
-                border: '1px solid #e2e8f0',
-            }}
-            styles={{ body: { padding: '20px 24px' } }}
-        >
-            {/* Table Search & Filter Bar */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '12px',
-                    marginBottom: '20px',
-                }}
-            >
-                <Input
-                    placeholder="Tìm theo tên học viên, email hoặc danh hiệu..."
-                    prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    allowClear
-                    style={{ maxWidth: '380px', borderRadius: '10px' }}
-                />
-                <span style={{ fontSize: '13px', color: '#64748b' }}>
-                    Hiển thị <strong>{filteredItems.length}</strong> / <strong>{items.length}</strong> học viên
-                </span>
+    return <>
+        <div className="my-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 className="text-lg font-bold">Bảng xếp hạng</h2>
+                <p className="text-[13px] text-slate-600" aria-live="polite">{query
+                    ? `Tìm thấy ${rows.length} trong số ${items.length} học viên`
+                    : `${activeLearners} trong số ${items.length} học viên đã luyện tập trong kỳ`}</p>
             </div>
-
-            <Table
-                dataSource={filteredItems}
-                columns={columns}
-                rowKey="userId"
-                scroll={{ x: 850 }}
-                pagination={createTablePagination({
-                    total: filteredItems.length,
-                    pageSize: 10,
-                    pageSizeOptions: ['10', '20', '50'],
-                    showSizeChanger: true,
-                    entityLabel: 'học viên',
-                })}
-            />
-        </Card>
-    );
-};
+            <Input placeholder="Tìm tên, email hoặc huy hiệu" aria-label="Tìm học viên"
+                className="w-full! @[660px]:max-w-96" size="large" allowClear prefix={<SearchOutlined className="text-slate-500" />}
+                value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        </div>
+        <Table className="interaction-table ranking-table tabular-nums" dataSource={rows} columns={columns} rowKey="userId"
+            locale={{ emptyText: query ? 'Không tìm thấy học viên phù hợp.' : 'Chưa có học viên tham gia.' }}
+            pagination={createTablePagination({
+                variant: 'admin', entityLabel: 'học viên', total: rows.length, pageSize: size,
+                current: Math.min(page, Math.max(1, Math.ceil(rows.length / size))),
+                onChange: (next, count) => { setSize(count); setPage(count === size ? next : 1); },
+            })} />
+    </>;
+}

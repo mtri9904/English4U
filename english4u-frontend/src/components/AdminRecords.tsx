@@ -33,6 +33,7 @@ interface RecordsProps<T extends object> {
 }
 
 const themes = {
+    leaderboard: { image: 'admin-leaderboard', color: '#263575' },
     ai: { image: 'admin-ai', color: '#193566' },
     notifications: { image: 'admin-notifications', color: '#104668' },
     feedback: { image: 'admin-feedback', color: '#71304d' },
