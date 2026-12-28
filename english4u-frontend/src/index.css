@@ -3,6 +3,41 @@
 
 @layer theme, base, antd, components, utilities;
 
+@media (max-width: 767px) {
+    .app-pagination.ant-pagination {
+        width: 100%;
+        min-width: 0;
+        container-type: inline-size;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .app-pagination.ant-pagination > li {
+        margin-inline: 0;
+    }
+    .app-pagination.ant-pagination > .ant-pagination-total-text,
+    .app-pagination.ant-pagination > .ant-pagination-options {
+        flex-basis: 100%;
+        text-align: center;
+        height: auto;
+        line-height: 1.6;
+        white-space: normal;
+    }
+    /* Keep the arrows and adjacent pages together in narrow table panels. */
+    @container (width < 440px) {
+        .app-pagination.ant-pagination > :is(.ant-pagination-jump-prev, .ant-pagination-jump-next),
+        .app-pagination.ant-pagination:has(.ant-pagination-item-5, .ant-pagination-jump-next, .ant-pagination-jump-prev)
+            > .ant-pagination-item:not(.ant-pagination-item-active, :has(+ .ant-pagination-item-active), .ant-pagination-item-active + li) {
+            display: none;
+        }
+    }
+    @container (width < 222px) {
+        .app-pagination.ant-pagination > .ant-pagination-item:not(.ant-pagination-item-active) {
+            display: none;
+        }
+    }
+}
+
 @layer base {
     :root {
         --color-primary: #137dc5;

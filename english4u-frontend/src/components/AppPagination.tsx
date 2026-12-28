@@ -71,6 +71,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
             >
                 {showTotal !== false && renderPaginationTotal(totalCount, [start, end], entityLabel)}
                 <Pagination
+                    className="app-pagination"
                     size={size}
                     current={current}
                     pageSize={pageSize}
@@ -94,6 +95,7 @@ export const AppPagination: React.FC<AppPaginationProps> = ({
     return (
         <div className={`flex items-center ${justifyClass} py-4 px-4 sm:px-6 ${className || ''}`} style={style}>
             <Pagination
+                className="app-pagination"
                 size={size}
                 current={current}
                 pageSize={pageSize}
@@ -133,6 +135,7 @@ export const createTablePagination = ({
     showSizeChanger = true,
 }: TablePaginationOptions = {}): TablePaginationConfig => {
     const config: TablePaginationConfig = {
+        className: 'app-pagination',
         size: getPaginationSize(variant),
         pageSize,
         showSizeChanger,
