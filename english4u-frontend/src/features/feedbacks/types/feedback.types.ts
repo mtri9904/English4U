@@ -24,6 +24,7 @@ export interface FeedbackListItem {
     currentPageUrl?: string;
     createdAt: string;
     senderName: string;
+    senderAvatarUrl?: string | null;
     senderRole: string;
 }
 

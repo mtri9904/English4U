@@ -12,13 +12,6 @@ export const resolveRole = (role: string): RoleFilter => {
 };
 
 /**
- * Generate avatar initials from user display name
- */
-export const avatarChar = (name: string): string => {
-    return (name || 'N').trim().charAt(0).toUpperCase();
-};
-
-/**
  * Get style configuration by role
  */
 export const roleStyle = (role: string): { bg: string; color: string; label: string } => {

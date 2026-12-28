@@ -1,9 +1,10 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import { LevelProgress, useLevelUp } from '@/features/gamification/LevelProgress';
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import { LoadMore, nextPage } from '@/components/LoadMore';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useState, useEffect } from 'react';
-import { Layout, Tooltip, Avatar, Dropdown, Badge, Button, theme, Popover, Spin } from 'antd';
+import { Layout, Tooltip, Dropdown, Badge, Button, theme, Popover, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import {
     HomeOutlined,
@@ -318,9 +319,7 @@ export const ClientLayout: React.FC = () => {
                     </Popover>
                     <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
                         <button className="learner-account" type="button" aria-label={level ? 'Tài khoản, cấp ' + level.currentLevel : 'Tài khoản'}>
-                            <Avatar size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }}>
-                                {profile?.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                            </Avatar>
+                            <UserAvatar name={profile?.displayName} size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }} />
                             {level && <span style={{ background: '#e6f0ff', color: '#134fbe', fontSize: 12,
                                 fontWeight: 700, padding: '3px 7px', lineHeight: '18px', borderRadius: 8, whiteSpace: 'nowrap' }}>
                                 Cấp {level.currentLevel}

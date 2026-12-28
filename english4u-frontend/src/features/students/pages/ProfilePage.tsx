@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import React, { useEffect } from 'react';
-import { Avatar, Button, Form, Input, message, Badge, Upload, Modal, Collapse } from 'antd';
+import { Button, Form, Input, message, Badge, Upload, Modal, Collapse } from 'antd';
 import { PageLoadingState, PageErrorState } from '@/components';
 import {
     UserOutlined,
@@ -140,9 +141,7 @@ export const ProfilePage: React.FC = () => {
                     <div className="admin-photo">
                         <Upload accept="image/*" showUploadList={false} beforeUpload={handleAvatarUpload}>
                             <button type="button" aria-label="Đổi ảnh đại diện">
-                                <Avatar size={96} src={profile.avatarUrl} style={{ background: '#1756c9' }}>
-                                    {profile.displayName?.charAt(0).toUpperCase() || 'A'}
-                                </Avatar>
+                                <UserAvatar name={profile.displayName} size={96} src={profile.avatarUrl} style={{ background: '#1756c9' }} />
                                 <CameraOutlined />
                             </button>
                         </Upload>

@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Tag, Button } from 'antd';
+import { Tag, Button } from 'antd';
 import {
     ThunderboltFilled,
     FireFilled,
@@ -57,17 +58,14 @@ export const createAdminLeaderboardColumns = (
         key: 'user',
         render: (_, record) => (
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Avatar
+                <UserAvatar name={record.displayName}
                     src={record.avatarUrl}
                     size={42}
                     style={{
                         backgroundColor: record.rank === 1 ? '#f59e0b' : '#3b82f6',
                         fontWeight: 600,
                         flexShrink: 0,
-                    }}
-                >
-                    {record.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                </Avatar>
+                    }} />
                 <div>
                     <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '14px' }}>
                         {record.displayName}

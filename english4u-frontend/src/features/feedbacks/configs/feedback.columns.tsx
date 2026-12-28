@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Button, Typography, Tag } from 'antd';
+import { Button, Typography, Tag } from 'antd';
 import { RightOutlined } from '@ant-design/icons';
 import { FeedbackCategory, FeedbackState } from '../components/FeedbackMeta';
 import { FEEDBACK_PRIORITIES } from '../constants/feedback.constants';
@@ -19,7 +20,7 @@ export function createFeedbackColumns({ onSelectFeedback }: {
         {
             title: 'Người gửi', key: 'sender', width: '20%',
             render: (_, item) => <div className="interaction-person">
-                <Avatar style={{ background: '#fbeaf1', color: '#872f55' }}>{item.senderName?.charAt(0).toUpperCase() || '?'}</Avatar>
+                <UserAvatar name={item.senderName} src={item.senderAvatarUrl} style={{ background: '#fbeaf1', color: '#872f55' }} />
                 <div><strong>{item.senderName}</strong><small>{item.senderRole}</small></div>
             </div>,
         },

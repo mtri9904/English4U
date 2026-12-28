@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import { useMemo, useState, useCallback } from 'react';
-import { Avatar, Badge, Button, message, Modal, Popconfirm, Select, Tag } from 'antd';
+import { Badge, Button, message, Modal, Popconfirm, Select, Tag } from 'antd';
 import { TeamOutlined, UnlockOutlined, GlobalOutlined, TrophyOutlined, CrownOutlined, UserOutlined } from '@ant-design/icons';
 import { AdminRecords, RecordDrawer } from '@/components/AdminRecords';
 import {
@@ -165,9 +166,7 @@ export const StudentManagementPage = () => {
             onClose={() => setSelectedStudentId(null)} onRetry={() => retryDetail()}>
             {user && <>
                 <header className="flex items-start gap-4">
-                    <Avatar size={60} src={user.avatarUrl} style={{ flexShrink: 0, background: '#1756c9' }}>
-                        {(user.displayName || user.email).charAt(0).toUpperCase()}
-                    </Avatar>
+                    <UserAvatar name={user.displayName || user.email} size={60} src={user.avatarUrl} style={{ flexShrink: 0, background: '#1756c9' }} />
                     <div className="min-w-0"><h2>{user.displayName || 'Chưa đặt tên'}</h2>
                         <p className="mb-2 text-slate-600">{user.email}</p>
                         <Tag color="blue">{getRoleVisual(user.roleName).label}</Tag>

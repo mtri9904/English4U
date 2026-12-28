@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Tag, Button } from 'antd';
+import { Tag, Button } from 'antd';
 import { CloudServerOutlined, RightOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { ActivityLogListItem } from '../types/activityLog.types';
@@ -39,10 +40,8 @@ export const createActivityLogColumns = ({
     {
         title: 'Người thực hiện', key: 'actor', width: '25%',
         render: (_, log) => <div className="interaction-person">
-            <Avatar size={36} style={{ background: '#eeedfc', color: '#483b94' }}
-                icon={log.userRole === 'System' ? <CloudServerOutlined /> : undefined}>
-                {log.userRole !== 'System' && (log.userName || '?').charAt(0).toUpperCase()}
-            </Avatar>
+            <UserAvatar name={log.userName} src={log.userAvatarUrl} size={36} style={{ background: '#eeedfc', color: '#483b94' }}
+                icon={log.userRole === 'System' ? <CloudServerOutlined /> : undefined} />
             <div>
                 <strong>{log.userName || (log.userRole === 'System' ? 'Hệ thống' : 'Không xác định')}</strong>
                 <small>{log.userEmail || log.userRole}</small>

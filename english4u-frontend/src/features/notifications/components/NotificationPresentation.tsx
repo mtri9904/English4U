@@ -1,7 +1,8 @@
-import { Avatar, Tag } from 'antd';
+import { UserAvatar } from '@/components/UserAvatar';
+import { Tag } from 'antd';
 import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, EditOutlined, MailOutlined, SendOutlined } from '@ant-design/icons';
 import type { NotificationListItemDto } from '../types/notification.types';
-import { avatarChar, roleStyle } from '../utils/notification.utils';
+import { roleStyle } from '../utils/notification.utils';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 
 export function NoticeHeading({ mode }: { mode: 'create' | 'edit' | 'view' }) {
@@ -25,7 +26,7 @@ export function NoticeRecipient({ item }: { item: NotificationListItemDto }) {
             </Tag>
         </div>
         <div className="flex items-center gap-3 [overflow-wrap:anywhere]">
-            <Avatar size={44} style={{ background: '#e6efff', color: '#1756c9', flexShrink: 0 }}>{avatarChar(item.userDisplayName)}</Avatar>
+            <UserAvatar name={item.userDisplayName} src={item.userAvatarUrl} group={(item.recipientCount ?? 1) > 1} size={44} style={{ background: '#e6efff', color: '#1756c9', flexShrink: 0 }} />
             <div>
                 <strong className="text-[15px]">{item.userDisplayName}</strong>
                 <span className="ml-2 text-xs text-slate-600">{roleStyle(item.userRole).label}</span>

@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import React from 'react';
-import { Form, Input, Select, Segmented, Avatar, Button, type FormInstance } from 'antd';
+import { Form, Input, Select, Segmented, Button, type FormInstance } from 'antd';
 import { NoticeHeading, NoticeMessage, NoticeRecipient } from './NotificationPresentation';
 import type { NotificationListItemDto } from '../types/notification.types';
 import { TeamOutlined, UserOutlined, SendOutlined, DeleteOutlined, CheckOutlined } from '@ant-design/icons';
@@ -77,9 +78,7 @@ export const NotificationEditorDrawer: React.FC<NotificationEditorDrawerProps> =
                             </Form.Item>
                             {selectedUsers.length > 0 && <ul className="-mt-2 mb-5 max-h-44 divide-y divide-slate-200 overflow-auto">
                                 {selectedUsers.map(user => <li key={user.id} className="flex items-center gap-3 py-2">
-                                    <Avatar src={user.avatarUrl || undefined} style={{ flexShrink: 0 }}>
-                                        {(user.displayName || user.email).charAt(0).toUpperCase()}
-                                    </Avatar>
+                                    <UserAvatar name={user.displayName || user.email} src={user.avatarUrl || undefined} style={{ flexShrink: 0 }} />
                                     <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                         <strong>{user.displayName || 'Chưa đặt tên'}</strong>
                                         <div className="text-[13px] text-slate-600">{user.email}</div>

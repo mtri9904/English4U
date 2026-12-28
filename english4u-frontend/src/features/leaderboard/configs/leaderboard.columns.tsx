@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Tag } from 'antd';
+import { Tag } from 'antd';
 import { ThunderboltFilled } from '@ant-design/icons';
 import type { LeaderboardItem } from '../types/leaderboard.types';
 
@@ -27,16 +28,13 @@ export const createLeaderboardColumns = (): ColumnsType<LeaderboardItem> => [
         key: 'user',
         render: (_, record) => (
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Avatar
+                <UserAvatar name={record.displayName}
                     src={record.avatarUrl}
                     size={40}
                     style={{
                         backgroundColor: record.isCurrentUser ? '#2563eb' : '#64748b',
                         fontWeight: 600,
-                    }}
-                >
-                    {record.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                </Avatar>
+                    }} />
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <span

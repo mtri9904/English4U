@@ -1,4 +1,5 @@
-import { Avatar, Button, Upload } from 'antd';
+import { UserAvatar } from '@/components/UserAvatar';
+import { Button, Upload } from 'antd';
 import { ArrowRightOutlined, CameraOutlined } from '@ant-design/icons';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
 import type { UserProfileDto } from '../../types/user.types';
@@ -19,9 +20,7 @@ export const ProfileHeroHeader: React.FC<ProfileHeroHeaderProps> = ({
         <header className="profile-cover">
             <Upload accept="image/*" showUploadList={false} beforeUpload={onAvatarUpload}>
                 <button type="button" className="profile-photo" aria-label="Đổi ảnh đại diện">
-                    <Avatar size={94} src={profile.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + profile.id}>
-                        {name.charAt(0).toUpperCase()}
-                    </Avatar>
+                    <UserAvatar name={name} size={94} src={profile.avatarUrl} />
                     <CameraOutlined />
                 </button>
             </Upload>

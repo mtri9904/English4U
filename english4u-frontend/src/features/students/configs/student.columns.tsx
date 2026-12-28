@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { ColumnsType } from 'antd/es/table';
-import { Avatar, Badge, Button, Tag, Dropdown } from 'antd';
+import { Badge, Button, Tag, Dropdown } from 'antd';
 import {
     DeleteOutlined,
     EyeOutlined,
@@ -25,9 +26,7 @@ export const createStudentColumns = ({
     {
         title: 'Tài khoản', key: 'student',
         render: (_, user) => <div className="interaction-person">
-            <Avatar src={user.avatarUrl} size={40} style={{ color: '#1756c9', background: '#e6efff' }}>
-                {(user.displayName || user.email).charAt(0).toUpperCase()}
-            </Avatar>
+            <UserAvatar name={user.displayName || user.email} src={user.avatarUrl} size={40} style={{ color: '#1756c9', background: '#e6efff' }} />
             <div className="interaction-text">
                 <button type="button" onClick={() => onViewQuick(user.id)}>{user.displayName || 'Chưa đặt tên'}</button>
                 <small>{user.email}</small>

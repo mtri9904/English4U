@@ -1,8 +1,9 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import './admin-layout.css';
 import './notification-inbox.css';
 import { ResponsiveSidebar, useSidebar } from './ResponsiveSidebar';
 import React, { useState, useEffect, useMemo } from 'react';
-import { Layout, Segmented, Tooltip, Button, Dropdown, Avatar, MenuProps, message, Badge, Popover, Spin } from 'antd';
+import { Layout, Segmented, Tooltip, Button, Dropdown, MenuProps, message, Badge, Popover, Spin } from 'antd';
 import {
     DashboardOutlined,
     DownOutlined,
@@ -304,9 +305,7 @@ export const AdminLayout: React.FC = () => {
                         </Popover>
                         <Dropdown menu={userMenu} placement="bottomRight" trigger={['click']}>
                             <button type="button" className="admin-user" aria-label="Menu tài khoản">
-                                <Avatar size={36} src={profile?.avatarUrl} style={{ backgroundColor: '#1756c9' }}>
-                                    {profile?.displayName?.charAt(0)?.toUpperCase() || 'A'}
-                                </Avatar>
+                                <UserAvatar name={profile?.displayName} size={36} src={profile?.avatarUrl} style={{ backgroundColor: '#1756c9' }} />
                                 {!isMobile && <><strong>{profile?.displayName || 'Quản trị viên'}</strong><DownOutlined /></>}
                             </button>
                         </Dropdown>

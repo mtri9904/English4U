@@ -76,6 +76,8 @@ public sealed class AuditLogService(
                 l.CreatedAt.ToString("o"),
                 l.UserId,
                 l.UserName,
+                l.UserRole == "System" ? null : dbContext.Users
+                    .Where(u => u.Id == l.UserId).Select(u => u.AvatarUrl).FirstOrDefault(),
                 l.UserEmail,
                 l.UserRole,
                 l.Subsystem,

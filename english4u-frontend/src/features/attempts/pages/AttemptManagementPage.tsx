@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import { useMemo, useState } from 'react';
-import { Avatar, Button, Progress, Segmented, Tag } from 'antd';
+import { Button, Progress, Segmented, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { TeamOutlined, TrophyOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, RightOutlined, PlaySquareOutlined } from '@ant-design/icons';
 import { AdminRecords, RecordDrawer } from '@/components/AdminRecords';
@@ -111,9 +112,7 @@ export const AttemptManagementPage = () => {
         {
             title: 'Học viên', key: 'user', width: '25%',
             render: (_, row) => <div className="interaction-person">
-                <Avatar size={40} style={{ background: '#e6efff', color: '#1756c9' }}>
-                    {(row.userDisplayName || row.userEmail || '?').charAt(0).toUpperCase()}
-                </Avatar>
+                <UserAvatar name={row.userDisplayName || row.userEmail} src={row.userAvatarUrl} size={40} style={{ background: '#e6efff', color: '#1756c9' }} />
                 <div><strong>{row.userDisplayName || '—'}</strong><small>{row.userEmail}</small></div>
             </div>,
         },

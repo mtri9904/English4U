@@ -5,6 +5,7 @@ public sealed record AuditLogListItemDto(
     string CreatedAt,
     Guid? UserId,
     string UserName,
+    string? UserAvatarUrl,
     string? UserEmail,
     string? UserRole,
     string Subsystem,

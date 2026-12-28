@@ -31,6 +31,7 @@ public sealed partial class ExamExecutionService
                     .Select(section => section.SkillType)
                     .FirstOrDefault(),
                 UserDisplayName = item.User.DisplayName ?? item.User.Email,
+                UserAvatarUrl = item.User.AvatarUrl,
                 UserEmail = item.User.Email,
                 item.Status,
                 item.StartedAt,
@@ -132,6 +133,7 @@ public sealed partial class ExamExecutionService
                 item.ExamType,
                 NormalizeSkillType(item.SkillType),
                 item.UserDisplayName,
+                item.UserAvatarUrl,
                 item.UserEmail,
                 NormalizeSessionStatus(item.Status),
                 item.StartedAt,
@@ -171,6 +173,7 @@ public sealed partial class ExamExecutionService
                     .Select(section => section.SkillType)
                     .FirstOrDefault(),
                 UserDisplayName = item.User.DisplayName ?? item.User.Email,
+                UserAvatarUrl = item.User.AvatarUrl,
                 UserEmail = item.User.Email,
                 item.Status,
                 item.StartedAt,
@@ -279,6 +282,7 @@ public sealed partial class ExamExecutionService
             item.ExamType,
             NormalizeSkillType(item.SkillType),
             item.UserDisplayName,
+            item.UserAvatarUrl,
             item.UserEmail,
             NormalizeSessionStatus(item.Status),
             item.StartedAt,
@@ -539,6 +543,7 @@ public sealed partial class ExamExecutionService
                     .Select(sec => sec.SkillType)
                     .FirstOrDefault(),
                 UserDisplayName = s.User.DisplayName ?? s.User.Email,
+                UserAvatarUrl = s.User.AvatarUrl,
                 UserEmail = s.User.Email,
                 s.Status,
                 s.StartedAt,
@@ -669,6 +674,7 @@ public sealed partial class ExamExecutionService
                 item.ExamType,
                 NormalizeSkillType(item.SkillType),
                 item.UserDisplayName,
+                item.UserAvatarUrl,
                 item.UserEmail,
                 NormalizeSessionStatus(item.Status),
                 item.StartedAt,

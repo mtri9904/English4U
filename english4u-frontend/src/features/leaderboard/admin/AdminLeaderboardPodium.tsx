@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import React from 'react';
-import { Card, Avatar, Tag } from 'antd';
+import { Card, Tag } from 'antd';
 import type { LeaderboardItem } from '../types/leaderboard.types';
 
 interface AdminLeaderboardPodiumProps {
@@ -54,7 +55,7 @@ export const AdminLeaderboardPodium: React.FC<AdminLeaderboardPodiumProps> = ({ 
                             👑
                         </div>
                     )}
-                    <Avatar
+                    <UserAvatar name={item.displayName}
                         src={item.avatarUrl}
                         size={isFirst ? 80 : 66}
                         style={{
@@ -63,10 +64,7 @@ export const AdminLeaderboardPodium: React.FC<AdminLeaderboardPodiumProps> = ({ 
                             fontSize: isFirst ? '26px' : '20px',
                             fontWeight: 700,
                             backgroundColor: isFirst ? '#f59e0b' : rank === 2 ? '#64748b' : '#d97706',
-                        }}
-                    >
-                        {item.displayName?.charAt(0)?.toUpperCase() || 'U'}
-                    </Avatar>
+                        }} />
 
                     {/* Number Badge */}
                     <div

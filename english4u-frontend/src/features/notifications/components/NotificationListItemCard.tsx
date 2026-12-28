@@ -1,7 +1,8 @@
-import { Avatar, Button, Tag, Tooltip } from 'antd';
+import { UserAvatar } from '@/components/UserAvatar';
+import { Button, Tag, Tooltip } from 'antd';
 import { DeleteOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
-import { avatarChar, roleStyle } from '../utils/notification.utils';
+import { roleStyle } from '../utils/notification.utils';
 import type { NotificationListItemDto } from '../types/notification.types';
 
 interface Props {
@@ -20,7 +21,7 @@ export function NotificationListItemCard({ item, isDeleting, onView, onEdit, onD
             <small>{formatDateTimeToMinute(item.createdAt)}</small>
         </div>
         <div className="interaction-person">
-            <Avatar style={{ background: '#e6efff', color: '#1756c9' }}>{avatarChar(item.userDisplayName)}</Avatar>
+            <UserAvatar name={item.userDisplayName} src={item.userAvatarUrl} group={(item.recipientCount ?? 1) > 1} style={{ background: '#e6efff', color: '#1756c9' }} />
             <div><strong>{item.userDisplayName}</strong><small>{item.userEmail}</small><small>{roleStyle(item.userRole).label}</small></div>
         </div>
         <Tag color={item.isRead ? 'success' : 'blue'}>{item.isRead ? 'Đã đọc' : 'Chưa đọc'}</Tag>

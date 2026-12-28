@@ -3,6 +3,7 @@ export interface ActivityLogListItem {
     createdAt: string;
     userId?: string | null;
     userName: string;
+    userAvatarUrl?: string | null;
     userEmail?: string | null;
     userRole?: string | null;
     subsystem: string;

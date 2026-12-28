@@ -21,7 +21,8 @@ public sealed record FeedbackListItemDto(
     string? CurrentPageUrl,
     string CreatedAt,
     string SenderName,
-    string SenderRole
+    string SenderRole,
+    string? SenderAvatarUrl = null
 );
 
 public sealed record FeedbackActivityLogDto(

@@ -200,7 +200,7 @@ public sealed class FeedbackService(
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        var dtos = items.Select(MapToListItemDto).ToList();
+        var dtos = items.Select(f => MapToListItemDto(f) with { SenderAvatarUrl = f.User?.AvatarUrl }).ToList();
 
         return new PagedResult<FeedbackListItemDto>(dtos, totalCount, pageNumber, pageSize);
     }

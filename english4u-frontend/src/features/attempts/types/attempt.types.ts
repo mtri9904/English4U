@@ -20,6 +20,7 @@ export interface AdminAttemptListItemDto {
     examType: string | null;
     skillType: string;
     userDisplayName: string;
+    userAvatarUrl?: string | null;
     userEmail: string;
     status: string;
     startedAt: string;

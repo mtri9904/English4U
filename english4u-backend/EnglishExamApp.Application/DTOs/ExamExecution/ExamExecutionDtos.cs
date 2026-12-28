@@ -277,6 +277,7 @@ public sealed record AdminAttemptListItemDto(
     string? ExamType,
     string SkillType,
     string UserDisplayName,
+    string? UserAvatarUrl,
     string UserEmail,
     string Status,
     DateTime StartedAt,

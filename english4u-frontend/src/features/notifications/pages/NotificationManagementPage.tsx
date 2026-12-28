@@ -1,6 +1,7 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import { useMemo, useState } from 'react';
 import '@/layouts/admin-interactions.css';
-import { Button, Modal, Form, Empty, Skeleton, message, Avatar } from 'antd';
+import { Button, Modal, Form, Empty, Skeleton, message } from 'antd';
 import { AdminBanner } from '@/components/AdminRecords';
 import { PlusOutlined } from '@ant-design/icons';
 import { useUrlFilters } from '@/shared/hooks';
@@ -105,9 +106,7 @@ export const NotificationManagementPage = () => {
         return users.map((u) => ({
             label: (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 0' }}>
-                    <Avatar src={u.avatarUrl || undefined} size="small" style={{ backgroundColor: '#0ea5e9', flexShrink: 0 }}>
-                        {(u.displayName || u.email).charAt(0).toUpperCase()}
-                    </Avatar>
+                    <UserAvatar name={u.displayName || u.email} src={u.avatarUrl || undefined} size="small" style={{ backgroundColor: '#0ea5e9', flexShrink: 0 }} />
                     <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                         <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.85rem' }}>
                             {u.displayName || 'Chưa đặt tên'}

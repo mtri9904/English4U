@@ -2,6 +2,8 @@ export interface NotificationListItemDto {
     id: string;
     userId: string;
     userDisplayName: string;
+    userAvatarUrl?: string | null;
+    recipientCount?: number;
     userEmail: string;
     userRole: string;
     title: string;
