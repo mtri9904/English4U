@@ -74,7 +74,6 @@ export interface UserOverviewDto {
     lastLoginAt: string | null;
     lastSeenAt: string | null;
     roleName: string;
-    subscriptionName: string | null;
     currentLevel: string | null;
     averageScore: number;
 }
@@ -99,7 +98,6 @@ export interface UserManagementStatsDto {
     activeUsers: number;
     onlineUsers: number;
     globalAverageScore: number;
-    premiumUsers: number;
 }
 
 export type AdminUserStatsDto = UserManagementStatsDto;
@@ -111,7 +109,6 @@ export interface UserPagedRequest {
     pageSize?: number;
     searchTerm?: string;
     isActive?: boolean;
-    subscriptionId?: string;
     sortBy?: string;
     sortDescending?: boolean;
 }

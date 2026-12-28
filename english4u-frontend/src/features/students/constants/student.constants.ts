@@ -1,9 +1,3 @@
-export const STUDENT_PLAN_CONFIG: Record<string, { bg: string; color: string }> = {
-    Free: { bg: '#f1f5f9', color: '#475569' },
-    Pro: { bg: '#dbeafe', color: '#1d4ed8' },
-    Premium: { bg: '#fef3c7', color: '#92400e' },
-};
-
 export const STUDENT_ROLE_VISUAL_MAP: Record<string, { label: string; bg: string; color: string; border: string }> = {
     Student: { label: 'Học viên', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
     Admin: { label: 'Quản trị', bg: '#fff7ed', color: '#c2410c', border: '#fed7aa' },
@@ -36,5 +30,4 @@ export const PROFILE_GOAL_OPTIONS = [
 ];
 
 // Aliases for backwards compatibility
-export const planConfig = STUDENT_PLAN_CONFIG;
 export const roleVisualMap = STUDENT_ROLE_VISUAL_MAP;

@@ -31,7 +31,6 @@ public class User
     public DateTime? LastActivityAt { get; set; }
 
     public ICollection<UserRole> UserRoles { get; set; } = [];
-    public ICollection<UserSubscription> UserSubscriptions { get; set; } = [];
     public ICollection<Payment> Payments { get; set; } = [];
     public ICollection<Exam> CreatedExams { get; set; } = [];
     public ICollection<DocumentUpload> DocumentUploads { get; set; } = [];

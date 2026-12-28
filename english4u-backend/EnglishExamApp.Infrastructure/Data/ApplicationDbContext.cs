@@ -10,8 +10,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
-    public DbSet<Subscription> Subscriptions => Set<Subscription>();
-    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Exam> Exams => Set<Exam>();
     public DbSet<ExamSection> ExamSections => Set<ExamSection>();
@@ -107,32 +105,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.Property(e => e.RoleId).HasColumnName("roleId").HasMaxLength(36);
             entity.HasOne(e => e.User).WithMany(u => u.UserRoles).HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Role).WithMany(r => r.UserRoles).HasForeignKey(e => e.RoleId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<Subscription>(entity =>
-        {
-            entity.ToTable("subscriptions");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id").HasMaxLength(36);
-            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(255).IsRequired();
-            entity.Property(e => e.Price).HasColumnName("price").HasColumnType("decimal(18,2)");
-            entity.Property(e => e.DurationDays).HasColumnName("durationDays");
-            entity.Property(e => e.Features).HasColumnName("features");
-            entity.Property(e => e.IsActive).HasColumnName("isActive").HasDefaultValue(true);
-        });
-
-        modelBuilder.Entity<UserSubscription>(entity =>
-        {
-            entity.ToTable("user_subscriptions");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id").HasMaxLength(36);
-            entity.Property(e => e.UserId).HasColumnName("userId").HasMaxLength(36);
-            entity.Property(e => e.SubscriptionId).HasColumnName("subscriptionId").HasMaxLength(36);
-            entity.Property(e => e.StartDate).HasColumnName("startDate");
-            entity.Property(e => e.EndDate).HasColumnName("endDate");
-            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(50);
-            entity.HasOne(e => e.User).WithMany(u => u.UserSubscriptions).HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(e => e.Subscription).WithMany(s => s.UserSubscriptions).HasForeignKey(e => e.SubscriptionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Payment>(entity =>

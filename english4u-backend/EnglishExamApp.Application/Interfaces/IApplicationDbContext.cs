@@ -11,8 +11,6 @@ public interface IApplicationDbContext
     DbSet<User> Users { get; }
     DbSet<Role> Roles { get; }
     DbSet<UserRole> UserRoles { get; }
-    DbSet<Subscription> Subscriptions { get; }
-    DbSet<UserSubscription> UserSubscriptions { get; }
     DbSet<Payment> Payments { get; }
     DbSet<Exam> Exams { get; }
     DbSet<ExamSection> ExamSections { get; }

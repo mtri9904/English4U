@@ -12,7 +12,6 @@ public record UserOverviewDto(
     string? LastLoginAt,
     string? LastSeenAt,
     string RoleName,
-    string? SubscriptionName, // Plan: Premium, Pro, Free
     string? CurrentLevel,     // Level: B2, B1, A2...
     double AverageScore       // Average Score
 );
@@ -32,7 +31,6 @@ public record UserDetailDto(
     string? LastLoginAt,
     string? LastSeenAt,
     string RoleName,
-    string? SubscriptionName,
     string? CurrentLevel,
     int TotalExamsTaken,
     double AverageScore,
@@ -50,8 +48,7 @@ public record UserManagementStatsDto(
     int TotalUsers,
     int ActiveUsers,
     int OnlineUsers,
-    double GlobalAverageScore,
-    int PremiumUsers
+    double GlobalAverageScore
 );
 
 public record UserPagedRequest(
@@ -60,7 +57,6 @@ public record UserPagedRequest(
     string? SearchTerm = null,
     string? Search = null,
     bool? IsActive = null,
-    string? SubscriptionId = null,
     string? SortBy = "CreatedAt",
     bool SortDescending = true
 );

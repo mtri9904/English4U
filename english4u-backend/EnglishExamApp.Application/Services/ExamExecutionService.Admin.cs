@@ -499,9 +499,6 @@ public sealed partial class ExamExecutionService
             u => u.IsActive && u.IsOnline && u.LastSeenAt != null && u.LastSeenAt >= onlineFrom,
             cancellationToken);
 
-        var premiumUsers = await context.UserSubscriptions
-            .CountAsync(s => s.Status == "Active" && s.EndDate > DateTime.UtcNow, cancellationToken);
-
         var scoringBands = await context.ScoringResults
             .Where(r => r.TotalBandScore.HasValue && r.TotalBandScore.Value > 0)
             .Select(r => r.TotalBandScore!.Value)
@@ -512,8 +509,7 @@ public sealed partial class ExamExecutionService
             totalUsers,
             activeUsers,
             onlineUsers,
-            globalAvg,
-            premiumUsers);
+            globalAvg);
 
         var exams = await context.Exams
             .AsNoTracking()

@@ -26,7 +26,6 @@ public class UserService(IApplicationDbContext context) : IUserService
         var query = context.Users.AsNoTracking()
             .AsSplitQuery()
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .Include(u => u.UserSubscriptions).ThenInclude(us => us.Subscription)
             .Include(u => u.ExamSessions).ThenInclude(es => es.ScoringResults)
             .Where(u => u.UserRoles.Any(ur => ManagedRoles.Contains(ur.Role.Name)))
             .AsQueryable();
@@ -43,11 +42,6 @@ public class UserService(IApplicationDbContext context) : IUserService
         if (request.IsActive.HasValue)
         {
             query = query.Where(u => u.IsActive == request.IsActive.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.SubscriptionId) && Guid.TryParse(request.SubscriptionId, out var subId))
-        {
-            query = query.Where(u => u.UserSubscriptions.Any(us => us.SubscriptionId == subId && us.Status == "Active"));
         }
 
         // Default sorting
@@ -69,7 +63,6 @@ public class UserService(IApplicationDbContext context) : IUserService
 
         var onlineFrom = DateTime.UtcNow - OnlineThreshold;
         var items = pagedUsers.Select(u => {
-            var activeSub = u.UserSubscriptions.FirstOrDefault(us => us.Status == "Active")?.Subscription?.Name ?? "Free";
             var completedSessions = u.ExamSessions.Where(es => es.Status == "Completed" || es.Status == "Scored").ToList();
             var avgScore = (completedSessions.Any() && completedSessions.SelectMany(s => s.ScoringResults).Any())
                 ? completedSessions.SelectMany(s => s.ScoringResults).Average(r => r.TotalBandScore) ?? 0.0
@@ -88,7 +81,6 @@ public class UserService(IApplicationDbContext context) : IUserService
                 VietnamDateTimeFormatter.ToDisplay(u.LastLoginAt),
                 VietnamDateTimeFormatter.ToDisplay(u.LastSeenAt),
                 u.UserRoles.FirstOrDefault()?.Role?.Name ?? "User",
-                null,
                 string.Empty,
                 Math.Round(avgScore, 1)
             );
@@ -103,7 +95,6 @@ public class UserService(IApplicationDbContext context) : IUserService
             .AsNoTracking()
             .AsSplitQuery()
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .Include(u => u.UserSubscriptions).ThenInclude(us => us.Subscription)
             .Include(u => u.ExamSessions).ThenInclude(es => es.ScoringResults)
             .Include(u => u.ExamSessions).ThenInclude(es => es.Exam)
             .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
@@ -144,7 +135,6 @@ public class UserService(IApplicationDbContext context) : IUserService
             VietnamDateTimeFormatter.ToDisplay(user.LastLoginAt),
             VietnamDateTimeFormatter.ToDisplay(user.LastSeenAt),
             user.UserRoles.FirstOrDefault()?.Role?.Name ?? "User",
-            null,
             string.Empty,
             totalExamsTaken,
             Math.Round(averageScore, 2),
@@ -163,8 +153,6 @@ public class UserService(IApplicationDbContext context) : IUserService
             u => u.IsActive && u.IsOnline && u.LastSeenAt != null && u.LastSeenAt >= onlineFrom,
             cancellationToken);
         
-        var premiumUsers = 0;
-
         var results = await context.ScoringResults
             .Select(r => r.TotalBandScore)
             .ToListAsync(cancellationToken);
@@ -175,8 +163,7 @@ public class UserService(IApplicationDbContext context) : IUserService
             totalUsers,
             activeUsers,
             onlineUsers,
-            Math.Round(globalAvg, 1),
-            premiumUsers
+            Math.Round(globalAvg, 1)
         );
     }
 

@@ -1,7 +1,7 @@
 import { UserAvatar } from '@/components/UserAvatar';
 import { useMemo, useState, useCallback } from 'react';
 import { Badge, Button, message, Modal, Popconfirm, Select, Tag } from 'antd';
-import { TeamOutlined, UnlockOutlined, GlobalOutlined, TrophyOutlined, CrownOutlined, UserOutlined } from '@ant-design/icons';
+import { TeamOutlined, UnlockOutlined, GlobalOutlined, TrophyOutlined, UserOutlined } from '@ant-design/icons';
 import { AdminRecords, RecordDrawer } from '@/components/AdminRecords';
 import {
     STUDENT_ROLES,
@@ -152,7 +152,6 @@ export const StudentManagementPage = () => {
                 { label: 'Đang mở', value: stats?.activeUsers, icon: <UnlockOutlined /> },
                 { label: 'Trực tuyến', value: stats?.onlineUsers, icon: <GlobalOutlined /> },
                 { label: 'Điểm TB', value: stats?.globalAverageScore?.toFixed(1), icon: <TrophyOutlined /> },
-                { label: 'Premium', value: stats?.premiumUsers, icon: <CrownOutlined /> },
             ]}
             placeholder="Tìm theo tên, email hoặc số điện thoại" search={getSearchInputValue('search')}
             onSearch={value => setFilter('search', value)} status={filters.status}

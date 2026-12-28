@@ -19,8 +19,7 @@ public sealed record AdminDashboardUserStatsDto(
     int TotalUsers,
     int ActiveUsers,
     int OnlineUsers,
-    double GlobalAverageScore,
-    int PremiumUsers);
+    double GlobalAverageScore);
 
 public sealed record AdminExamTypeCountDto(string Name, int Count);
 
