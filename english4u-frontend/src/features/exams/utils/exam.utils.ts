@@ -63,26 +63,26 @@ export const getPrimarySectionStats = (section?: PracticeExamSectionSummaryDto |
     switch (normalizeSkillToken(section.skillType)) {
         case 'READING':
             return [
-                { label: 'Passage', value: section.readingPassageCount },
+                { label: 'Bài đọc', value: section.readingPassageCount },
                 { label: 'Nhóm câu hỏi', value: section.questionGroupCount },
                 { label: 'Tổng câu', value: section.questionCount },
             ];
         case 'LISTENING':
             return [
-                { label: 'Part', value: section.listeningPartCount },
+                { label: 'Phần nghe', value: section.listeningPartCount },
                 { label: 'Nhóm câu hỏi', value: section.questionGroupCount },
                 { label: 'Tổng câu', value: section.questionCount },
             ];
         case 'WRITING':
             return [
-                { label: 'Task', value: section.writingTaskCount },
+                { label: 'Bài viết', value: section.writingTaskCount },
                 { label: 'Band', value: '0-9' },
                 { label: 'Kỹ năng', value: 'Viết học thuật' },
             ];
         case 'SPEAKING':
             return [
-                { label: 'Part', value: section.speakingPartCount },
-                { label: 'Prompt', value: section.speakingQuestionCount },
+                { label: 'Phần thi', value: section.speakingPartCount },
+                { label: 'Câu hỏi', value: section.speakingQuestionCount },
                 { label: 'Band', value: '0-9' },
             ];
         default:

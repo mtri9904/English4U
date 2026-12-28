@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 210" fill="none">
+  <defs>
+    <g id="wing">
+      <path fill="#89b7f8" d="M0 0h136v78H0z"/>
+      <path fill="#225abc" d="M-5 0 10-21h116l16 21Z"/>
+      <path stroke="#dcefff" stroke-width="5" d="M0 3h136M0 42h136"/>
+      <path stroke="#215099" stroke-width="13" stroke-dasharray="10 13" d="M8 24h126M8 61h126"/>
+    </g>
+    <g id="tree">
+      <path fill="#078e83" d="M0 0C-34 0-14-76 0-76S34 0 0 0"/>
+      <path stroke="#0c536d" stroke-width="3" stroke-linecap="round" d="M0-50v66m0-39-9-10m9 17 10-12"/>
+    </g>
+  </defs>
+  <circle cx="390" cy="106" r="83" fill="#ffda79"/>
+  <path fill="#fff" d="M70 83q7-12 20-10 17-31 43-11 22-9 35 10 21-1 25 11ZM417 54q8-12 21-10 20-34 48-8 27-13 39 8 17-2 24 10Z"/>
+  <path stroke="#4679c8" stroke-width="3" stroke-linecap="round" d="M187 38q10 0 14 8 3-9 14-11m7 24q6-2 10 4 1-6 9-9M507 85q8 0 12 7 2-8 12-9"/>
+  <path fill="#a5ceff" d="M10 210Q140 110 230 142L471 140q64-48 99-43v113Z"/>
+  <use href="#wing" x="159" y="117"/><use href="#wing" x="348" y="117"/>
+  <path stroke="#153974" stroke-width="3" d="M320 8v41"/>
+  <path fill="#ff654c" d="M322 8q14-6 24 0t25 1l-9 10 7 10q-17 4-26-2t-21 0Z"/>
+  <path fill="#477ed3" d="M284 63h72v67h-72z"/>
+  <path fill="#143d89" d="m276 67 44-32 44 32Z"/>
+  <circle cx="320" cy="89" r="18" fill="#fff" stroke="#ffce62" stroke-width="4"/>
+  <path stroke="#183873" stroke-width="3" stroke-linecap="round" d="M320 77v12l9 5"/>
+  <path fill="#1e4fa9" d="M260 134h120v62H260z"/>
+  <path fill="#fff" d="m250 138 70-35 70 35Z"/>
+  <path fill="#5e9ae7" d="m275 132 45-22 45 22Z"/>
+  <path stroke="#eff8ff" stroke-width="49" stroke-dasharray="13 13" d="M261 164h118"/>
+  <path fill="#092f71" d="M309 189v-32q11-17 22 0v32Z"/>
+  <path stroke="#c4defd" stroke-width="6" d="M255 189h130m-136 6h142"/>
+  <use href="#tree" x="149" y="175"/><use href="#tree" transform="translate(193 190) scale(.7)"/>
+  <use href="#tree" transform="translate(490 172) scale(1.2)"/><use href="#tree" x="534" y="189"/>
+  <path fill="#2969bb" d="M0 210q22-24 81-24 29-41 78-6 62-12 97 18h140q14-22 53-20 34-41 67-6 32-16 54-12v50Z"/>
+  <path fill="#153f83" d="M57 210q67-40 191 0Zm329 0q81-36 184-23v23Z"/>
+  <path fill="#ffdf8b" d="M300 198h40l24 12h-92Z"/>
+</svg>

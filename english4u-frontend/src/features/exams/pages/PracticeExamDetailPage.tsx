@@ -1,28 +1,10 @@
 import { setSpeakingAttemptMode } from '@/features/exam-taking/utils/speakingAttemptMode';
 import { useMemo, useState, type FC } from 'react';
-import {
-    ArrowLeftOutlined,
-    ClockCircleOutlined,
-    FileTextOutlined,
-    PlayCircleOutlined,
-    StarOutlined,
-    CalendarOutlined,
-    DatabaseOutlined,
-    BookOutlined,
-    InfoCircleOutlined,
-} from '@ant-design/icons';
-import {
-    Button,
-    Card,
-    Col,
-    Divider,
-    Empty,
-    Row,
-    Space,
-    Tag,
-    Typography,
-    message,
-} from 'antd';
+import { ArrowLeftOutlined, CheckCircleFilled, ClockCircleOutlined, PlayCircleOutlined, ProfileOutlined } from '@ant-design/icons';
+import { Button, Empty, message } from 'antd';
+import { SkillPreparation } from '../components/SkillPreparation';
+import { PracticeSkill, skillMeta } from '../components/PracticeSkills';
+import { getDetailPrimarySkill as getPrimarySkill, getPrimarySectionStats } from '../utils/exam.utils';
 import { useNavigate, useParams } from 'react-router-dom';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import { PageLoadingState, PageErrorState } from '@/components';
@@ -33,14 +15,13 @@ import { getSessionRunnerPath, isSupportedRunnerSkill } from '@/features/exam-ta
 import { ListeningAttemptModeModal } from '@/features/exam-taking';
 import { setListeningAttemptMode, type ListeningAttemptMode } from '@/features/exam-taking';
 
-const { Title, Paragraph, Text } = Typography;
+const preparation: Record<string, string[]> = {
+    LISTENING: ['Đeo tai nghe và kiểm tra âm lượng trước khi bắt đầu.', 'Đọc trước câu hỏi để biết thông tin cần nghe.'],
+    SPEAKING: ['Chọn nơi yên tĩnh và cho phép trình duyệt dùng micro.', 'Ở Part 2, bạn có một phút để đọc thẻ chủ đề và ghi chú.'],
+    READING: ['Xem số bài đọc để chia thời gian hợp lý.', 'Kiểm tra giới hạn số từ trước khi điền đáp án.'],
+    WRITING: ['Đọc kỹ yêu cầu và dành vài phút lập dàn ý.', 'Chừa thời gian đọc lại bài và kiểm tra chính tả.'],
+};
 
-import { EXAM_SKILL_META as skillMeta, EXAM_SKILL_THEME_META as skillThemeMeta } from '../constants/exam.constants';
-import {
-    formatSkillLabel,
-    getDetailPrimarySkill as getPrimarySkill,
-    getPrimarySectionStats,
-} from '../utils/exam.utils';
 export const ClientPracticeExamPage: FC = () => {
     const navigate = useNavigate();
     const { examId = '' } = useParams();
@@ -56,27 +37,16 @@ export const ClientPracticeExamPage: FC = () => {
         return [...exam.sections].sort((left, right) => (left.orderIndex ?? 0) - (right.orderIndex ?? 0));
     }, [exam]);
 
-    const primarySection = sectionCards[0];
     const primarySkill = exam ? getPrimarySkill(exam) : '';
-    const primarySkillDisplay = formatSkillLabel(primarySkill);
     const supportsPracticeRunner = isSupportedRunnerSkill(primarySkill);
-    const primarySkillInfo = skillMeta[primarySkill] ?? {
-        icon: <FileTextOutlined />,
-        color: '#0f172a',
-    };
-    const currentTheme = skillThemeMeta[primarySkill] ?? skillThemeMeta['LISTENING'];
-    const sectionStats = getPrimarySectionStats(primarySection);
     const isListeningExam = primarySkill === 'LISTENING';
-    const isObjectiveExam = primarySkill === 'READING' || primarySkill === 'LISTENING';
-    const scoreSummaryTitle = isObjectiveExam ? 'Điểm tối đa' : 'Thang điểm';
-    const scoreSummaryValue = isObjectiveExam ? (exam?.totalPoints ?? 0) : '0-10';
-
+    const canChooseMode = isListeningExam || primarySkill === 'SPEAKING';
     const hasInProgress = exam?.currentUserStatus === 'InProgress' && Boolean(exam?.activeSessionId);
     const hasCompleted = exam?.currentUserStatus === 'Completed';
 
     const launchSession = (attemptMode?: ListeningAttemptMode, forceNew: boolean = false) => {
         if (!supportsPracticeRunner || !exam) {
-            message.info('Runner hiện tại mở cho Reading, Listening, Writing và Speaking.');
+            message.info('Kỹ năng này chưa hỗ trợ làm bài.');
             return;
         }
 
@@ -111,372 +81,87 @@ export const ClientPracticeExamPage: FC = () => {
     }
 
     if (!exam) {
-        return (
-            <Card style={{ borderRadius: 24, border: '1px solid #f1f5f9' }}>
-                <Empty
-                    image={APP_EMPTY_IMAGE}
-                    imageStyle={{ height: 96 }}
-                    description="Không tìm thấy đề thi đã publish hoặc đề đã bị gỡ khỏi web user."
-                >
-                    <Button type="primary" onClick={() => navigate('/app/practice')} style={{ borderRadius: 12 }}>
-                        Quay lại thư viện đề
-                    </Button>
-                </Empty>
-            </Card>
-        );
+        return <Empty className="py-16" image={APP_EMPTY_IMAGE} description="Đề thi này hiện không có trong kho đề.">
+            <Button onClick={() => navigate('/app/practice')}>Quay lại kho đề</Button>
+        </Empty>;
     }
 
+    const theme = skillMeta(primarySkill);
+    const description = exam.description?.trim();
     return (
-        <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 40 }}>
-            <Card
-                style={{
-                    borderRadius: 24,
-                    border: '1px solid rgba(226, 232, 240, 0.8)',
-                    background: currentTheme.bgGradient,
-                    marginBottom: 24,
-                    boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.04)',
-                }}
-                styles={{ body: { padding: '32px 32px 28px' } }}
-            >
-                <Space direction="vertical" size={24} style={{ width: '100%' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                        <Button
-                            type="text"
-                            icon={<ArrowLeftOutlined />}
-                            onClick={() => navigate('/app/practice')}
-                            style={{
-                                color: '#475569',
-                                fontWeight: 600,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                paddingInline: 8,
-                            }}
-                        >
-                            Quay lại thư viện
+        <div className="practice-page @container">
+            <Button type="text" icon={<ArrowLeftOutlined />} className="mb-4" onClick={() => navigate('/app/practice')}>
+                Quay lại kho đề
+            </Button>
+            <header className="practice-banner relative isolate overflow-hidden" style={{ background: theme.background }}>
+                <div className="min-w-0 w-full @xl:w-[69%]">
+                    <div className="mb-4 flex flex-wrap items-center gap-3 font-semibold @max-xl:pr-20">
+                        <PracticeSkill value={primarySkill} />{exam.examType}
+                        <span className="inline-flex items-center gap-2"><ClockCircleOutlined />
+                            {exam.durationMinutes ? exam.durationMinutes + ' phút' : 'Không giới hạn'}
+                        </span>
+                    </div>
+                    <h1 className="[overflow-wrap:anywhere]">{exam.title}</h1>
+                    {description && !/^Generated from PDF upload/i.test(description) &&
+                        <p className="max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{description}</p>}
+                </div>
+                <img className="absolute right-3 top-4 w-20 @xl:right-[4%] @xl:top-1/2 @xl:w-[23%] @xl:max-h-[85%] @xl:max-w-60 @xl:-translate-y-1/2" src={'/images/' + theme.art + '.svg'} alt="" />
+            </header>
+            <div className="grid items-start gap-5 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(310px,1fr)]">
+                <SkillPreparation key={exam.id + String(attemptModeModalOpen)} skill={primarySkill} exam={exam} />
+                <section className="practice-panel min-w-0 @max-3xl:order-last">
+                    <h2 className="flex items-center gap-2 text-xl font-bold"><ProfileOutlined style={{ color: theme.ink }} />Cấu trúc đề thi</h2>
+                    {sectionCards.map(section => (
+                        <div key={section.id} className="mt-5">
+                            {section.title && section.title !== exam.title &&
+                                <h3 className="mb-3 text-base font-semibold [overflow-wrap:anywhere]">{section.title}</h3>}
+                            <dl className="divide-y divide-slate-200 border-y border-slate-200">
+                                {getPrimarySectionStats(section).map(item => (
+                                    <div key={item.label} className="flex justify-between gap-4 py-3.5">
+                                        <dt className="text-slate-600">{item.label}</dt>
+                                        <dd className="text-right font-bold tabular-nums">{item.value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    ))}
+                    {!sectionCards.length && <p className="my-4">Chưa có thông tin về các phần thi.</p>}
+                    <div className="mt-4 flex flex-wrap justify-between gap-3 text-sm text-slate-600">
+                        <span>Ngày tạo {formatDateTimeToMinute(exam.createdAt)}</span>
+                        {(isListeningExam || primarySkill === 'READING') && exam.totalPoints != null &&
+                            <span>Điểm tối đa <strong>{exam.totalPoints}</strong></span>}
+                    </div>
+                </section>
+                <section className="practice-panel @3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-2">
+                    <h2 className="text-xl font-bold">{hasInProgress ? 'Bạn đang làm dở đề này' : 'Trước khi bắt đầu'}</h2>
+                    <ul className="my-5 grid gap-4 text-[15px] leading-relaxed text-[#354e72]">
+                        {preparation[primarySkill]?.map(tip => (
+                            <li key={tip} className="flex items-start gap-3">
+                                <CheckCircleFilled className="mt-1 text-emerald-700" />{tip}
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="grid gap-3 border-t border-slate-200 pt-5">
+                        <p className="text-sm text-slate-600">
+                            {!supportsPracticeRunner ? 'Kỹ năng này chưa hỗ trợ làm bài.'
+                                : hasInProgress ? 'Tiếp tục từ lần lưu gần nhất hoặc bắt đầu một lượt mới.'
+                                : canChooseMode ? 'Ở bước tiếp theo, chọn Thi thử hoặc Luyện tập.'
+                                : 'Đồng hồ bắt đầu chạy khi bạn vào làm bài.'}
+                        </p>
+                        {hasInProgress && <Button type="primary" size="large" icon={<PlayCircleOutlined />}
+                            disabled={!supportsPracticeRunner || startSessionMutation.isPending}
+                            onClick={() => navigate(getSessionRunnerPath(exam.activeSessionId!, primarySkill))}>
+                            Tiếp tục làm bài
+                        </Button>}
+                        <Button style={hasInProgress || !supportsPracticeRunner ? undefined : { background: theme.ink }} type={hasInProgress ? 'default' : 'primary'} size="large"
+                            icon={hasInProgress ? undefined : <PlayCircleOutlined />}
+                            disabled={!supportsPracticeRunner} loading={startSessionMutation.isPending}
+                            onClick={() => canChooseMode ? setAttemptModeModalOpen(true) : launchSession(undefined, hasInProgress)}>
+                            {hasInProgress ? 'Làm bài mới' : hasCompleted ? 'Làm lại' : 'Bắt đầu thi'}
                         </Button>
-                        <Space size={8} wrap>
-                            <Tag color="purple" style={{ borderRadius: 8, paddingInline: 12, fontWeight: 600, border: 'none' }}>
-                                {exam.examType || 'Practice'}
-                            </Tag>
-                            <Tag color={primarySkill === 'WRITING' ? 'warning' : primarySkill === 'READING' ? 'green' : primarySkill === 'SPEAKING' ? 'error' : 'blue'} style={{ borderRadius: 8, paddingInline: 12, fontWeight: 600, border: 'none' }}>
-                                {primarySkillDisplay}
-                            </Tag>
-                            <Tag icon={<ClockCircleOutlined />} style={{ borderRadius: 8, paddingInline: 12, fontWeight: 600, background: '#f1f5f9', border: 'none', color: '#475569' }}>
-                                {exam.durationMinutes ? `${exam.durationMinutes} phút` : 'Không giới hạn'}
-                            </Tag>
-                        </Space>
                     </div>
-
-                    <div>
-                        <Title level={2} style={{ marginBottom: 12, fontWeight: 800, color: '#0f172a' }}>
-                            {exam.title}
-                        </Title>
-                        <Paragraph style={{ color: '#475569', maxWidth: 840, fontSize: '0.98rem', lineHeight: 1.6, marginBottom: 0 }}>
-                            {exam.description || 'Đề thi này đã sẵn sàng để xem chi tiết và chuẩn bị bắt đầu làm bài. Hãy đảm bảo micro, tai nghe hoặc không gian yên tĩnh trước khi bắt đầu.'}
-                        </Paragraph>
-                    </div>
-
-                    <Row gutter={[16, 16]}>
-                        <Col xs={24} sm={12} md={6}>
-                            <div style={{
-                                background: '#ffffff',
-                                border: '1px solid #f1f5f9',
-                                borderRadius: 16,
-                                padding: '16px 20px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 16,
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.01)',
-                                height: '100%',
-                            }}>
-                                <div style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 12,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: `${currentTheme.color}12`,
-                                    color: currentTheme.color,
-                                    fontSize: 18,
-                                    flexShrink: 0,
-                                }}>
-                                    {primarySkillInfo.icon}
-                                </div>
-                                <div style={{ minWidth: 0 }}>
-                                    <span style={{ display: 'block', fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 2 }}>Kỹ năng</span>
-                                    <span style={{ fontSize: 15, color: '#0f172a', fontWeight: 700, display: 'block', truncate: true } as any}>{primarySkillDisplay}</span>
-                                </div>
-                            </div>
-                        </Col>
-                        <Col xs={24} sm={12} md={6}>
-                            <div style={{
-                                background: '#ffffff',
-                                border: '1px solid #f1f5f9',
-                                borderRadius: 16,
-                                padding: '16px 20px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 16,
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.01)',
-                                height: '100%',
-                            }}>
-                                <div style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 12,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: `${currentTheme.color}12`,
-                                    color: currentTheme.color,
-                                    fontSize: 18,
-                                    flexShrink: 0,
-                                }}>
-                                    <StarOutlined />
-                                </div>
-                                <div style={{ minWidth: 0 }}>
-                                    <span style={{ display: 'block', fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 2 }}>{scoreSummaryTitle}</span>
-                                    <span style={{ fontSize: 15, color: '#0f172a', fontWeight: 700, display: 'block', truncate: true } as any}>{scoreSummaryValue}</span>
-                                </div>
-                            </div>
-                        </Col>
-                        <Col xs={24} sm={12} md={6}>
-                            <div style={{
-                                background: '#ffffff',
-                                border: '1px solid #f1f5f9',
-                                borderRadius: 16,
-                                padding: '16px 20px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 16,
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.01)',
-                                height: '100%',
-                            }}>
-                                <div style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 12,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: `${currentTheme.color}12`,
-                                    color: currentTheme.color,
-                                    fontSize: 18,
-                                    flexShrink: 0,
-                                }}>
-                                    <DatabaseOutlined />
-                                </div>
-                                <div style={{ minWidth: 0 }}>
-                                    <span style={{ display: 'block', fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 2 }}>{sectionStats[0]?.label || 'Đề mục'}</span>
-                                    <span style={{ fontSize: 15, color: '#0f172a', fontWeight: 700, display: 'block', truncate: true } as any}>{sectionStats[0]?.value ?? '—'}</span>
-                                </div>
-                            </div>
-                        </Col>
-                        <Col xs={24} sm={12} md={6}>
-                            <div style={{
-                                background: '#ffffff',
-                                border: '1px solid #f1f5f9',
-                                borderRadius: 16,
-                                padding: '16px 20px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 16,
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.01)',
-                                height: '100%',
-                            }}>
-                                <div style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 12,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: `${currentTheme.color}12`,
-                                    color: currentTheme.color,
-                                    fontSize: 18,
-                                    flexShrink: 0,
-                                }}>
-                                    <CalendarOutlined />
-                                </div>
-                                <div style={{ minWidth: 0 }}>
-                                    <span style={{ display: 'block', fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 2 }}>Cập nhật lúc</span>
-                                    <span style={{ fontSize: 15, color: '#0f172a', fontWeight: 700, display: 'block', truncate: true } as any}>{formatDateTimeToMinute(exam.createdAt) || 'N/A'}</span>
-                                </div>
-                            </div>
-                        </Col>
-                    </Row>
-
-                    <Divider style={{ margin: '8px 0' }} />
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <InfoCircleOutlined style={{ color: hasInProgress ? '#d97706' : currentTheme.color }} />
-                            <Text style={{ color: '#475569', fontSize: '0.88rem', fontWeight: 500 }}>
-                                {hasInProgress
-                                    ? `Bạn đang có bài thi đang làm dở. Bấm "Tiếp tục làm bài" để tiếp tục.`
-                                    : supportsPracticeRunner
-                                    ? `Đề thi ${primarySkillDisplay.toLowerCase()} đã sẵn sàng để bắt đầu làm bài.`
-                                    : `Hệ thống làm bài thi ${primarySkillDisplay.toLowerCase()} đang được cập nhật.`}
-                            </Text>
-                        </div>
-                        <Space size={12} wrap>
-                            {hasInProgress && (
-                                <Button
-                                    type="primary"
-                                    icon={<PlayCircleOutlined />}
-                                    disabled={!supportsPracticeRunner}
-                                    onClick={() => {
-                                        navigate(getSessionRunnerPath(exam.activeSessionId!, primarySkill));
-                                    }}
-                                    style={{
-                                        height: 46,
-                                        paddingInline: 28,
-                                        borderRadius: 12,
-                                        fontWeight: 700,
-                                        fontSize: '0.95rem',
-                                        border: 'none',
-                                        background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                                        boxShadow: '0 8px 20px -6px rgba(245, 158, 11, 0.45)',
-                                    }}
-                                >
-                                    Tiếp tục làm bài
-                                </Button>
-                            )}
-                            <Button
-                                type={hasInProgress ? 'default' : 'primary'}
-                                icon={hasInProgress ? undefined : <PlayCircleOutlined />}
-                                disabled={!supportsPracticeRunner}
-                                loading={startSessionMutation.isPending}
-                                onClick={() => {
-                                    if (isListeningExam || primarySkill === 'SPEAKING') {
-                                        setAttemptModeModalOpen(true);
-                                        return;
-                                    }
-
-                                    launchSession(undefined, hasInProgress);
-                                }}
-                                style={{
-                                    height: 46,
-                                    paddingInline: hasInProgress ? 20 : 28,
-                                    borderRadius: 12,
-                                    fontWeight: hasInProgress ? 600 : 700,
-                                    fontSize: '0.95rem',
-                                    border: hasInProgress ? '1px solid #cbd5e1' : 'none',
-                                    background: hasInProgress ? '#ffffff' : currentTheme.btnGradient,
-                                    boxShadow: hasInProgress ? undefined : currentTheme.glowShadow,
-                                }}
-                            >
-                                {hasInProgress ? 'Làm bài mới' : hasCompleted ? 'Làm lại' : 'Bắt đầu thi'}
-                            </Button>
-                        </Space>
-                    </div>
-                </Space>
-            </Card>
-
-            <Row gutter={[20, 20]}>
-                <Col xs={24} lg={15}>
-                    <Card
-                        style={{
-                            borderRadius: 24,
-                            border: '1px solid #f1f5f9',
-                            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)',
-                            height: '100%',
-                        }}
-                    >
-                        <Space align="center" size={14} style={{ marginBottom: 20 }}>
-                            <div
-                                style={{
-                                    width: 46,
-                                    height: 46,
-                                    borderRadius: 14,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: `${primarySkillInfo.color}14`,
-                                    color: primarySkillInfo.color,
-                                    fontSize: 18,
-                                }}
-                            >
-                                <BookOutlined />
-                            </div>
-                            <div>
-                                <Text strong style={{ display: 'block', fontSize: 16, color: '#0f172a', fontWeight: 700 }}>
-                                    {primarySection?.title || `${primarySkillDisplay} Section`}
-                                </Text>
-                                <Text type="secondary" style={{ fontSize: 13 }}>
-                                    Cấu trúc đề thi chi tiết của bạn
-                                </Text>
-                            </div>
-                        </Space>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                            {sectionStats.map((item) => (
-                                <div
-                                    key={item.label}
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        padding: '12px 16px',
-                                        background: '#f8fafc',
-                                        borderRadius: 12,
-                                        border: '1px solid #f1f5f9',
-                                    }}
-                                >
-                                    <Text style={{ color: '#475569', fontWeight: 500 }}>{item.label}</Text>
-                                    <Text style={{ color: '#0f172a', fontWeight: 700, fontSize: 15 }}>{item.value}</Text>
-                                </div>
-                            ))}
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '12px 16px',
-                                    background: '#f8fafc',
-                                    borderRadius: 12,
-                                    border: '1px solid #f1f5f9',
-                                }}
-                            >
-                                <Text style={{ color: '#475569', fontWeight: 500 }}>Nhóm câu hỏi</Text>
-                                <Text style={{ color: '#0f172a', fontWeight: 700, fontSize: 15 }}>{primarySection?.questionGroupCount ?? 0}</Text>
-                            </div>
-                        </div>
-                    </Card>
-                </Col>
-                <Col xs={24} lg={9}>
-                    <Card
-                        style={{
-                            borderRadius: 24,
-                            border: '1px solid #f1f5f9',
-                            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.02)',
-                            height: '100%',
-                            background: 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
-                        }}
-                    >
-                        <Title level={5} style={{ marginTop: 0, fontWeight: 700, color: '#0f172a', marginBottom: 16 }}>
-                            Ghi chú làm bài
-                        </Title>
-                        <Space direction="vertical" size={14} style={{ width: '100%' }}>
-                            <div style={{ display: 'flex', gap: 10 }}>
-                                <span style={{ color: currentTheme.color, fontWeight: 'bold' }}>•</span>
-                                <Paragraph style={{ color: '#475569', margin: 0, fontSize: '0.88rem', lineHeight: 1.5 }}>
-                                    Mỗi đề trong thư viện luyện thi được chia nhỏ theo kỹ năng giúp bạn dễ dàng tập trung nâng cao điểm số có chủ đích.
-                                </Paragraph>
-                            </div>
-                            <div style={{ display: 'flex', gap: 10 }}>
-                                <span style={{ color: currentTheme.color, fontWeight: 'bold' }}>•</span>
-                                <Paragraph style={{ color: '#475569', margin: 0, fontSize: '0.88rem', lineHeight: 1.5 }}>
-                                    Màn hình cấu trúc bên cạnh mô tả số lượng câu, phần hoặc nhóm để bạn phân phối thời gian hợp lý khi làm bài.
-                                </Paragraph>
-                            </div>
-                            <div style={{ display: 'flex', gap: 10 }}>
-                                <span style={{ color: currentTheme.color, fontWeight: 'bold' }}>•</span>
-                                <Paragraph style={{ color: '#475569', margin: 0, fontSize: '0.88rem', lineHeight: 1.5 }}>
-                                    Sau khi click Bắt đầu thi, thời gian làm bài sẽ được tính ngược. Bài làm được tự động lưu trong suốt quá trình thi.
-                                </Paragraph>
-                            </div>
-                        </Space>
-                    </Card>
-                </Col>
-            </Row>
-
+                </section>
+            </div>
             <ListeningAttemptModeModal
                 speaking={primarySkill === 'SPEAKING'}
                 open={attemptModeModalOpen}

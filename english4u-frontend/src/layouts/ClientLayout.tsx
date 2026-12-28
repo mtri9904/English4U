@@ -240,7 +240,7 @@ export const ClientLayout: React.FC = () => {
 
     const compact = collapsed && !isMobile;
     const home = location.pathname.replace(/\/$/, '') === '/app';
-    const fullPage = home || /^\/app\/(progress|leaderboard|conversation|dictation|flashcards|profile)\/?$/.test(location.pathname);
+    const fullPage = home || /^\/app\/(practice(?:\/[^/]+)?|my-exams|progress|leaderboard|conversation|dictation|flashcards|profile)\/?$/.test(location.pathname);
     const session = location.pathname.startsWith('/app/sessions/');
     const current = navigation.flatMap(group => group.items).find(({ path }) =>
         location.pathname === path || (path !== '/app' && location.pathname.startsWith(path + '/')) ||

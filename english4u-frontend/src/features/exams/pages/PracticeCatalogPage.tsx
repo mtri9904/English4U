@@ -1,63 +1,16 @@
-import { useMemo, type FC } from 'react';
-import {
-    Button,
-    Card,
-    Col,
-    Empty,
-    Input,
-    Row,
-    Select,
-    Space,
-    Tag,
-    Typography,
-} from 'antd';
+import type { FC } from 'react';
+import { Button, Empty, Input, Select } from 'antd';
+import { ArrowRightOutlined, CheckCircleFilled, ClockCircleOutlined, FileTextOutlined, HistoryOutlined, SearchOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
 import { AppPagination } from '@/components/AppPagination';
-import {
-    ClockCircleOutlined,
-    FileSearchOutlined,
-    RightOutlined,
-    SearchOutlined,
-} from '@ant-design/icons';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { skillMeta, PracticeSkills } from '../components/PracticeSkills';
+import { formatSkillLabel, getCatalogPrimarySkill, getExamVolume } from '../utils/exam.utils';
 import { useUrlFilters } from '@/shared/hooks';
 import { PageLoadingState, PageErrorState } from '@/components';
 import { APP_EMPTY_IMAGE } from '@/components/AppEmpty';
 import { usePracticeExamsQuery } from '@/features/exams/hooks/useExamQueries';
 import { getSessionRunnerPath } from '@/features/exam-taking';
 import { formatDateTimeToMinute } from '@/shared/lib/dateTime';
-import {
-    normalizeSkillToken as normalizeToken,
-    formatSkillLabel,
-    getCatalogPrimarySkill as getPrimarySkill,
-    getSkillTheme,
-    getExamVolume,
-} from '../utils/exam.utils';
-const { Title, Paragraph, Text } = Typography;
-
-
-const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: {
-            staggerChildren: 0.06,
-        },
-    },
-};
-
-const cardVariants = {
-    hidden: { opacity: 0, y: 24 },
-    show: {
-        opacity: 1,
-        y: 0,
-        transition: {
-            type: 'spring' as const,
-            stiffness: 100,
-            damping: 16,
-        },
-    },
-};
 
 interface PracticeUrlFilters {
     search: string;
@@ -74,7 +27,6 @@ const DEFAULT_PRACTICE_FILTERS: PracticeUrlFilters = {
 };
 
 export const ClientPracticePage: FC = () => {
-    const navigate = useNavigate();
     const {
         filters,
         getSearchInputValue,
@@ -98,455 +50,91 @@ export const ClientPracticePage: FC = () => {
     const exams = pagedData?.items ?? [];
     const totalCount = pagedData?.totalCount ?? 0;
 
-    const skillOptions = useMemo(
-        () => ['READING', 'LISTENING', 'WRITING', 'SPEAKING'],
-        []
-    );
-
-    const examTypeOptions = useMemo(
-        () => ['IELTS'],
-        []
-    );
-
-    const practiceCards = exams.map((exam) => {
-        const primarySkill = getPrimarySkill(exam);
-        const theme = getSkillTheme(primarySkill);
-        const metric = getExamVolume(exam, primarySkill);
-
-        const hasInProgress = exam.currentUserStatus === 'InProgress';
-        const hasCompleted = !hasInProgress && exam.currentUserStatus === 'Completed';
-
-        const handleCardAction = (e?: React.MouseEvent) => {
-            e?.stopPropagation();
-            if (hasInProgress && exam.activeSessionId) {
-                navigate(getSessionRunnerPath(exam.activeSessionId, primarySkill));
-            } else {
-                navigate(`/app/practice/${exam.id}`);
-            }
-        };
-
-        const getStatusRibbon = () => {
-            if (!hasInProgress && !hasCompleted) return null;
-
-            const ribbonBg = hasInProgress
-                ? 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)'
-                : 'linear-gradient(180deg, #10b981 0%, #059669 100%)';
-
-            const textLine1 = hasInProgress ? 'ĐANG' : 'ĐÃ';
-            const textLine2 = hasInProgress ? 'LÀM' : 'LÀM';
-            const shadowColor = hasInProgress ? 'rgba(217, 119, 6, 0.3)' : 'rgba(5, 150, 105, 0.3)';
-
-            return (
-                <div
-                    style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 24,
-                        width: 40,
-                        height: 52,
-                        background: ribbonBg,
-                        color: '#fff',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        paddingBottom: 6,
-                        fontWeight: 800,
-                        fontSize: 9,
-                        letterSpacing: '0.05em',
-                        lineHeight: 1.2,
-                        boxShadow: `0 4px 8px ${shadowColor}`,
-                        clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 50% 85%, 0% 100%)',
-                        zIndex: 10,
-                    }}
-                >
-                    <span>{textLine1}</span>
-                    <span style={{ fontSize: 10, marginTop: 1 }}>{textLine2}</span>
-                </div>
-            );
-        };
-
-        return (
-            <Col xs={24} md={12} xl={8} key={exam.id}>
-                <motion.div
-                    variants={cardVariants}
-                    whileHover={{ y: -8, scale: 1.02 }}
-                    style={{ height: '100%' }}
-                >
-                    <Card
-                        hoverable
-                        onClick={handleCardAction}
-                        style={{
-                            cursor: 'pointer',
-                            borderRadius: 24,
-                            height: '100%',
-                            border: `1px solid ${theme.border}`,
-                            background: theme.soft,
-                            boxShadow: `0 10px 30px -15px ${theme.shadow}`,
-                            backdropFilter: 'blur(12px)',
-                            overflow: 'hidden',
-                            position: 'relative',
-                        }}
-                        styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16, height: '100%', padding: 24 } }}
-                    >
-                        {getStatusRibbon()}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-                            <Space
-                                size={6}
-                                wrap
-                                style={{
-                                    paddingLeft: (hasInProgress || hasCompleted) ? 48 : 0,
-                                    transition: 'padding-left 0.3s ease',
-                                }}
-                            >
-                                <Tag style={{ borderRadius: 999, paddingInline: 12, margin: 0, background: '#fff', borderColor: theme.border, color: theme.color, fontWeight: 600 }}>
-                                    {formatSkillLabel(primarySkill || 'Practice')}
-                                </Tag>
-                                <Tag icon={<ClockCircleOutlined />} style={{ borderRadius: 999, paddingInline: 10, margin: 0, background: 'rgba(255, 255, 255, 0.6)', border: '1px solid rgba(0, 0, 0, 0.06)' }}>
-                                    {exam.durationMinutes ? `${exam.durationMinutes} phút` : 'Không giới hạn'}
-                                </Tag>
-                            </Space>
-                            <div
-                                style={{
-                                    width: 44,
-                                    height: 44,
-                                    borderRadius: 14,
-                                    display: 'grid',
-                                    placeItems: 'center',
-                                    background: theme.gradient,
-                                    color: '#fff',
-                                    fontSize: 18,
-                                    flexShrink: 0,
-                                    boxShadow: `0 8px 20px -6px ${theme.accent}`,
-                                }}
-                            >
-                                {theme.icon}
-                            </div>
-                        </div>
-
-                        <div>
-                            <Title level={4} style={{ margin: 0, color: '#1e293b', fontSize: 18, fontWeight: 700, lineHeight: 1.4 }}>
-                                {exam.title}
-                            </Title>
-                            <Paragraph
-                                style={{
-                                    margin: '10px 0 0',
-                                    color: '#64748b',
-                                    fontSize: 14,
-                                    lineHeight: 1.5,
-                                    minHeight: 63,
-                                }}
-                                ellipsis={{ rows: 3 }}
-                            >
-                                {exam.description || 'Đề thi đã sẵn sàng để mở chi tiết và lựa chọn luyện tập.'}
-                            </Paragraph>
-                        </div>
-
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                                gap: 8,
-                                padding: 12,
-                                background: 'rgba(255, 255, 255, 0.55)',
-                                borderRadius: 16,
-                                border: '1px solid rgba(255, 255, 255, 0.7)',
-                            }}
-                        >
-                            <div>
-                                <Text type="secondary" style={{ display: 'block', fontSize: 11, color: '#94a3b8' }}>
-                                    Dạng đề
-                                </Text>
-                                <Text strong style={{ fontSize: 13, color: '#334155' }}>{exam.examType || 'Practice'}</Text>
-                            </div>
-                            <div>
-                                <Text type="secondary" style={{ display: 'block', fontSize: 11, color: '#94a3b8' }}>
-                                    {metric.label}
-                                </Text>
-                                <Text strong style={{ fontSize: 13, color: '#334155' }}>{metric.value}</Text>
-                            </div>
-                            <div>
-                                <Text type="secondary" style={{ display: 'block', fontSize: 11, color: '#94a3b8' }}>
-                                    Cập nhật
-                                </Text>
-                                <Text strong style={{ fontSize: 13, color: '#334155' }}>{formatDateTimeToMinute(exam.createdAt) || 'N/A'}</Text>
-                            </div>
-                        </div>
-
-                        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 8 }}>
-                            <Text type="secondary" style={{ fontSize: 12, color: '#94a3b8' }}>
-                                Trạng thái: {hasInProgress ? 'Đang làm' : hasCompleted ? 'Đã làm' : 'Chưa làm'}
-                            </Text>
-                            <Button
-                                type="primary"
-                                onClick={handleCardAction}
-                                style={{
-                                    borderRadius: 12,
-                                    background: hasInProgress
-                                        ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
-                                        : hasCompleted
-                                        ? 'linear-gradient(135deg, #64748b 0%, #475569 100%)'
-                                        : theme.gradient,
-                                    borderColor: 'transparent',
-                                    height: 38,
-                                    fontWeight: 600,
-                                    boxShadow: hasInProgress
-                                        ? '0 4px 14px rgba(245, 158, 11, 0.35)'
-                                        : hasCompleted
-                                        ? '0 4px 14px rgba(71, 85, 105, 0.25)'
-                                        : `0 4px 14px ${theme.shadow}`,
-                                }}
-                            >
-                                {hasInProgress ? 'Tiếp tục' : hasCompleted ? 'Làm lại' : 'Luyện tập'} <RightOutlined />
-                            </Button>
-                        </div>
-                    </Card>
-                </motion.div>
-            </Col>
-        );
-    });
+    const filtered = !!getSearchInputValue('search') || filters.skill !== 'ALL' || filters.type !== 'ALL';
 
     return (
-        <div style={{ maxWidth: 1240, margin: '0 auto', paddingBottom: 40 }}>
-            <Card
-                style={{
-                    borderRadius: 32,
-                    marginBottom: 28,
-                    background: 'radial-gradient(circle at top left, #eff6ff 0%, #f8fafc 45%, #f1f5f9 70%, #ecfeff 100%)',
-                    border: '1px solid rgba(226, 232, 240, 0.8)',
-                    boxShadow: '0 20px 40px -20px rgba(148, 163, 184, 0.12)',
-                    position: 'relative',
-                    overflow: 'hidden',
-                }}
-            >
-                <motion.div
-                    style={{
-                        position: 'absolute',
-                        top: -100,
-                        left: -100,
-                        width: 320,
-                        height: 320,
-                        borderRadius: '50%',
-                        background: 'radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(255, 255, 255, 0) 70%)',
-                        filter: 'blur(40px)',
-                    }}
-                    animate={{
-                        x: [0, 30, 0],
-                        y: [0, -20, 0],
-                    }}
-                    transition={{
-                        repeat: Infinity,
-                        duration: 12,
-                        ease: 'easeInOut',
-                    }}
-                />
-                <motion.div
-                    style={{
-                        position: 'absolute',
-                        bottom: -80,
-                        right: -80,
-                        width: 280,
-                        height: 280,
-                        borderRadius: '50%',
-                        background: 'radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(255, 255, 255, 0) 70%)',
-                        filter: 'blur(35px)',
-                    }}
-                    animate={{
-                        x: [0, -20, 0],
-                        y: [0, 30, 0],
-                    }}
-                    transition={{
-                        repeat: Infinity,
-                        duration: 10,
-                        ease: 'easeInOut',
-                    }}
-                />
-
-                <Row gutter={[24, 24]} align="middle" style={{ position: 'relative', zIndex: 2 }}>
-                    <Col xs={24} lg={16}>
-                        <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                            <Tag style={{ width: 'fit-content', borderRadius: 999, paddingInline: 16, background: '#e0f2fe', color: '#0369a1', border: 'none', fontWeight: 600, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                Thư viện đề luyện thi AI
-                            </Tag>
-                            <Title level={2} style={{ margin: 0, color: '#0f172a', fontWeight: 800, fontSize: 28, letterSpacing: '-0.02em' }}>
-                                Rèn luyện kỹ năng Tiếng Anh vượt trội
-                            </Title>
-                            <Paragraph style={{ margin: 0, maxWidth: 720, color: '#64748b', fontSize: 15, lineHeight: 1.6 }}>
-                                Cung cấp kho đề thi mẫu đa dạng, phân loại rõ ràng theo từng kỹ năng Reading, Listening, Writing, Speaking. Hệ thống tự động đồng bộ hóa đề thi mới nhất để bạn sẵn sàng ôn luyện mọi lúc.
-                            </Paragraph>
-                            <Space size={[8, 8]} wrap style={{ marginTop: 8 }}>
-                                {(['READING', 'LISTENING', 'WRITING', 'SPEAKING'] as const).map((skill) => {
-                                    const theme = getSkillTheme(skill);
-                                    const selected = normalizeToken(filters.skill) === skill;
-                                    return (
-                                        <motion.div
-                                            key={skill}
-                                            whileHover={{ scale: 1.04 }}
-                                            whileTap={{ scale: 0.96 }}
-                                        >
-                                            <Button
-                                                type={selected ? 'primary' : 'default'}
-                                                onClick={() => setFilter('skill', selected ? 'ALL' : skill)}
-                                                icon={theme.icon}
-                                                style={selected ? {
-                                                    borderRadius: 999,
-                                                    background: theme.gradient,
-                                                    borderColor: 'transparent',
-                                                    fontWeight: 600,
-                                                    height: 38,
-                                                    boxShadow: `0 6px 20px -5px ${theme.accent}`,
-                                                } : {
-                                                    borderRadius: 999,
-                                                    color: theme.color,
-                                                    borderColor: theme.border,
-                                                    background: theme.soft,
-                                                    fontWeight: 600,
-                                                    height: 38,
-                                                }}
-                                            >
-                                                {formatSkillLabel(skill)}
-                                            </Button>
-                                        </motion.div>
-                                    );
-                                })}
-                            </Space>
-                        </Space>
-                    </Col>
-                    <Col xs={24} lg={8}>
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                                gap: 16,
-                            }}
-                        >
-                            <Card style={{ borderRadius: 24, background: 'rgba(255, 255, 255, 0.65)', border: '1px solid rgba(255, 255, 255, 0.8)', boxShadow: '0 10px 25px -15px rgba(0, 0, 0, 0.05)', backdropFilter: 'blur(8px)' }}>
-                                <Text type="secondary" style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>Đề phù hợp</Text>
-                                <Title level={2} style={{ margin: '4px 0 0', color: '#0f172a', fontWeight: 800 }}>{totalCount}</Title>
-                            </Card>
-                            <Card style={{ borderRadius: 24, background: 'rgba(255, 255, 255, 0.65)', border: '1px solid rgba(255, 255, 255, 0.8)', boxShadow: '0 10px 25px -15px rgba(0, 0, 0, 0.05)', backdropFilter: 'blur(8px)' }}>
-                                <Text type="secondary" style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>Kỹ năng</Text>
-                                <Title level={2} style={{ margin: '4px 0 0', color: '#0f172a', fontWeight: 800 }}>{skillOptions.length}</Title>
-                            </Card>
-                        </div>
-                    </Col>
-                </Row>
-            </Card>
-
-            <Card style={{ borderRadius: 24, marginBottom: 28, border: '1px solid rgba(226, 232, 240, 0.8)', boxShadow: '0 4px 20px -10px rgba(148, 163, 184, 0.08)' }}>
-                <Row gutter={[16, 16]}>
-                    <Col xs={24} md={12} lg={10}>
-                        <Input
-                            allowClear
-                            value={getSearchInputValue('search')}
-                            onChange={(event) => setFilter('search', event.target.value)}
-                            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
-                            placeholder="Tìm kiếm theo tên đề thi hoặc mô tả..."
-                            size="large"
-                            style={{ borderRadius: 14 }}
-                        />
-                    </Col>
-                    <Col xs={24} md={6} lg={5}>
-                        <Select
-                            size="large"
-                            value={filters.skill}
-                            onChange={(value) => setFilter('skill', value)}
-                            style={{ width: '100%' }}
-                            dropdownStyle={{ borderRadius: 12 }}
-                            options={[
-                                { label: 'Tất cả kỹ năng', value: 'ALL' },
-                                ...skillOptions.map((skill) => ({
-                                    label: formatSkillLabel(skill),
-                                    value: skill,
-                                })),
-                            ]}
-                        />
-                    </Col>
-                    <Col xs={24} md={6} lg={5}>
-                        <Select
-                            size="large"
-                            value={filters.type}
-                            onChange={(value) => setFilter('type', value)}
-                            style={{ width: '100%' }}
-                            dropdownStyle={{ borderRadius: 12 }}
-                            options={[
-                                { label: 'Tất cả loại đề', value: 'ALL' },
-                                ...examTypeOptions.map((examType) => ({
-                                    label: examType,
-                                    value: examType,
-                                })),
-                            ]}
-                        />
-                    </Col>
-                    <Col xs={24} lg={4}>
-                        <Button
-                            size="large"
-                            style={{ width: '100%', borderRadius: 14, fontWeight: 600, color: '#475569' }}
-                            onClick={resetFilters}
-                        >
-                            Xóa bộ lọc
-                        </Button>
-                    </Col>
-                </Row>
-            </Card>
-
-            {isLoading ? (
-                <PageLoadingState type="cards" cardCount={6} />
-            ) : isError ? (
-                <PageErrorState
-                    title="Không thể tải thư viện đề thi"
-                    onRetry={() => refetch()}
-                />
-            ) : exams.length === 0 ? (
-                <Card style={{ borderRadius: 24, border: '1px solid rgba(226, 232, 240, 0.8)', padding: '40px 0' }}>
-                    <Empty
-                        image={APP_EMPTY_IMAGE}
-                        imageStyle={{ height: 96 }}
-                        description="Chưa có đề phù hợp với bộ lọc hiện tại."
-                    />
-                </Card>
-            ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-                    <motion.div
-                        variants={containerVariants}
-                        initial="hidden"
-                        animate="show"
-                    >
-                        <Row gutter={[20, 20]}>
-                            {practiceCards}
-                        </Row>
-                    </motion.div>
-
-                    {totalCount > pageSize && (
-                        <AppPagination
-                            current={filters.page}
-                            pageSize={pageSize}
-                            total={totalCount}
-                            onChange={(page) => setFilter('page', page)}
-                            entityLabel="đề luyện tập"
-                            align="center"
-                            showSizeChanger={false}
-                        />
-                    )}
+        <div className="practice-page @container">
+            <header className="practice-banner relative isolate overflow-hidden">
+                <div className="@2xl:max-w-[49%]">
+                    <h1>Kho đề luyện thi</h1>
+                    <p>Chọn kỹ năng và tìm đề phù hợp với thời gian bạn có.</p>
+                    <Link to="/app/my-exams" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-white! px-4 font-semibold text-blue-800! hover:bg-blue-50!">
+                        <HistoryOutlined /> Bài thi của tôi <ArrowRightOutlined />
+                    </Link>
                 </div>
-            )}
+                <img src="/images/exam-campus.svg" alt="" className="absolute right-0 bottom-0 -z-10 hidden w-[50%] max-w-[500px] @2xl:block" />
+            </header>
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+                <Input size="large" className="min-w-0 basis-full @xl:flex-1 [&_input]:placeholder:text-slate-500" allowClear prefix={<SearchOutlined />}
+                    aria-label="Tìm đề thi" placeholder="Tìm tên đề hoặc mô tả" value={getSearchInputValue('search')}
+                    onChange={event => setFilter('search', event.target.value)} />
+                <Select size="large" aria-label="Loại đề" className="flex-1 @xl:flex-none @xl:w-44" value={filters.type}
+                    options={[{ label: 'Tất cả loại đề', value: 'ALL' }, { label: 'IELTS', value: 'IELTS' }]}
+                    onChange={value => setFilter('type', value)} />
+                <Button size="large" type="text" disabled={!filtered} onClick={resetFilters}>Xóa lọc</Button>
+            </div>
+            <div className="practice-tools">
+                <PracticeSkills value={filters.skill} onChange={skill => setFilter('skill', skill)} />
+                <span role="status" className="text-slate-600">{!isLoading && !isError && totalCount + ' đề thi'}</span>
+            </div>
 
-            {!isLoading && exams.length > 0 && (
-                <Card style={{ borderRadius: 24, marginTop: 28, border: '1px solid rgba(226, 232, 240, 0.8)', background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)' }}>
-                    <Space align="start" size={16}>
-                        <div style={{ background: '#dbeafe', width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                            <FileSearchOutlined style={{ color: '#2563eb', fontSize: 18 }} />
-                        </div>
-                        <div>
-                            <Text strong style={{ display: 'block', color: '#0f172a', fontSize: 14 }}>
-                                Tự động cập nhật thư viện đề thi
-                            </Text>
-                            <Text type="secondary" style={{ fontSize: 13, color: '#64748b' }}>
-                                Mọi đề thi mới xuất bản hoặc nội dung thay đổi sẽ tự động đồng bộ ngay lập tức mà không cần tải lại trang.
-                            </Text>
-                        </div>
-                    </Space>
-                </Card>
+            {isLoading ? <PageLoadingState type="cards" cardCount={6} />
+                : isError ? <PageErrorState title="Không thể tải kho đề" onRetry={() => refetch()} />
+                : !exams.length ? (
+                    <div className="practice-panel">
+                        <Empty image={APP_EMPTY_IMAGE} description={filtered ? 'Không tìm thấy đề phù hợp.' : 'Chưa có đề thi.'}>
+                            {filtered && <Button onClick={resetFilters}>Xóa bộ lọc</Button>}
+                        </Empty>
+                    </div>
+                ) : (
+                    <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                        {exams.map(exam => {
+                            const skill = getCatalogPrimarySkill(exam);
+                            const theme = skillMeta(skill);
+                            const active = exam.currentUserStatus === 'InProgress' && exam.activeSessionId;
+                            const completed = exam.currentUserStatus === 'Completed';
+                            const description = exam.description?.trim();
+                            return (
+                                <Link key={exam.id} to={active ? getSessionRunnerPath(active, skill) : '/app/practice/' + exam.id}
+                                    className={'group flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border bg-white! transition-colors hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-blue-600 ' +
+                                        (active ? 'border-blue-300' : 'border-[#dbe4f0]')}>
+                                    <div className="flex items-center justify-between gap-2 px-5 py-2" style={{ backgroundColor: theme.background, color: theme.ink }}>
+                                        <div>
+                                            <strong className="block text-lg">{exam.examType} {formatSkillLabel(skill)}</strong>
+                                            <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+                                                <span className="inline-flex items-center gap-1.5"><ClockCircleOutlined />{exam.durationMinutes ? exam.durationMinutes + ' phút' : 'Không giới hạn'}</span>
+                                                <span className="inline-flex items-center gap-1.5"><FileTextOutlined />{getExamVolume(exam, skill).value}</span>
+                                            </div>
+                                        </div>
+                                        <img src={'/images/' + theme.art + '.svg'} alt="" className="w-[30%] max-w-28 motion-safe:transition-transform motion-safe:group-hover:-rotate-3" />
+                                    </div>
+                                    <div className="grow px-5 [overflow-wrap:anywhere]">
+                                        <h2 title={exam.title} className="line-clamp-3 text-lg leading-snug font-bold text-[#101f3d] group-hover:text-blue-700">{exam.title}</h2>
+                                        {description && !/^Generated from PDF upload/i.test(description) &&
+                                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">{description}</p>}
+                                    </div>
+                                    <div className="mx-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 py-3 font-semibold">
+                                        <div>
+                                            <time className="block text-xs font-normal text-slate-600" dateTime={exam.createdAt}>{formatDateTimeToMinute(exam.createdAt)?.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]}</time>
+                                            <span className={active ? 'text-amber-800' : completed ? 'text-emerald-700' : 'text-slate-500'}>
+                                                {completed && <CheckCircleFilled className="mr-1.5" />}{active ? 'Đang làm' : completed ? 'Đã làm' : 'Chưa làm'}
+                                            </span>
+                                        </div>
+                                        <span className={'flex min-h-10 items-center gap-2 rounded-xl px-3 ' +
+                                            (active ? 'bg-[#1756c9] text-white' : 'bg-blue-50 text-blue-700 group-hover:bg-blue-100')}>
+                                            {active ? 'Tiếp tục' : 'Xem đề'} <ArrowRightOutlined />
+                                        </span>
+                                    </div>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
+            {totalCount > pageSize && (
+                <div className="mt-6">
+                    <AppPagination current={filters.page} pageSize={pageSize} total={totalCount}
+                        onChange={page => setFilter('page', page)} entityLabel="đề thi" align="center" showSizeChanger={false} />
+                </div>
             )}
         </div>
     );
