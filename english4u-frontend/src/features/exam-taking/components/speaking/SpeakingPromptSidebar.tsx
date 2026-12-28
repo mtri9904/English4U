@@ -44,7 +44,7 @@ export const SpeakingPromptSidebar: React.FC<SpeakingPromptSidebarProps> = ({
                         Tiến trình bài nói
                     </Title>
                     <Paragraph style={{ margin: 0, color: '#64748b' }}>
-                        {practice ? 'Chọn câu để nghe lại bản ghi hoặc ghi âm lại.' : 'Lắng nghe James. Câu hỏi được ẩn khi thi thử. Micro tự bật khi đến lượt bạn nói.'}
+                        {practice ? 'Chọn câu để nghe lại bản ghi hoặc ghi âm lại.' : 'Lắng nghe James. Khi thi thử, chỉ Cue Card ở Part 2 được hiển thị. Micro tự bật khi đến lượt bạn nói.'}
                     </Paragraph>
 
                     <div className="speaking-runner-prompt-list">

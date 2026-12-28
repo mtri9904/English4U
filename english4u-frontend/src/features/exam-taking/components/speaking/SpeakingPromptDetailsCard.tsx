@@ -31,9 +31,11 @@ export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps>
     activeCueCardDraft,
     onDraftChange,
 }) => {
+    const showCueCard = activePrompt.partNumber === 2 &&
+        (preparationLimitSeconds > 0 || activeCueCardPoints.length > 0);
     return (
-        <>
-            {practice && (
+        <div className="flex flex-col gap-4">
+            {practice && !showCueCard && (
                 <div>
                     <Title level={4} style={{ margin: 0 }}>{activePrompt.question.content}</Title>
                     {activePrompt.partDescription && <Paragraph style={{ margin: 0 }}>{activePrompt.partDescription}</Paragraph>}
@@ -56,14 +58,18 @@ export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps>
                 />
             )}
 
-            {practice && activeCueCardPoints.length > 0 ? (
+            {(showCueCard || (practice && activeCueCardPoints.length > 0)) && (
                 <Card size="small" style={{ borderRadius: 16, background: '#f8fafc' }}>
                     <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                        <Text strong>Cue card / talking points</Text>
-                        <CueCardText text={activePrompt.question.cueCardPoints ?? ''} />
+                        <Text strong className="text-blue-700!">Cue Card</Text>
+                        {showCueCard && <Title level={4} style={{ margin: 0 }}>{activePrompt.question.content}</Title>}
+                        {showCueCard && practice && activePrompt.partDescription && (
+                            <Paragraph style={{ margin: 0 }}>{activePrompt.partDescription}</Paragraph>
+                        )}
+                        {activeCueCardPoints.length > 0 && <CueCardText text={activePrompt.question.cueCardPoints ?? ''} />}
                     </Space>
                 </Card>
-            ) : null}
+            )}
 
             {activePrompt.partNumber === 2 ? (
                 <div>
@@ -78,7 +84,7 @@ export const SpeakingPromptDetailsCard: React.FC<SpeakingPromptDetailsCardProps>
                     />
                 </div>
             ) : null}
-        </>
+        </div>
     );
 };
 

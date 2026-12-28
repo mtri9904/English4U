@@ -1,3 +1,4 @@
+import { SpeakingRecordingTimer } from '../components/speaking/SpeakingRecordingTimer';
 import { isSpeakingPractice } from '../utils/speakingAttemptMode';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
@@ -15,7 +16,6 @@ import { SpeakingPromptDetailsCard } from '../components/speaking/SpeakingPrompt
 import { SpeakingResponseControls } from '../components/speaking/SpeakingResponseControls';
 import { SpeakingTranscriptAndAnalytics } from '../components/speaking/SpeakingTranscriptAndAnalytics';
 import { useSpeakingSessionRunner } from '../hooks/useSpeakingSessionRunner';
-
 
 export const ClientSpeakingSessionPage = () => {
     const navigate = useNavigate();
@@ -45,6 +45,7 @@ export const ClientSpeakingSessionPage = () => {
         handleNextTransition,
         audioLevel,
         promptAudioLevel,
+        elapsedSeconds,
         isRecording,
         isPromptPlaying,
         isPreparingPromptPlayback,
@@ -174,6 +175,13 @@ export const ClientSpeakingSessionPage = () => {
                                             }
                                         />
 
+                                        {isRecording && (
+                                            <SpeakingRecordingTimer
+                                                part={activePrompt.partNumber}
+                                                hasCueCard={activeCueCardPoints.length > 0}
+                                                elapsed={elapsedSeconds}
+                                            />
+                                        )}
                                         <SpeakingResponseControls
                                             isTransitioning={isTransitioning}
                                             nextSeconds={nextSeconds}

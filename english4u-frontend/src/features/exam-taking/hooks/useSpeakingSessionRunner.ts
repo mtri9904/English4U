@@ -36,6 +36,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
     const {
         permissionState,
         audioLevel,
+        elapsedSeconds,
         isRecording,
         lastRecording,
         discardRecording,
@@ -620,6 +621,7 @@ export const useSpeakingSessionRunner = (sessionId: string) => {
         handleNextTransition,
         audioLevel,
         promptAudioLevel,
+        elapsedSeconds,
         isRecording,
         isPromptPlaying,
         isPreparingPromptPlayback,
