@@ -319,11 +319,7 @@ export const ClientLayout: React.FC = () => {
                     </Popover>
                     <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
                         <button className="learner-account" type="button" aria-label={level ? 'Tài khoản, cấp ' + level.currentLevel : 'Tài khoản'}>
-                            <UserAvatar name={profile?.displayName} size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }} />
-                            {level && <span style={{ background: '#e6f0ff', color: '#134fbe', fontSize: 12,
-                                fontWeight: 700, padding: '3px 7px', lineHeight: '18px', borderRadius: 8, whiteSpace: 'nowrap' }}>
-                                Cấp {level.currentLevel}
-                            </span>}
+                            <UserAvatar level={level?.currentLevel} name={profile?.displayName} size={34} src={profile?.avatarUrl} style={{ background: '#1756c9' }} />
                             <strong>{profile?.displayName || 'Học viên'}</strong>
                             <DownOutlined />
                         </button>

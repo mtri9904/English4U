@@ -55,7 +55,8 @@
 .ach-podium li[data-rank="1"] { background: linear-gradient(#ffe9ad,#fff9eb); color: #885000; transform: translateY(-12px); }
 .ach-podium li[data-rank="3"] { background: linear-gradient(#ffe2ce,#fff6f1); color: #984726; }
 .ach-medal { font-weight: 700; }
-.ach-podium .ant-avatar { margin: 5px 0; background: #2756a0; border: 3px solid white; }
+.ach-podium li > :is(.user-avatar-level, .ant-avatar) { margin: 5px 0; }
+.ach-podium .ant-avatar { background: #2756a0; border: 3px solid white; }
 .ach-podium strong { color: #101f3d; font-size: 17px; }
 .ach-self { background: #edf5ff; padding: 14px 18px; border-radius: 12px; color: #164ba5; }
 .ach-rewards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); }
@@ -79,7 +80,7 @@
     .achievements .ach-podium { flex-direction: column; padding-top: 0; gap: 10px; }
     .ach-podium li { grid-template-columns: auto minmax(0,1fr); justify-items: start; text-align: left; max-width: none; gap: 0 14px; padding: 12px; }
     .ach-podium li[data-rank] { order: 0; transform: none; }
-    .ach-podium .ant-avatar { grid-area: 1/1/5; align-self: center; }
+    .ach-podium li > :is(.user-avatar-level, .ant-avatar) { grid-area: 1/1/5; align-self: center; }
     .ach-panel .chart-wrap { height: 220px; }
 }
 

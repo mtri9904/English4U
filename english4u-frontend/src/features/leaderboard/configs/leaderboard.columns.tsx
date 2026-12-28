@@ -28,7 +28,7 @@ export const createLeaderboardColumns = (): ColumnsType<LeaderboardItem> => [
         key: 'user',
         render: (_, record) => (
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <UserAvatar name={record.displayName}
+                <UserAvatar level={record.level} name={record.displayName}
                     src={record.avatarUrl}
                     size={40}
                     style={{
@@ -46,7 +46,6 @@ export const createLeaderboardColumns = (): ColumnsType<LeaderboardItem> => [
                         >
                             {record.displayName}
                         </span>
-                        {record.level > 0 && <Tag color="blue" style={{ margin: 0 }}>Cấp {record.level}</Tag>}
                         {record.isCurrentUser && (
                             <Tag color="blue" style={{ fontSize: '11px', margin: 0, fontWeight: 700 }}>
                                 Bạn
