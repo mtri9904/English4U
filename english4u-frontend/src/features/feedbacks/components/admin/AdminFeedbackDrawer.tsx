@@ -99,10 +99,10 @@ export const AdminFeedbackDrawer: React.FC<AdminFeedbackDrawerProps> = ({
                     <Button danger icon={<DeleteOutlined />} loading={deleteMutation.isPending}>Xóa</Button>
                 </Popconfirm>
                 {closed && !reopening ? (
-                    <Button type="primary" icon={<UndoOutlined />} onClick={() => setReopening(true)}>
+                    <Button key="reopen" htmlType="button" type="primary" icon={<UndoOutlined />} onClick={() => setReopening(true)}>
                         Mở lại phản hồi
                     </Button>
-                ) : <Button type="primary" icon={<CheckOutlined />} form="feedback-resolution" htmlType="submit"
+                ) : <Button key="submit" type="primary" icon={<CheckOutlined />} form="feedback-resolution" htmlType="submit"
                     loading={updateStatusMutation.isPending}>
                     {closed ? 'Xác nhận mở lại' : 'Lưu cập nhật'}
                 </Button>}
