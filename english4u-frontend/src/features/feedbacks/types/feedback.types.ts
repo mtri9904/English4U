@@ -58,6 +58,7 @@ export interface FeedbackDetail {
 }
 
 export interface UpdateFeedbackStatusRequest {
+    reopen?: boolean;
     status: FeedbackStatus;
     note?: string;
     assignedAdminId?: string;

@@ -80,8 +80,8 @@ export const useUpdateFeedbackStatusMutation = () => {
     return useMutation({
         mutationFn: ({ id, payload }: { id: string; payload: UpdateFeedbackStatusRequest }) =>
             feedbackService.updateFeedbackStatus(id, payload),
-        onSuccess: (_data, variables) => {
-            queryClient.invalidateQueries({ queryKey: FEEDBACK_QUERY_KEYS.DETAIL(variables.id) });
+        onSuccess: (detail, variables) => {
+            queryClient.setQueryData(FEEDBACK_QUERY_KEYS.DETAIL(variables.id), detail);
             queryClient.invalidateQueries({ queryKey: FEEDBACK_QUERY_KEYS.RECENT });
             queryClient.invalidateQueries({ queryKey: FEEDBACK_QUERY_KEYS.MY });
             queryClient.invalidateQueries({ queryKey: ['admin', 'feedbacks'] });

@@ -57,7 +57,8 @@ public sealed record FeedbackDetailDto(
 public sealed record UpdateFeedbackStatusRequestDto(
     string Status, // RECEIVED, IN_PROGRESS, RESOLVED, REJECTED
     string? Note = null,
-    Guid? AssignedAdminId = null
+    Guid? AssignedAdminId = null,
+    bool Reopen = false
 );
 
 public sealed record FeedbackPagedRequest(

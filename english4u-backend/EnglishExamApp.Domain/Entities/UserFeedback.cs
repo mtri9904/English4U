@@ -19,6 +19,7 @@ public class UserFeedback
     public string? BrowserInfo { get; set; }
     public string? CurrentPageUrl { get; set; }
 
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public string Status { get; set; } = "RECEIVED"; // RECEIVED, IN_PROGRESS, RESOLVED, REJECTED
 
     public Guid? AssignedAdminId { get; set; }

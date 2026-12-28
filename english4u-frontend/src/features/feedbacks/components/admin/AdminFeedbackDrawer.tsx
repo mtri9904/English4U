@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FeedbackBrowserInfo } from '../FeedbackBrowserInfo';
 import { AppDrawer } from '@/components/AppDrawer';
 import { Button, Form, Input, Image, Popconfirm, Select, Timeline, Typography, message } from 'antd';
-import { CheckOutlined, DeleteOutlined } from '@ant-design/icons';
+import { CheckOutlined, DeleteOutlined, UndoOutlined } from '@ant-design/icons';
 import { FeedbackCategory, FeedbackState } from '../FeedbackMeta';
 import type { FeedbackStatus } from '../../types/feedback.types';
 import {
@@ -41,32 +41,39 @@ export const AdminFeedbackDrawer: React.FC<AdminFeedbackDrawerProps> = ({
     const updateStatusMutation = useUpdateFeedbackStatusMutation();
     const deleteMutation = useDeleteFeedbackMutation();
 
+    const closed = detail?.status === 'RESOLVED' || detail?.status === 'REJECTED';
+    const [reopening, setReopening] = useState(false);
+    const rejecting = Form.useWatch('status', actionForm) === 'REJECTED' && !closed;
+
     useEffect(() => {
-        if (detail) {
+        setReopening(false);
+        if (detail?.status) {
             actionForm.setFieldsValue({
-                status: detail.status === 'RECEIVED' ? 'IN_PROGRESS' : detail.status,
+                status: detail.status === 'RECEIVED' ? 'IN_PROGRESS' : undefined,
                 note: '',
             });
         }
-    }, [detail, actionForm]);
+    }, [feedbackId, open, detail?.status, actionForm]);
 
     const handleUpdateStatus = async (values: { status: FeedbackStatus; note?: string }) => {
-        if (!feedbackId) return;
+        if (!feedbackId || !detail || updateStatusMutation.isPending || (closed && !reopening)) return;
         try {
             await updateStatusMutation.mutateAsync({
                 id: feedbackId,
                 payload: {
-                    status: values.status,
+                    status: closed ? 'IN_PROGRESS' : values.status,
+                    reopen: closed,
                     note: values.note?.trim() || undefined,
                 },
             });
             message.success('Cập nhật tiến độ xử lý thành công!');
             actionForm.setFieldValue('note', '');
-            refetch();
+            setReopening(false);
             onSuccess?.();
         } catch (error: any) {
             const msg = error?.response?.data?.message || 'Cập nhật thất bại. Vui lòng thử lại!';
             message.error(msg);
+            void refetch();
         }
     };
 
@@ -91,8 +98,14 @@ export const AdminFeedbackDrawer: React.FC<AdminFeedbackDrawerProps> = ({
                     onConfirm={handleDeleteFeedback}>
                     <Button danger icon={<DeleteOutlined />} loading={deleteMutation.isPending}>Xóa</Button>
                 </Popconfirm>
-                <Button type="primary" icon={<CheckOutlined />} form="feedback-resolution" htmlType="submit"
-                    loading={updateStatusMutation.isPending}>Lưu cập nhật</Button>
+                {closed && !reopening ? (
+                    <Button type="primary" icon={<UndoOutlined />} onClick={() => setReopening(true)}>
+                        Mở lại phản hồi
+                    </Button>
+                ) : <Button type="primary" icon={<CheckOutlined />} form="feedback-resolution" htmlType="submit"
+                    loading={updateStatusMutation.isPending}>
+                    {closed ? 'Xác nhận mở lại' : 'Lưu cập nhật'}
+                </Button>}
             </>}>
             {isLoading ? 'Đang tải phản hồi…' : isError || !detail ? (
                 <Button onClick={() => void refetch()}>Không tải được phản hồi. Thử lại</Button>
@@ -120,18 +133,30 @@ export const AdminFeedbackDrawer: React.FC<AdminFeedbackDrawerProps> = ({
                         </div>
                     </div>}
                     {detail.browserInfo && <FeedbackBrowserInfo userAgent={detail.browserInfo} />}
-                    <Form id="feedback-resolution" form={actionForm} layout="vertical" onFinish={handleUpdateStatus}>
-                        <Form.Item name="status" label="Trạng thái mới" rules={[{ required: true, message: 'Vui lòng chọn trạng thái.' }]}>
+                    {(!closed || reopening) && <Form scrollToFirstError={{ focus: true }} id="feedback-resolution" form={actionForm} layout="vertical" onFinish={handleUpdateStatus}>
+                        {closed ? (
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                                <strong>Chuyển về Đang xử lý</strong>
+                                <Button disabled={updateStatusMutation.isPending} onClick={() => {
+                                    actionForm.resetFields();
+                                    setReopening(false);
+                                }}>Hủy</Button>
+                            </div>
+                        ) : <Form.Item name="status" label="Trạng thái mới" rules={[{ required: true, message: 'Vui lòng chọn trạng thái.' }]}>
                             <Select options={[
-                                { label: 'Đang xử lý', value: 'IN_PROGRESS' },
+                                ...(detail.status === 'RECEIVED' ? [{ label: 'Đang xử lý', value: 'IN_PROGRESS' }] : []),
                                 { label: 'Đã xử lý', value: 'RESOLVED' },
                                 { label: 'Từ chối', value: 'REJECTED' },
                             ]} />
+                        </Form.Item>}
+                        <Form.Item name="note" style={{ marginBottom: 0 }}
+                            label={closed ? 'Lý do mở lại' : rejecting ? 'Lý do từ chối' : 'Ghi chú phản hồi cho học viên'}
+                            rules={closed || rejecting ? [{ required: true, whitespace: true, message: 'Vui lòng nhập lý do.' }] : []}>
+                            <Input.TextArea autoFocus={closed} rows={3} placeholder={closed || rejecting
+                                ? 'Giải thích lý do để học viên biết'
+                                : 'Mô tả cách xử lý hoặc hướng dẫn bước tiếp theo'} />
                         </Form.Item>
-                        <Form.Item name="note" label="Ghi chú phản hồi cho học viên" style={{ marginBottom: 0 }}>
-                            <Input.TextArea rows={3} placeholder="Mô tả cách xử lý hoặc hướng dẫn bước tiếp theo" />
-                        </Form.Item>
-                    </Form>
+                    </Form>}
                     {!!detail.activityLogs?.length && <div>
                         <h3>Lịch sử xử lý</h3>
                         <Timeline style={{ marginTop: 20 }} items={detail.activityLogs.map(log => ({

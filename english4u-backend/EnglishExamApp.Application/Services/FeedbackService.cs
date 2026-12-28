@@ -220,13 +220,25 @@ public sealed class FeedbackService(
             .FirstOrDefaultAsync(f => f.Id == feedbackId, cancellationToken)
             ?? throw new InvalidOperationException("Không tìm thấy báo cáo phản hồi cần cập nhật.");
 
+        var newStatus = dto.Status?.Trim().ToUpperInvariant();
+        var allowed = (feedback.Status, newStatus, dto.Reopen) switch
+        {
+            ("RECEIVED", "IN_PROGRESS" or "RESOLVED" or "REJECTED", false) => true,
+            ("IN_PROGRESS", "RESOLVED" or "REJECTED", false) => true,
+            ("RESOLVED" or "REJECTED", "IN_PROGRESS", true) => true,
+            _ => false
+        };
+        if (!allowed || newStatus is null)
+            throw new InvalidOperationException("Không thể chuyển trạng thái này. Vui lòng kiểm tra lại phản hồi.");
+        if ((dto.Reopen || newStatus == "REJECTED") && string.IsNullOrWhiteSpace(dto.Note))
+            throw new InvalidOperationException(dto.Reopen ? "Vui lòng nhập lý do mở lại." : "Vui lòng nhập lý do từ chối.");
+
         var admin = await context.Users
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Id == adminId, cancellationToken)
             ?? throw new InvalidOperationException("Không tìm thấy thông tin quản trị viên xử lý.");
 
-        var newStatus = dto.Status.Trim().ToUpperInvariant();
         var adminName = admin.DisplayName ?? admin.Email;
         var adminRole = admin.UserRoles.FirstOrDefault()?.Role?.Name ?? "Quản trị viên";
 
@@ -242,6 +254,8 @@ public sealed class FeedbackService(
         var noteText = !string.IsNullOrWhiteSpace(dto.Note)
             ? dto.Note.Trim()
             : $"Cập nhật trạng thái thành: {statusLabel}";
+
+        if (dto.Reopen) noteText = $"Mở lại phản hồi: {noteText}";
 
         feedback.Status = newStatus;
         feedback.UpdatedAt = DateTime.UtcNow;
@@ -259,7 +273,14 @@ public sealed class FeedbackService(
         };
 
         context.FeedbackActivityLogs.Add(activityLog);
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new InvalidOperationException("Phản hồi vừa được cập nhật. Vui lòng kiểm tra lại trạng thái.", ex);
+        }
 
         var allLogs = await context.FeedbackActivityLogs
             .Where(l => l.FeedbackId == feedbackId)
