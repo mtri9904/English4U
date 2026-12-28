@@ -16,9 +16,8 @@ function StatusBadge({ status }: { status: string }) {
     return <Tag bordered={false} style={{ color: meta.text, background: meta.bg }}>{meta.label}</Tag>;
 }
 
-function score(auto: number | null, maximum: number, band: number | null) {
-    if (auto != null) return maximum > 0 ? auto + '/' + maximum : String(auto);
-    return band != null && band > 0 ? band.toFixed(1) + ' Band' : '—';
+function score(band: number | null) {
+    return band != null ? 'Band ' + band.toFixed(1) : '—';
 }
 
 function AttemptDetails({ detail }: { detail: AdminAttemptDetailDto }) {
@@ -35,7 +34,7 @@ function AttemptDetails({ detail }: { detail: AdminAttemptDetailDto }) {
         </header>
         <dl className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4">
             <div><dt>Đã trả lời</dt><dd className="text-xl">{detail.answeredQuestions}/{detail.totalQuestions}</dd></div>
-            <div><dt>Điểm số</dt><dd className="text-xl">{result ? score(result.totalAutoScore, result.maxAutoScore || detail.totalQuestions, result.totalBandScore) : '—'}</dd></div>
+            <div><dt>Điểm số</dt><dd className="text-xl">{result ? score(result.totalBandScore) : '—'}</dd></div>
             {result && <>
                 <div><dt>Câu đúng</dt><dd>{result.correctQuestions}</dd></div>
                 <div><dt>Độ chính xác</dt><dd>{result.accuracyPercent != null ? result.accuracyPercent + '%' : '—'}</dd></div>
@@ -137,7 +136,7 @@ export const AttemptManagementPage = () => {
         },
         {
             title: 'Điểm', key: 'score', width: 100,
-            render: (_, row) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Điểm · </span>{score(row.totalAutoScore ?? row.readingScore ?? row.listeningScore, row.totalQuestions, row.totalBandScore)}</strong>,
+            render: (_, row) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Điểm · </span>{score(row.totalBandScore)}</strong>,
         },
         {
             title: 'Bắt đầu', key: 'time', width: '16%',
@@ -159,7 +158,7 @@ export const AttemptManagementPage = () => {
                 { label: 'Hoàn thành', value: stats?.completedAttempts, icon: <CheckCircleOutlined /> },
                 { label: 'Đang thi', value: stats?.inProgressAttempts, icon: <ClockCircleOutlined /> },
                 { label: 'Bỏ dở', value: stats?.abandonedAttempts, icon: <CloseCircleOutlined /> },
-                { label: 'Điểm TB', value: stats?.averageScore?.toFixed(1), icon: <TrophyOutlined /> },
+                { label: 'Band TB', value: stats?.averageScore?.toFixed(1), icon: <TrophyOutlined /> },
                 { label: 'Học viên', value: stats?.uniqueUsersCount, icon: <TeamOutlined /> },
             ]}
             placeholder="Tìm học viên, email hoặc đề thi" search={getSearchInputValue('search')}

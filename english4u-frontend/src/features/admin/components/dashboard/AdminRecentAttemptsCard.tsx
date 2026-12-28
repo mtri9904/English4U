@@ -15,13 +15,12 @@ export function AdminRecentAttemptsCard({ rows }: { rows: AdminDashboardDto['rec
                     <tbody>{rows.map(row => {
                         const status = row.status === 'InProgress' ? 'in_progress' : row.status;
                         const tone = getStatusColor(status);
-                        const score = row.totalAutoScore ?? row.readingScore ?? row.listeningScore;
                         return <tr key={row.sessionId}>
                             <td><strong title={row.userDisplayName}>{row.userDisplayName}</strong><small title={row.userEmail}>{row.userEmail}</small></td>
                             <td><strong title={row.examTitle}>{row.examTitle}</strong>
                                 <small>{skillLabel[row.skillType] ?? row.skillType} · {formatDateTimeToMinute(row.startedAt)}</small></td>
                             <td><span style={{ background: tone.bg, color: tone.text }}>{formatStatus(status)}</span></td>
-                            <td>{score != null ? score + (row.totalQuestions ? '/' + row.totalQuestions : '') : row.totalBandScore ?? '—'}</td>
+                            <td>{row.totalBandScore != null ? 'Band ' + row.totalBandScore.toFixed(1) : '—'}</td>
                         </tr>;
                     })}</tbody>
                 </table>

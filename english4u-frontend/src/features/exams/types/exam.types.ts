@@ -462,5 +462,5 @@ export interface MyPracticeStats {
     totalSessions: number;
     inProgressCount: number;
     completedCount: number;
-    averageScore: number;
+    averageScore: number | null;
 }

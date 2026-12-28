@@ -75,7 +75,7 @@ export interface UserOverviewDto {
     lastSeenAt: string | null;
     roleName: string;
     currentLevel: string | null;
-    averageScore: number;
+    averageScore: number | null;
 }
 
 export interface UserDetailDto extends UserOverviewDto {
@@ -90,14 +90,14 @@ export interface UserSessionHistoryDto {
     sessionId: string;
     examTitle: string;
     completedAt: string;
-    score: number;
+    score: number | null;
 }
 
 export interface UserManagementStatsDto {
     totalUsers: number;
     activeUsers: number;
     onlineUsers: number;
-    globalAverageScore: number;
+    globalAverageScore: number | null;
 }
 
 export type AdminUserStatsDto = UserManagementStatsDto;

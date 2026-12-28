@@ -264,7 +264,7 @@ public sealed partial class ExamExecutionService
             NormalizeSessionStatus(sessionStatus ?? status),
             WritingScore: scoringResult?.WritingScore,
             OverallFeedback: scoringResult?.WritingScore is null ? null : scoringResult.OverallFeedback,
-            TotalBandScore: scoringResult?.TotalBandScore);
+            TotalBandScore: SessionBands.Resolve(sessionStatus ?? status, scoringResult, 0, 0, false));
     }
 
     private async Task<PracticeSessionResultDto> BuildSpeakingSessionResultAsync(
@@ -304,7 +304,7 @@ public sealed partial class ExamExecutionService
             NormalizeSessionStatus(sessionStatus ?? status),
             OverallFeedback: scoringResult?.OverallFeedback,
             SpeakingScore: scoringResult?.SpeakingScore,
-            TotalBandScore: scoringResult?.TotalBandScore);
+            TotalBandScore: SessionBands.Resolve(sessionStatus ?? status, scoringResult, 0, 0, false));
     }
 
 
@@ -390,14 +390,14 @@ public sealed partial class ExamExecutionService
 
         var readingMaxScore = CalculateMaxScore(objectiveQuestions, "READING");
         var listeningMaxScore = CalculateMaxScore(objectiveQuestions, "LISTENING");
-        var isGeneralTrainingReading = IsGeneralTrainingReadingExam(
+        var isGeneralTrainingReading = SessionBands.IsGeneralTrainingReadingExam(
             session.Exam.ExamType,
             session.Exam.Title,
             session.Exam.Description);
 
         scoringResult.ReadingScore = readingRawScore;
         scoringResult.ListeningScore = listeningRawScore;
-        scoringResult.TotalBandScore = readingRawScore + listeningRawScore;
+        scoringResult.TotalBandScore = SessionBands.Resolve("Completed", scoringResult, readingMaxScore, listeningMaxScore, isGeneralTrainingReading);
         scoringResult.ScoredAt = DateTime.UtcNow;
 
         session.Status = "Completed";
@@ -564,8 +564,7 @@ public sealed partial class ExamExecutionService
             : null;
         var readingBandScore = scoringResult?.ReadingScore ?? readingRawScore;
         var listeningBandScore = scoringResult?.ListeningScore ?? listeningRawScore;
-        var totalBandScore = scoringResult?.TotalBandScore
-            ?? (scoringResult?.WritingScore ?? scoringResult?.SpeakingScore ?? totalAutoScore);
+        var totalBandScore = SessionBands.Resolve(status, scoringResult, readingMaxScore, listeningMaxScore, IsGeneralTrainingReadingExam(profile));
 
         return new PracticeSessionResultDto(
             sessionId,

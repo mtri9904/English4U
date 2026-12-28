@@ -115,7 +115,7 @@ public class LeaderboardService(
         // 2. Fetch completed sessions within the period
         var sessionsQuery = context.ExamSessions
             .AsNoTracking()
-            .Where(s => s.Status == "Completed" || s.Status == "Submitted");
+            .Where(s => s.Status == "Completed" || s.Status == "Scored");
 
         if (startDate.HasValue)
         {
@@ -123,14 +123,15 @@ public class LeaderboardService(
         }
 
         var sessions = await sessionsQuery
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.UserId,
-                s.StartedAt,
-                s.EndedAt,
-                s.Exam.DurationMinutes,
-                s.TimeRemaining,
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault()
+                row.Session.UserId,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.Exam.DurationMinutes,
+                row.Session.TimeRemaining,
+                TotalBand = row.Band
             })
             .ToListAsync(cancellationToken);
 
@@ -148,7 +149,7 @@ public class LeaderboardService(
                 PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
             var validBands = userSessions
-                .Where(s => s.TotalBand.HasValue && s.TotalBand.Value > 0)
+                .Where(s => s.TotalBand.HasValue)
                 .Select(s => s.TotalBand!.Value)
                 .ToList();
 
@@ -200,7 +201,7 @@ public class LeaderboardService(
 
             case "score":
                 userItems = userItems
-                    .OrderByDescending(u => u.AverageBandScore ?? 0.0)
+                    .OrderByDescending(u => u.AverageBandScore)
                     .ThenByDescending(u => u.ExamsCompletedCount)
                     .ThenByDescending(u => u.ExperiencePoints)
                     .ThenBy(u => u.UserId)
@@ -281,14 +282,15 @@ public class LeaderboardService(
 
         var sessions = await context.ExamSessions
             .AsNoTracking()
-            .Where(s => s.UserId == currentUserId && (s.Status == "Completed" || s.Status == "Submitted"))
-            .Select(s => new
+            .Where(s => s.UserId == currentUserId && (s.Status == "Completed" || s.Status == "Scored"))
+            .WithBands()
+            .Select(row => new
             {
-                s.StartedAt,
-                s.EndedAt,
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault(),
-                ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
-                ListeningScore = s.ScoringResults.Select(r => r.ListeningScore).FirstOrDefault()
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                TotalBand = row.Band,
+                ReadingScore = row.Session.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
+                ListeningScore = row.Session.ScoringResults.Select(r => r.ListeningScore).FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
 
@@ -444,13 +446,14 @@ public class LeaderboardService(
         var weeklySessions = await context.ExamSessions
             .AsNoTracking()
             .Where(s => s.UserId == currentUserId &&
-                        (s.Status == "Completed" || s.Status == "Submitted") &&
+                        (s.Status == "Completed" || s.Status == "Scored") &&
                         s.StartedAt >= (weekStart ?? DateTime.UtcNow.AddDays(-7)))
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.StartedAt,
-                ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault()
+                row.Session.StartedAt,
+                ReadingScore = row.Session.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
+                TotalBand = row.Band
             })
             .ToListAsync(cancellationToken);
 
@@ -706,7 +709,7 @@ public class LeaderboardService(
         // 2. Fetch completed sessions within the period
         var sessionsQuery = context.ExamSessions
             .AsNoTracking()
-            .Where(s => s.Status == "Completed" || s.Status == "Submitted");
+            .Where(s => s.Status == "Completed" || s.Status == "Scored");
 
         if (startDate.HasValue)
         {
@@ -714,15 +717,16 @@ public class LeaderboardService(
         }
 
         var sessions = await sessionsQuery
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.UserId,
-                s.StartedAt,
-                s.EndedAt,
-                s.Exam.DurationMinutes,
-                s.TimeRemaining,
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault(),
-                ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault()
+                row.Session.UserId,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.Exam.DurationMinutes,
+                row.Session.TimeRemaining,
+                TotalBand = row.Band,
+                ReadingScore = row.Session.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
 
@@ -731,13 +735,14 @@ public class LeaderboardService(
         // All historical sessions for system metrics & badge stats
         var allSessions = await context.ExamSessions
             .AsNoTracking()
-            .Where(s => s.Status == "Completed" || s.Status == "Submitted")
-            .Select(s => new
+            .Where(s => s.Status == "Completed" || s.Status == "Scored")
+            .WithBands()
+            .Select(row => new
             {
-                s.UserId,
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault(),
-                ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
-                ListeningScore = s.ScoringResults.Select(r => r.ListeningScore).FirstOrDefault()
+                row.Session.UserId,
+                TotalBand = row.Band,
+                ReadingScore = row.Session.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
+                ListeningScore = row.Session.ScoringResults.Select(r => r.ListeningScore).FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
 
@@ -769,7 +774,7 @@ public class LeaderboardService(
                 PracticeDuration.Minutes(s.StartedAt, s.EndedAt, s.DurationMinutes, s.TimeRemaining));
 
             var validBands = userSessions
-                .Where(s => s.TotalBand.HasValue && s.TotalBand.Value > 0)
+                .Where(s => s.TotalBand.HasValue)
                 .Select(s => s.TotalBand!.Value)
                 .ToList();
 
@@ -819,7 +824,7 @@ public class LeaderboardService(
 
             case "score":
                 userItems = userItems
-                    .OrderByDescending(u => u.AverageBandScore ?? 0.0)
+                    .OrderByDescending(u => u.AverageBandScore)
                     .ThenByDescending(u => u.ExamsCompletedCount)
                     .ThenByDescending(u => u.ExperiencePoints)
                     .ToList();
@@ -858,8 +863,7 @@ public class LeaderboardService(
         var activeLearners = userItems.Count(u => u.ExamsCompletedCount > 0 || u.TotalStudyHours > 0);
         var totalStudyHours = Math.Round(userItems.Sum(u => u.TotalStudyHours), 1);
         var totalExamsCompleted = userItems.Sum(u => u.ExamsCompletedCount);
-        var validScores = userItems.Where(u => u.AverageBandScore.HasValue && u.AverageBandScore.Value > 0).Select(u => u.AverageBandScore!.Value).ToList();
-        var averageBandScore = validScores.Count > 0 ? Math.Round(validScores.Average(), 1) : 0.0;
+        var averageBandScore = SessionBands.Average(sessions.Select(s => s.TotalBand));
         var highestStreak = users.Select(u => Math.Max(u.DailyStreakCount, u.LongestStreakCount)).DefaultIfEmpty(0).Max();
         var totalXpAwarded = users.Sum(u => u.ExperiencePoints);
 
@@ -918,13 +922,14 @@ public class LeaderboardService(
         var (weekStart, _) = GetPeriodRange("week");
         var weeklySessionsAll = await context.ExamSessions
             .AsNoTracking()
-            .Where(s => (s.Status == "Completed" || s.Status == "Submitted") &&
+            .Where(s => (s.Status == "Completed" || s.Status == "Scored") &&
                         s.StartedAt >= (weekStart ?? DateTime.UtcNow.AddDays(-7)))
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.UserId,
-                ReadingScore = s.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
-                TotalBand = s.ScoringResults.Select(r => r.TotalBandScore).FirstOrDefault()
+                row.Session.UserId,
+                ReadingScore = row.Session.ScoringResults.Select(r => r.ReadingScore).FirstOrDefault(),
+                TotalBand = row.Band
             })
             .ToListAsync(cancellationToken);
 

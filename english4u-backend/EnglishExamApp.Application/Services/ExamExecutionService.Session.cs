@@ -151,7 +151,7 @@ public sealed partial class ExamExecutionService
                 {
                     var band = WritingBands.Weighted(tasks.Select(t => (t.ScoreEarned, t.WritingTaskNumber)));
                     result = result with { WritingScore = band, TotalBandScore = IeltsScoringCalculator.CalculateOverallBand(
-                        result.ReadingScore, result.ListeningScore, band, result.SpeakingScore) };
+                        band, result.SpeakingScore) };
                 }
             }
         }
@@ -185,53 +185,51 @@ public sealed partial class ExamExecutionService
             .AsNoTracking()
             .Where(item => item.UserId == userId)
             .OrderByDescending(item => item.StartedAt)
-            .Select(item => new
+            .WithBands()
+            .Select(row => new
             {
-                item.Id,
-                item.ExamId,
-                ExamTitle = item.Exam.Title,
-                item.Exam.ExamType,
-                SkillType = item.Exam.ExamSections
+                row.Session.Id,
+                row.Session.ExamId,
+                ExamTitle = row.Session.Exam.Title,
+                row.Session.Exam.ExamType,
+                SkillType = row.Session.Exam.ExamSections
                     .OrderBy(section => section.OrderIndex)
                     .Select(section => section.SkillType)
                     .FirstOrDefault(),
-                item.Status,
-                item.StartedAt,
-                item.EndedAt,
-                item.TimeRemaining,
-                AnsweredQuestions = item.UserAnswers
+                row.Session.Status,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.TimeRemaining,
+                AnsweredQuestions = row.Session.UserAnswers
                     .Count(answer =>
                         (answer.QuestionId != null || answer.WritingTaskId != null || answer.SpeakingQuestionId != null)
                         && ((answer.AnswerText != null && answer.AnswerText != "")
                             || answer.UserAudioRecords.Any())),
-                ResumeQuestionNumber = item.UserAnswers
+                ResumeQuestionNumber = row.Session.UserAnswers
                     .Where(answer => answer.QuestionId != null && answer.AnswerText != null && answer.AnswerText != "")
                     .Select(answer => answer.Question!.QuestionNumber)
                     .OrderByDescending(questionNumber => questionNumber)
                     .FirstOrDefault(),
-                ReadingScore = item.ScoringResults
+                ReadingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.ReadingScore)
                     .FirstOrDefault(),
-                ListeningScore = item.ScoringResults
+                ListeningScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.ListeningScore)
                     .FirstOrDefault(),
-                TotalAutoScore = item.UserAnswers
+                TotalAutoScore = row.Session.UserAnswers
                     .Where(answer => answer.QuestionId != null)
                     .Sum(answer => (double?)answer.ScoreEarned) ?? 0,
-                WritingScore = item.ScoringResults
+                WritingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.WritingScore)
                     .FirstOrDefault(),
-                SpeakingScore = item.ScoringResults
+                SpeakingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.SpeakingScore)
                     .FirstOrDefault(),
-                TotalBandScore = item.ScoringResults
-                    .OrderByDescending(result => result.ScoredAt)
-                    .Select(result => result.TotalBandScore)
-                    .FirstOrDefault()
+                TotalBandScore = row.Band
             })
             .ToListAsync(cancellationToken);
 
@@ -355,53 +353,51 @@ public sealed partial class ExamExecutionService
         var candidateSessions = await query
             .Where(item => examIdsOnPage.Contains(item.ExamId))
             .OrderByDescending(item => item.StartedAt)
-            .Select(item => new
+            .WithBands()
+            .Select(row => new
             {
-                item.Id,
-                item.ExamId,
-                ExamTitle = item.Exam.Title,
-                item.Exam.ExamType,
-                SkillType = item.Exam.ExamSections
+                row.Session.Id,
+                row.Session.ExamId,
+                ExamTitle = row.Session.Exam.Title,
+                row.Session.Exam.ExamType,
+                SkillType = row.Session.Exam.ExamSections
                     .OrderBy(section => section.OrderIndex)
                     .Select(section => section.SkillType)
                     .FirstOrDefault(),
-                item.Status,
-                item.StartedAt,
-                item.EndedAt,
-                item.TimeRemaining,
-                AnsweredQuestions = item.UserAnswers
+                row.Session.Status,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.TimeRemaining,
+                AnsweredQuestions = row.Session.UserAnswers
                     .Count(answer =>
                         (answer.QuestionId != null || answer.WritingTaskId != null || answer.SpeakingQuestionId != null)
                         && ((answer.AnswerText != null && answer.AnswerText != "")
                             || answer.UserAudioRecords.Any())),
-                ResumeQuestionNumber = item.UserAnswers
+                ResumeQuestionNumber = row.Session.UserAnswers
                     .Where(answer => answer.QuestionId != null && answer.AnswerText != null && answer.AnswerText != "")
                     .Select(answer => answer.Question!.QuestionNumber)
                     .OrderByDescending(questionNumber => questionNumber)
                     .FirstOrDefault(),
-                ReadingScore = item.ScoringResults
+                ReadingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.ReadingScore)
                     .FirstOrDefault(),
-                ListeningScore = item.ScoringResults
+                ListeningScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.ListeningScore)
                     .FirstOrDefault(),
-                TotalAutoScore = item.UserAnswers
+                TotalAutoScore = row.Session.UserAnswers
                     .Where(answer => answer.QuestionId != null)
                     .Sum(answer => (double?)answer.ScoreEarned) ?? 0,
-                WritingScore = item.ScoringResults
+                WritingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.WritingScore)
                     .FirstOrDefault(),
-                SpeakingScore = item.ScoringResults
+                SpeakingScore = row.Session.ScoringResults
                     .OrderByDescending(result => result.ScoredAt)
                     .Select(result => result.SpeakingScore)
                     .FirstOrDefault(),
-                TotalBandScore = item.ScoringResults
-                    .OrderByDescending(result => result.ScoredAt)
-                    .Select(result => result.TotalBandScore)
-                    .FirstOrDefault()
+                TotalBandScore = row.Band
             })
             .ToListAsync(cancellationToken);
 
@@ -486,22 +482,20 @@ public sealed partial class ExamExecutionService
         var userSessions = await context.ExamSessions
             .AsNoTracking()
             .Where(s => s.UserId == userId)
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.Id,
-                s.ExamId,
-                s.Status,
-                s.StartedAt,
-                TotalBandScore = s.ScoringResults
-                    .OrderByDescending(r => r.ScoredAt)
-                    .Select(r => r.TotalBandScore)
-                    .FirstOrDefault()
+                row.Session.Id,
+                row.Session.ExamId,
+                row.Session.Status,
+                row.Session.StartedAt,
+                TotalBandScore = row.Band
             })
             .ToListAsync(cancellationToken);
 
         if (userSessions.Count == 0)
         {
-            return new MyPracticeStatsDto(0, 0, 0, 0.0);
+            return new MyPracticeStatsDto(0, 0, 0, null);
         }
 
         var latestSessionsPerExam = userSessions
@@ -518,15 +512,10 @@ public sealed partial class ExamExecutionService
         var completedCount = latestSessionsPerExam.Count(s =>
         {
             var st = NormalizeSessionStatus(s.Status);
-            return st.Equals("Completed", StringComparison.OrdinalIgnoreCase) || st.Equals("Submitted", StringComparison.OrdinalIgnoreCase) || st.Equals("Scored", StringComparison.OrdinalIgnoreCase);
+            return st.Equals("Completed", StringComparison.OrdinalIgnoreCase) || st.Equals("Scored", StringComparison.OrdinalIgnoreCase);
         });
 
-        var scoredBands = latestSessionsPerExam
-            .Where(s => s.TotalBandScore.HasValue && s.TotalBandScore.Value > 0)
-            .Select(s => s.TotalBandScore!.Value)
-            .ToList();
-
-        var averageScore = scoredBands.Count > 0 ? Math.Round(scoredBands.Average(), 1) : 0.0;
+        var averageScore = SessionBands.Average(userSessions.Select(s => s.TotalBandScore));
 
         return new MyPracticeStatsDto(totalPracticedExams, inProgressCount, completedCount, averageScore);
     }

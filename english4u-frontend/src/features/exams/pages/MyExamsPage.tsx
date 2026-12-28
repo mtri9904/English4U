@@ -106,7 +106,7 @@ const statsCardConfigs = [
         border: '#bbf7d0',
     },
     {
-        title: 'Điểm trung bình',
+        title: 'Band trung bình',
         icon: <TrophyOutlined />,
         accent: '#d97706',
         background: 'linear-gradient(180deg, #fffbeb 0%, #ffffff 100%)',
@@ -166,7 +166,7 @@ export const ClientMyExamsPage = () => {
     const totalPracticed = practiceStats?.totalSessions ?? totalCount;
     const inProgress = practiceStats?.inProgressCount ?? 0;
     const completed = practiceStats?.completedCount ?? 0;
-    const avgScore = practiceStats?.averageScore ?? 0;
+    const avgScore = practiceStats?.averageScore;
 
     const handleStartNewAttempt = (examId: string, attemptMode?: ListeningAttemptMode) => {
         startSessionMutation.mutate(
@@ -243,7 +243,7 @@ export const ClientMyExamsPage = () => {
                                         ? inProgress
                                         : item.title === 'Đã có kết quả'
                                             ? completed
-                                            : Number.isFinite(avgScore)
+                                            : avgScore != null
                                                 ? avgScore.toFixed(1)
                                                 : '0.0'}
                                 prefix={<span style={{ color: item.accent }}>{item.icon}</span>}

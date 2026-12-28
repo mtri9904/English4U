@@ -120,7 +120,7 @@ public class AdminLeaderboardOverviewDto
     public int ActiveLearners { get; set; }
     public double TotalStudyHours { get; set; }
     public int TotalExamsCompleted { get; set; }
-    public double AverageBandScore { get; set; }
+    public double? AverageBandScore { get; set; }
     public int HighestStreak { get; set; }
     public int TotalXpAwarded { get; set; }
     public List<LeaderboardItemDto> Rankings { get; set; } = [];

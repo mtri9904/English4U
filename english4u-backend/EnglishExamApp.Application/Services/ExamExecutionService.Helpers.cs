@@ -189,16 +189,8 @@ public sealed partial class ExamExecutionService
     private static string NormalizeSkillType(string? skillType) =>
         (skillType ?? string.Empty).Trim().ToUpperInvariant();
 
-    private static bool IsGeneralTrainingReadingExam(string? examType, string? title, string? description)
-    {
-        var descriptor = $"{examType} {title} {description}".ToUpperInvariant();
-        return descriptor.Contains("GENERAL TRAINING", StringComparison.Ordinal)
-            || descriptor.Contains("IELTS GENERAL", StringComparison.Ordinal)
-            || Regex.IsMatch(descriptor, @"\bGT\b");
-    }
-
     private static bool IsGeneralTrainingReadingExam(ExamScoringProfile? profile) =>
-        profile is not null && IsGeneralTrainingReadingExam(profile.ExamType, profile.Title, profile.Description);
+        profile is not null && SessionBands.IsGeneralTrainingReadingExam(profile.ExamType, profile.Title, profile.Description);
 
     private static double CalculateRawScore(
         IEnumerable<PracticeSessionAnswerDto> answers,

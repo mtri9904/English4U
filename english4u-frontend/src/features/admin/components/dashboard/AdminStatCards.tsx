@@ -9,7 +9,7 @@ export function AdminStatCards({ data }: { data: AdminDashboardDto }) {
         { label: 'Trực tuyến', value: stats.onlineUsers, icon: GlobalOutlined, hint: stats.activeUsers + ' tài khoản kích hoạt', color: '#087c6a' },
         { label: 'Đề đang mở', value: publishedExamsCount, icon: FileTextOutlined, to: '/admin/exams', hint: draftExamsCount + ' bản nháp', color: '#7650cc' },
         { label: 'Lượt thi', value: attemptsCount, icon: PlaySquareOutlined, to: '/admin/attempts', hint: completedAttempts + ' lượt hoàn thành', color: '#126997' },
-        { label: 'Điểm trung bình', value: stats.globalAverageScore?.toFixed(1) ?? '—', icon: TrophyOutlined, hint: 'Toàn hệ thống', color: '#b75b08' },
+        { label: 'Band trung bình', value: stats.globalAverageScore?.toFixed(1) ?? '—', icon: TrophyOutlined, hint: 'Toàn hệ thống', color: '#b75b08' },
     ];
     return <dl className="cms-stats">
         {cards.map(({ label, value, icon: Icon, hint, color, to }) => (

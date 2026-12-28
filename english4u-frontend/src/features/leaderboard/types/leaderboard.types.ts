@@ -112,7 +112,7 @@ export interface AdminLeaderboardOverview {
     activeLearners: number;
     totalStudyHours: number;
     totalExamsCompleted: number;
-    averageBandScore: number;
+    averageBandScore: number | null;
     highestStreak: number;
     totalXpAwarded: number;
     rankings: LeaderboardItem[];

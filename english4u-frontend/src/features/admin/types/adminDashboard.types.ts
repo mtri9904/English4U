@@ -4,7 +4,7 @@ export interface AdminDashboardUserStatsDto {
     totalUsers: number;
     activeUsers: number;
     onlineUsers: number;
-    globalAverageScore: number;
+    globalAverageScore: number | null;
 }
 
 export interface AdminExamTypeCountDto {

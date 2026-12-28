@@ -84,24 +84,22 @@ public class UserController(
             .Where(session =>
                 session.UserId == userId
                 && (session.Status == "Completed" || session.Status == "Scored"))
-            .Select(session => new
+            .WithBands()
+            .Select(row => new
             {
-                session.Id,
-                session.ExamId,
-                ExamTitle = session.Exam.Title,
-                SkillType = session.Exam.ExamSections
+                row.Session.Id,
+                row.Session.ExamId,
+                ExamTitle = row.Session.Exam.Title,
+                SkillType = row.Session.Exam.ExamSections
                     .OrderBy(section => section.OrderIndex)
                     .Select(section => section.SkillType)
                     .FirstOrDefault() ?? "PRACTICE",
-                CompletedAt = session.EndedAt ?? session.StartedAt,
-                LatestBandScore = session.ScoringResults
-                    .OrderByDescending(result => result.ScoredAt)
-                    .Select(result => result.TotalBandScore)
-                    .FirstOrDefault(),
-                session.StartedAt,
-                session.Exam.DurationMinutes,
-                session.TimeRemaining,
-                session.EndedAt
+                CompletedAt = row.Session.EndedAt ?? row.Session.StartedAt,
+                LatestBandScore = row.Band,
+                row.Session.StartedAt,
+                row.Session.Exam.DurationMinutes,
+                row.Session.TimeRemaining,
+                row.Session.EndedAt
             })
             .OrderByDescending(session => session.CompletedAt)
             .ToListAsync(cancellationToken);

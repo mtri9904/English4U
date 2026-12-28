@@ -4,6 +4,6 @@ public record MyPracticeStatsDto(
     int TotalSessions,
     int InProgressCount,
     int CompletedCount,
-    double AverageScore
+    double? AverageScore
 );
 

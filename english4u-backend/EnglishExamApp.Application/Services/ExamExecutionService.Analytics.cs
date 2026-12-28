@@ -17,25 +17,23 @@ public sealed partial class ExamExecutionService
         var userSessions = await context.ExamSessions
             .AsNoTracking()
             .Where(s => s.UserId == userId)
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.Id,
-                s.ExamId,
-                ExamTitle = s.Exam.Title,
-                SkillType = s.Exam.ExamSections
+                row.Session.Id,
+                row.Session.ExamId,
+                ExamTitle = row.Session.Exam.Title,
+                SkillType = row.Session.Exam.ExamSections
                     .OrderBy(section => section.OrderIndex)
                     .Select(section => section.SkillType)
                     .FirstOrDefault() ?? "PRACTICE",
-                s.Status,
-                s.StartedAt,
-                s.EndedAt,
-                s.Exam.DurationMinutes,
-                s.TimeRemaining,
-                AnsweredQuestions = s.UserAnswers.Count,
-                BandScore = s.ScoringResults
-                    .OrderByDescending(r => r.ScoredAt)
-                    .Select(r => r.TotalBandScore)
-                    .FirstOrDefault()
+                row.Session.Status,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.Exam.DurationMinutes,
+                row.Session.TimeRemaining,
+                AnsweredQuestions = row.Session.UserAnswers.Count,
+                BandScore = row.Band
             })
             .OrderByDescending(s => s.StartedAt)
             .ToListAsync(cancellationToken);
@@ -69,7 +67,7 @@ public sealed partial class ExamExecutionService
         }
 
         var finishedSessions = userSessions
-            .Where(s => IsFinalizedStatus(s.Status))
+            .Where(s => NormalizeSessionStatus(s.Status) == "Completed")
             .ToList();
 
         var completedCount = finishedSessions.Count;
@@ -121,7 +119,7 @@ public sealed partial class ExamExecutionService
                 .Where(s => NormalizeSkillType(s.SkillType) == skill)
                 .ToList();
             var finishedSkillSessions = allSkillSessions
-                .Where(s => IsFinalizedStatus(s.Status))
+                .Where(s => NormalizeSessionStatus(s.Status) == "Completed")
                 .ToList();
 
             var skillBands = finishedSkillSessions
@@ -230,7 +228,7 @@ public sealed partial class ExamExecutionService
                 s.ExamTitle,
                 NormalizeSkillType(s.SkillType),
                 NormalizeSessionStatus(s.Status),
-                s.BandScore.HasValue && s.BandScore.Value > 0 ? Math.Round(s.BandScore.Value, 1) : null,
+                s.BandScore.HasValue ? Math.Round(s.BandScore.Value, 1) : null,
                 s.EndedAt ?? s.StartedAt))
             .ToList();
 
@@ -255,30 +253,28 @@ public sealed partial class ExamExecutionService
         var userSessions = await context.ExamSessions
             .AsNoTracking()
             .Where(s => s.UserId == userId)
-            .Select(s => new
+            .WithBands()
+            .Select(row => new
             {
-                s.Id,
-                s.ExamId,
-                ExamTitle = s.Exam.Title,
-                SkillType = s.Exam.ExamSections
+                row.Session.Id,
+                row.Session.ExamId,
+                ExamTitle = row.Session.Exam.Title,
+                SkillType = row.Session.Exam.ExamSections
                     .OrderBy(section => section.OrderIndex)
                     .Select(section => section.SkillType)
                     .FirstOrDefault() ?? "PRACTICE",
-                s.Status,
-                s.StartedAt,
-                s.EndedAt,
-                s.Exam.DurationMinutes,
-                s.TimeRemaining,
-                BandScore = s.ScoringResults
-                    .OrderByDescending(r => r.ScoredAt)
-                    .Select(r => r.TotalBandScore)
-                    .FirstOrDefault()
+                row.Session.Status,
+                row.Session.StartedAt,
+                row.Session.EndedAt,
+                row.Session.Exam.DurationMinutes,
+                row.Session.TimeRemaining,
+                BandScore = row.Band
             })
             .OrderByDescending(s => s.StartedAt)
             .ToListAsync(cancellationToken);
 
         var finishedSessions = userSessions
-            .Where(s => IsFinalizedStatus(s.Status))
+            .Where(s => NormalizeSessionStatus(s.Status) == "Completed")
             .ToList();
 
         var completedCount = finishedSessions.Count;
@@ -311,7 +307,7 @@ public sealed partial class ExamExecutionService
             rawUser?.LongestStreakCount ?? 0);
 
         // ChartData: last 10-20 finished sessions sorted by CompletedAt ascending
-        var chartData = finishedSessions
+        var chartData = finishedSessions.Where(s => s.BandScore.HasValue)
             .Select(s =>
             {
                 var completedAt = s.EndedAt ?? s.StartedAt;
@@ -319,7 +315,7 @@ public sealed partial class ExamExecutionService
                 return new ClientProgressChartPointDto(
                     s.Id,
                     shortDate,
-                    s.BandScore ?? 0,
+                    s.BandScore!.Value,
                     s.ExamTitle,
                     NormalizeSkillType(s.SkillType),
                     completedAt);

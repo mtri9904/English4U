@@ -13,7 +13,7 @@ public record UserOverviewDto(
     string? LastSeenAt,
     string RoleName,
     string? CurrentLevel,     // Level: B2, B1, A2...
-    double AverageScore       // Average Score
+    double? AverageScore       // Average Score
 );
 
 public record UserDetailDto(
@@ -33,7 +33,7 @@ public record UserDetailDto(
     string RoleName,
     string? CurrentLevel,
     int TotalExamsTaken,
-    double AverageScore,
+    double? AverageScore,
     List<UserSessionHistoryDto> RecentSessions
 );
 
@@ -41,14 +41,14 @@ public record UserSessionHistoryDto(
     Guid SessionId,
     string ExamTitle,
     string CompletedAt,
-    double Score
+    double? Score
 );
 
 public record UserManagementStatsDto(
     int TotalUsers,
     int ActiveUsers,
     int OnlineUsers,
-    double GlobalAverageScore
+    double? GlobalAverageScore
 );
 
 public record UserPagedRequest(

@@ -26,7 +26,6 @@ public class UserService(IApplicationDbContext context) : IUserService
         var query = context.Users.AsNoTracking()
             .AsSplitQuery()
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .Include(u => u.ExamSessions).ThenInclude(es => es.ScoringResults)
             .Where(u => u.UserRoles.Any(ur => ManagedRoles.Contains(ur.Role.Name)))
             .AsQueryable();
 
@@ -62,11 +61,13 @@ public class UserService(IApplicationDbContext context) : IUserService
             .ToListAsync(cancellationToken);
 
         var onlineFrom = DateTime.UtcNow - OnlineThreshold;
+        var userIds = pagedUsers.Select(u => u.Id).ToList();
+        var scores = await context.ExamSessions.AsNoTracking()
+            .Where(s => userIds.Contains(s.UserId) && (s.Status == "Completed" || s.Status == "Scored"))
+            .WithBands().Select(row => new { row.Session.UserId, row.Band })
+            .ToListAsync(cancellationToken);
+        var byUser = scores.ToLookup(s => s.UserId, s => s.Band);
         var items = pagedUsers.Select(u => {
-            var completedSessions = u.ExamSessions.Where(es => es.Status == "Completed" || es.Status == "Scored").ToList();
-            var avgScore = (completedSessions.Any() && completedSessions.SelectMany(s => s.ScoringResults).Any())
-                ? completedSessions.SelectMany(s => s.ScoringResults).Average(r => r.TotalBandScore) ?? 0.0
-                : 0.0;
             var isOnline = u.IsActive && u.IsOnline && u.LastSeenAt != null && u.LastSeenAt >= onlineFrom;
             
             return new UserOverviewDto(
@@ -82,7 +83,7 @@ public class UserService(IApplicationDbContext context) : IUserService
                 VietnamDateTimeFormatter.ToDisplay(u.LastSeenAt),
                 u.UserRoles.FirstOrDefault()?.Role?.Name ?? "User",
                 string.Empty,
-                Math.Round(avgScore, 1)
+                SessionBands.Average(byUser[u.Id])
             );
         }).ToList();
 
@@ -95,29 +96,25 @@ public class UserService(IApplicationDbContext context) : IUserService
             .AsNoTracking()
             .AsSplitQuery()
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .Include(u => u.ExamSessions).ThenInclude(es => es.ScoringResults)
-            .Include(u => u.ExamSessions).ThenInclude(es => es.Exam)
             .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 
         if (user is null) return null;
 
-        var completedSessions = user.ExamSessions
-            .Where(es => es.Status == "Completed" || es.Status == "Scored")
-            .OrderByDescending(es => es.EndedAt)
-            .ToList();
+        var completedSessions = await context.ExamSessions.AsNoTracking()
+            .Where(s => s.UserId == id && (s.Status == "Completed" || s.Status == "Scored"))
+            .OrderByDescending(s => s.EndedAt)
+            .WithBands().Select(row => new { row.Session.Id, row.Session.Exam.Title, row.Session.EndedAt, row.Band })
+            .ToListAsync(cancellationToken);
 
         var totalExamsTaken = completedSessions.Count;
-        var averageScore = (totalExamsTaken > 0 && completedSessions.SelectMany(s => s.ScoringResults).Any())
-            ? completedSessions.SelectMany(s => s.ScoringResults).Average(r => r.TotalBandScore) ?? 0.0
-            : 0.0;
         var onlineFrom = DateTime.UtcNow - OnlineThreshold;
         var isOnline = user.IsActive && user.IsOnline && user.LastSeenAt != null && user.LastSeenAt >= onlineFrom;
 
         var recentSessions = completedSessions.Take(5).Select(s => new UserSessionHistoryDto(
             s.Id,
-            s.Exam.Title,
+            s.Title,
             VietnamDateTimeFormatter.ToDisplay(s.EndedAt ?? DateTime.UtcNow)!,
-            s.ScoringResults.FirstOrDefault()?.TotalBandScore ?? 0
+            s.Band
         )).ToList();
 
         return new UserDetailDto(
@@ -137,7 +134,7 @@ public class UserService(IApplicationDbContext context) : IUserService
             user.UserRoles.FirstOrDefault()?.Role?.Name ?? "User",
             string.Empty,
             totalExamsTaken,
-            Math.Round(averageScore, 2),
+            SessionBands.Average(completedSessions.Select(s => s.Band)),
             recentSessions
         );
     }
@@ -153,17 +150,15 @@ public class UserService(IApplicationDbContext context) : IUserService
             u => u.IsActive && u.IsOnline && u.LastSeenAt != null && u.LastSeenAt >= onlineFrom,
             cancellationToken);
         
-        var results = await context.ScoringResults
-            .Select(r => r.TotalBandScore)
-            .ToListAsync(cancellationToken);
-            
-        var globalAvg = results.Any(r => r.HasValue) ? results.Average() ?? 0.0 : 0.0;
+        var results = await context.ExamSessions.AsNoTracking()
+            .Where(s => s.Status == "Completed" || s.Status == "Scored")
+            .WithBands().Select(row => row.Band).ToListAsync(cancellationToken);
 
         return new UserManagementStatsDto(
             totalUsers,
             activeUsers,
             onlineUsers,
-            Math.Round(globalAvg, 1)
+            SessionBands.Average(results)
         );
     }
 

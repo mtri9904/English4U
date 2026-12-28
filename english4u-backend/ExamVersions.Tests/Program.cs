@@ -61,6 +61,25 @@ await runner.UpdatePracticeSessionAnswersAsync(other.Id, done.SessionId, new(298
 Check(await db.UserAnswers.CountAsync(x => x.SessionId == done.SessionId) == 2, "save reuses latest row");
 var score = await runner.SubmitReadingListeningAsync(other.Id, done.SessionId);
 Check(score.CorrectQuestions == 1, "score V1");
+Check(score.ReadingScore == 1 && score.TotalBandScore == 2, "keep raw marks and save IELTS band separately");
+await using (var tx = await db.Database.BeginTransactionAsync())
+{
+    var existing = await db.ScoringResults.SingleAsync(r => r.SessionId == done.SessionId);
+    existing.TotalBandScore = 1; // Legacy raw mark.
+    foreach (var status in new[] { "Scored", "Submitted", "InProgress", "Abandoned", "Completed" })
+    {
+        var session = new ExamSession { Id = Guid.NewGuid(), UserId = other.Id, ExamId = original, Status = status };
+        db.ExamSessions.Add(session);
+        if (status == "Completed") continue; // No score yet.
+        var raw = status == "Scored" ? 0 : 40;
+        session.ScoringResults.Add(new ScoringResult { Id = Guid.NewGuid(), ReadingScore = raw, TotalBandScore = raw });
+    }
+    await db.SaveChangesAsync();
+    Check((await runner.GetAdminAttemptStatsAsync()).AverageScore == 1, "average only completed scores including zero");
+    Check((await runner.GetMyPracticeStatsAsync(other.Id)).AverageScore == 1, "retakes keep previous completed scores");
+    await tx.RollbackAsync();
+    db.ChangeTracker.Clear();
+}
 var active = await runner.StartPracticeSessionAsync(user.Id, original);
 var duplicate = await runner.StartPracticeSessionAsync(user.Id, original, true);
 Check(duplicate.SessionId == active.SessionId, "rapid double start reuses the same session");

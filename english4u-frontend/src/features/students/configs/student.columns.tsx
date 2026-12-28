@@ -46,8 +46,8 @@ export const createStudentColumns = ({
                 text={!user.isActive ? 'Đã khóa' : user.isOnline ? 'Trực tuyến' : 'Ngoại tuyến'} />,
     },
     {
-        title: 'Điểm TB', key: 'score', width: '12%',
-        render: (_, user) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Điểm TB · </span>{user.averageScore > 0 ? user.averageScore.toFixed(1) + ' Band' : '—'}</strong>,
+        title: 'Band TB', key: 'score', width: '12%',
+        render: (_, user) => <strong className="tabular-nums"><span className="@[921px]:hidden text-[13px] font-medium text-slate-600">Band TB · </span>{user.averageScore != null ? user.averageScore.toFixed(1) : '—'}</strong>,
     },
     {
         title: 'Hoạt động gần nhất', key: 'time', width: '19%',

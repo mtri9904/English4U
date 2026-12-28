@@ -151,7 +151,7 @@ export const StudentManagementPage = () => {
                 { label: 'Tài khoản', value: stats?.totalUsers, icon: <TeamOutlined /> },
                 { label: 'Đang mở', value: stats?.activeUsers, icon: <UnlockOutlined /> },
                 { label: 'Trực tuyến', value: stats?.onlineUsers, icon: <GlobalOutlined /> },
-                { label: 'Điểm TB', value: stats?.globalAverageScore?.toFixed(1), icon: <TrophyOutlined /> },
+                { label: 'Band TB', value: stats?.globalAverageScore?.toFixed(1), icon: <TrophyOutlined /> },
             ]}
             placeholder="Tìm theo tên, email hoặc số điện thoại" search={getSearchInputValue('search')}
             onSearch={value => setFilter('search', value)} status={filters.status}
@@ -176,7 +176,7 @@ export const StudentManagementPage = () => {
                 </header>
                 <dl className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4">
                     <div><dt>Bài thi đã làm</dt><dd className="text-xl">{user.totalExamsTaken}</dd></div>
-                    <div><dt>Điểm trung bình</dt><dd className="text-xl">{user.averageScore > 0 ? user.averageScore.toFixed(1) + ' Band' : '—'}</dd></div>
+                    <div><dt>Band trung bình</dt><dd className="text-xl">{user.averageScore != null ? user.averageScore.toFixed(1) : '—'}</dd></div>
                     <div><dt>Số điện thoại</dt><dd>{user.phone || '—'}</dd></div>
                     <div><dt>Ngày tham gia</dt><dd>{formatDateTimeToMinute(user.createdAt) || '—'}</dd></div>
                     <div><dt>Đăng nhập gần nhất</dt><dd>{formatDateTimeToMinute(user.lastLoginAt) || '—'}</dd></div>
@@ -186,7 +186,7 @@ export const StudentManagementPage = () => {
                     {user.recentSessions?.length ? <ul className="divide-y divide-slate-200">
                         {user.recentSessions.map(session => <li key={session.sessionId} className="flex items-start justify-between gap-3 py-3">
                             <div><strong>{session.examTitle}</strong><p className="text-[13px] text-slate-600">{formatDateTimeToMinute(session.completedAt)}</p></div>
-                            <Tag color={scoreColor(session.score)}>{session.score} Band</Tag>
+                            {session.score != null ? <Tag color={scoreColor(session.score)}>Band {session.score.toFixed(1)}</Tag> : '—'}
                         </li>)}
                     </ul> : <p className="mt-2 text-slate-600">Chưa có bài thi gần đây.</p>}
                 </section>
