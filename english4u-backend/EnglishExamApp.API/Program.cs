@@ -149,6 +149,7 @@ void ConfigureAiClient(HttpClient client)
 }
 builder.Services.AddHttpClient<IAiIntegrationService, AiScoringHttpService>(ConfigureAiClient);
 builder.Services.AddHttpClient("ai-health", ConfigureAiClient);
+builder.Services.AddHttpClient("flashcard-pronunciation", ConfigureAiClient);
 builder.Services.AddSingleton(sp => new AiReadiness(
     sp.GetRequiredService<IHttpClientFactory>(),
     sp.GetRequiredService<ILogger<AiReadiness>>(),

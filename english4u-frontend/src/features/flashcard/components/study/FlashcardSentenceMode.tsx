@@ -42,7 +42,7 @@ export const FlashcardSentenceMode: React.FC<FlashcardSentenceModeProps> = ({
                     <img
                         src={currentCard.imageUrl}
                         alt={currentCard.word}
-                        style={{ width: 110, height: 90, borderRadius: 14, objectFit: 'cover' }}
+                        style={{ width: 110, height: 90, objectFit: 'contain' }}
                     />
                 )}
                 <div>

@@ -4,6 +4,7 @@ namespace EnglishExamApp.Application.Interfaces;
 
 public interface IFlashcardService
 {
+    Task<Guid?> StudyTopicAsync(Guid userId, string topic, CancellationToken cancellationToken);
     Task<List<FlashcardDeckDto>> GetDecksAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<FlashcardDeckDto?> GetDeckByIdAsync(Guid deckId, Guid userId, CancellationToken cancellationToken = default);
     Task<FlashcardDeckDto> CreateDeckAsync(Guid userId, CreateDeckRequest request, CancellationToken cancellationToken = default);

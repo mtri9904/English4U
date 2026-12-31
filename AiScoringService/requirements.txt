@@ -1,4 +1,5 @@
 fastapi
+cmudict==1.1.3
 uvicorn
 pydantic
 python-dotenv

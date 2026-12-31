@@ -69,6 +69,15 @@ async def lifespan(app: FastAPI):
                 print(f"Error copying MFA models: {e}")
 
     speaking_whisper_model = WhisperModel(WHISPER_MODEL_SIZE, device="cpu", compute_type="int8")
+    from speaking.flashcard import lexicon
+    from speaking.pronunciation import get_allosaurus_recognizer
+    lexicon()
+    from settings import SPEAKING_ENABLE_ALLOSAURUS
+    if SPEAKING_ENABLE_ALLOSAURUS:
+        try:
+            get_allosaurus_recognizer()
+        except Exception as exc:
+            print("Phone model unavailable:", type(exc).__name__)
     listening_whisper_model = WhisperModel(
         LISTENING_TRANSCRIPT_WHISPER_MODEL_SIZE,
         device="cpu",
@@ -83,6 +92,13 @@ async def lifespan(app: FastAPI):
 
 # v3 - top3 peak capability, no downward clamp, cache cleared
 app = FastAPI(title="AI Scoring Service", version="2.0.0", lifespan=lifespan)
+
+
+@app.post("/api/ai/flashcard-pronunciation")
+def flashcard_pronunciation(word: str = Form(..., max_length=250), audio: UploadFile = File(...)):
+    from speaking.flashcard import assess
+    return assess(speaking_whisper_model, word, audio.file)
+
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse

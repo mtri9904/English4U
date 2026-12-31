@@ -17,6 +17,22 @@ import type {
  * Centralizes all flashcard API calls using callApi and ApiRouters.FLASHCARD
  */
 export const flashcardService = {
+    pronounce(deckId: string, itemId: string, blob: Blob, signal: AbortSignal) {
+        const form = new FormData();
+        form.append('audio', blob, 'speech');
+        return callApi<{
+            transcript: string; matched: boolean; phonesAvailable: boolean;
+            sounds: { ipa: string; detected: boolean }[];
+        }>(ApiRouters.FLASHCARD.DECK_BY_ID(deckId) + '/items/' + itemId + '/pronunciation',
+            form, 'post', undefined, { signal, timeout: 50000 });
+    },
+    library: () => callApi<Array<{
+        id: number; topicImage?: string | null;
+        topic: string; word: string; meaning: string; phonetic?: string | null; phrase?: string | null; translation?: string | null; imageUrl?: string | null;
+        exampleSentence?: string | null; exampleSentenceVi?: string | null;
+    }>>(ApiRouters.FLASHCARD.LIBRARY, undefined, 'get'),
+    studyTopic: (topic: string) => callApi<{ id: string }>(
+        ApiRouters.FLASHCARD.LIBRARY + '/study?topic=' + encodeURIComponent(topic), {}, 'post'),
     // ----------------- Decks -----------------
     getDecks: async (): Promise<FlashcardDeckDto[]> => {
         return callApi<FlashcardDeckDto[]>(ApiRouters.FLASHCARD.DECKS, undefined, 'get');

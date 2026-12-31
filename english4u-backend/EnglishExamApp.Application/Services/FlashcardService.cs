@@ -19,6 +19,41 @@ public class FlashcardService(
     ILogger<FlashcardService> logger,
     IAiModelConfigService? aiModelConfigService = null) : IFlashcardService
 {
+    public async Task<Guid?> StudyTopicAsync(Guid userId, string topic, CancellationToken cancellationToken)
+    {
+        var source = await context.VocabularyTopics.FirstOrDefaultAsync(t => t.Name == topic && !t.Hidden, cancellationToken);
+        if (source == null) return null;
+        using var guard = await KeyedConcurrencyLock.AcquireAsync($"flashcard-library:{userId}:{source.Id}", cancellationToken);
+        var marker = "library:id:" + source.Id;
+        var existing = await context.FlashcardDecks.FirstOrDefaultAsync(d => d.UserId == userId && d.Icon == marker, cancellationToken);
+        if (existing != null) return existing.Id;
+        var words = await context.VocabularyWords.Where(w => w.TopicId == source.Id && !w.Hidden).ToListAsync(cancellationToken);
+        if (words.Count == 0) return null;
+        var deck = new FlashcardDeck { UserId=userId, Title=topic, Icon=marker, Color="#1756c9", Description="Thư viện English4U" };
+        context.FlashcardDecks.Add(deck);
+        foreach (var word in words) LinkWord(context, deck, word);
+        await context.SaveChangesAsync(cancellationToken);
+        return deck.Id;
+    }
+
+    public static void LinkWord(IApplicationDbContext db, FlashcardDeck deck, VocabularyWord word)
+    {
+        var card = new FlashcardItem { DeckId=deck.Id, UserId=deck.UserId, Word=word.Word, MeaningVi=word.Meaning };
+        db.FlashcardItems.Add(card);
+        db.VocabularyLinks.Add(new VocabularyLink { DeckId=deck.Id, ItemId=card.Id, WordId=word.Id });
+    }
+
+    private async Task<List<FlashcardItemDto>> ResolveAsync(List<FlashcardItem> cards, CancellationToken ct)
+    {
+        if (cards.Count == 0) return [];
+        var deckId = cards[0].DeckId;
+        var sources = await (from link in context.VocabularyLinks
+            join word in context.VocabularyWords on link.WordId equals word.Id
+            where link.DeckId == deckId && !link.Edited
+            select new { link.ItemId, Word=word }).AsNoTracking().ToDictionaryAsync(x => x.ItemId, ct);
+        return cards.Select(card => MapToDto(card, sources.GetValueOrDefault(card.Id)?.Word)).ToList();
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -169,6 +204,7 @@ public class FlashcardService(
         var deck = await context.FlashcardDecks.FirstOrDefaultAsync(d => d.Id == deckId && d.UserId == userId, cancellationToken);
         if (deck == null) return false;
 
+        context.VocabularyLinks.RemoveRange(await context.VocabularyLinks.Where(x => x.DeckId == deck.Id).ToListAsync(cancellationToken));
         context.FlashcardDecks.Remove(deck);
         await context.SaveChangesAsync(cancellationToken);
         return true;
@@ -184,10 +220,9 @@ public class FlashcardService(
             .AsNoTracking()
             .Where(i => i.DeckId == deckId && (i.UserId == userId || i.Deck.IsPublic))
             .OrderByDescending(i => i.CreatedAt)
-            .Select(i => MapToDto(i))
             .ToListAsync(cancellationToken);
 
-        return cards;
+        return await ResolveAsync(cards, cancellationToken);
     }
 
     public async Task<List<FlashcardItemDto>> GetStudyCardsAsync(Guid deckId, Guid userId, bool dueOnly = false, CancellationToken cancellationToken = default)
@@ -204,10 +239,9 @@ public class FlashcardService(
 
         var cards = await query
             .OrderBy(i => i.NextReviewDate)
-            .Select(i => MapToDto(i))
             .ToListAsync(cancellationToken);
 
-        return cards;
+        return await ResolveAsync(cards, cancellationToken);
     }
 
     public async Task<FlashcardItemDto> CreateCardAsync(Guid userId, CreateFlashcardItemRequest request, CancellationToken cancellationToken = default)
@@ -268,7 +302,7 @@ public class FlashcardService(
         context.FlashcardItems.Add(item);
         await context.SaveChangesAsync(cancellationToken);
 
-        return MapToDto(item);
+        return (await ResolveAsync([item], cancellationToken))[0];
     }
 
     public async Task<FlashcardItemDto?> UpdateCardAsync(Guid cardId, Guid userId, UpdateFlashcardItemRequest request, CancellationToken cancellationToken = default)
@@ -276,6 +310,8 @@ public class FlashcardService(
         var item = await context.FlashcardItems.FirstOrDefaultAsync(i => i.Id == cardId && i.UserId == userId, cancellationToken);
         if (item == null) return null;
 
+        var link = await context.VocabularyLinks.SingleOrDefaultAsync(x => x.ItemId == item.Id, cancellationToken);
+        if (link != null) link.Edited = true;
         item.Word = request.Word.Trim();
         item.MeaningVi = request.MeaningVi.Trim();
         item.Phonetic = request.Phonetic?.Trim();
@@ -294,7 +330,7 @@ public class FlashcardService(
         item.UpdatedAt = DateTime.UtcNow;
 
         await context.SaveChangesAsync(cancellationToken);
-        return MapToDto(item);
+        return (await ResolveAsync([item], cancellationToken))[0];
     }
 
     public async Task<bool> DeleteCardAsync(Guid cardId, Guid userId, CancellationToken cancellationToken = default)
@@ -320,7 +356,7 @@ public class FlashcardService(
 
         if (item.LastReviewedAt.HasValue && (DateTime.UtcNow - item.LastReviewedAt.Value).TotalSeconds < 2)
         {
-            return MapToDto(item);
+            return (await ResolveAsync([item], cancellationToken))[0];
         }
 
         // Rating: 1 = Hard/Again, 2 = Medium/Good, 3 = Easy, 4 = Easy (Legacy)
@@ -358,7 +394,7 @@ public class FlashcardService(
         item.UpdatedAt = DateTime.UtcNow;
 
         await context.SaveChangesAsync(cancellationToken);
-        return MapToDto(item);
+        return (await ResolveAsync([item], cancellationToken))[0];
     }
 
     #endregion
@@ -717,19 +753,21 @@ Evaluate thoroughly and return a strict JSON object with:
 
     #region Helpers
 
-    private static FlashcardItemDto MapToDto(FlashcardItem i) => new(
+    private static FlashcardItemDto MapToDto(FlashcardItem i, VocabularyWord? source = null)
+    {
+        return new(
         i.Id,
         i.DeckId,
         i.UserId,
-        i.Word,
-        i.Phonetic,
-        i.PartOfSpeech,
-        i.MeaningVi,
-        i.DefinitionEn,
-        i.ExampleSentence,
-        i.ExampleSentenceVi,
-        i.Collocations,
-        i.ImageUrl,
+        source?.Word ?? i.Word,
+        source == null ? i.Phonetic : source.Phonetic,
+        source == null ? i.PartOfSpeech : source.PartOfSpeech,
+        source?.Meaning ?? i.MeaningVi,
+        source == null ? i.DefinitionEn : source.DefinitionEn,
+        source == null ? i.ExampleSentence : source.ExampleSentence,
+        source == null ? i.ExampleSentenceVi : source.ExampleSentenceVi,
+        source == null ? i.Collocations : source.Phrase,
+        source == null ? i.ImageUrl : source.ImageUrl,
         i.AudioUrl,
         i.ContextNote,
         i.QuizDistractors,
@@ -741,6 +779,7 @@ Evaluate thoroughly and return a strict JSON object with:
         i.ReviewCount,
         i.CreatedAt,
         i.UpdatedAt);
+    }
 
     private async Task<(string Phonetic, string AudioUrl, string PartOfSpeech, string DefinitionEn, string ExampleSentence)> FetchFastDictionaryAsync(string word, CancellationToken cancellationToken)
     {

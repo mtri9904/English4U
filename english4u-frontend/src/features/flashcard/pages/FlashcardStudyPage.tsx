@@ -71,10 +71,6 @@ export const FlashcardStudyPage: React.FC = () => {
     const [selectedQuizAnswer, setSelectedQuizAnswer] = useState<string | null>(null);
     const [isQuizAnswered, setIsQuizAnswered] = useState(false);
 
-    // Mode 4: Pronunciation states
-    const [isListeningSpeech, setIsListeningSpeech] = useState(false);
-    const [spokenResult, setSpokenResult] = useState<{ text: string; isCorrect: boolean } | null>(null);
-
     const currentCard: FlashcardItemDto | undefined = cards[currentIndex];
 
     // Auto play audio when card changes
@@ -85,7 +81,6 @@ export const FlashcardStudyPage: React.FC = () => {
             setSentenceFeedback(null);
             setSelectedQuizAnswer(null);
             setIsQuizAnswered(false);
-            setSpokenResult(null);
             playAudio(currentCard.word, currentCard.audioUrl);
         }
     }, [currentIndex, currentCard]);
@@ -101,6 +96,7 @@ export const FlashcardStudyPage: React.FC = () => {
             if (currentIndex + 1 < cards.length) {
                 setCurrentIndex((i) => i + 1);
             } else {
+                if (mode === 'pronounce') navigate(`/app/flashcards/${deckId}`);
                 message.success('Chúc mừng! Bạn đã hoàn thành phiên học với bộ thẻ này!');
                 queryClient.invalidateQueries({ queryKey: flashcardKeys.deckCards(deckId) });
                 queryClient.invalidateQueries({ queryKey: flashcardKeys.allDecks });
@@ -189,51 +185,6 @@ export const FlashcardStudyPage: React.FC = () => {
     };
 
     // Pronunciation Recognition
-    const handleStartSpeech = () => {
-        if (!currentCard) return;
-
-        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            message.info('Trình duyệt của bạn chưa hỗ trợ Web Speech API. Bạn có thể luyện nghe phát âm bằng nút loa nhé!');
-            return;
-        }
-
-        const recognition = new SpeechRecognition();
-        recognition.lang = 'en-US';
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
-
-        setIsListeningSpeech(true);
-        setSpokenResult(null);
-
-        recognition.onresult = (event: any) => {
-            const transcript = event.results[0][0].transcript.toLowerCase().trim();
-            const target = currentCard.word.toLowerCase().trim();
-            const isMatch = transcript.includes(target) || target.includes(transcript);
-
-            setSpokenResult({ text: transcript, isCorrect: isMatch });
-            setIsListeningSpeech(false);
-
-            if (isMatch) {
-                message.success(`Tuyệt vời! Bạn phát âm rất chuẩn từ "${currentCard.word}".`);
-                handleRate(4);
-            } else {
-                message.warning(`Bạn đọc là "${transcript}". Hãy thử bấm loa nghe lại và phát âm lại nhé.`);
-            }
-        };
-
-        recognition.onerror = () => {
-            setIsListeningSpeech(false);
-            message.warning('Không nhận diện được giọng nói. Vui lòng kiểm tra micro!');
-        };
-
-        recognition.onend = () => {
-            setIsListeningSpeech(false);
-        };
-
-        recognition.start();
-    };
-
     const handleNextCard = () => {
         if (currentIndex + 1 < cards.length) {
             setCurrentIndex((i) => i + 1);
@@ -368,12 +319,13 @@ export const FlashcardStudyPage: React.FC = () => {
 
             {mode === 'pronounce' && currentCard && (
                 <FlashcardPronounceMode
+                    key={currentCard.id}
                     currentCard={currentCard}
-                    isListeningSpeech={isListeningSpeech}
-                    spokenResult={spokenResult}
-                    onStartSpeech={handleStartSpeech}
-                    onPlayAudio={playAudio}
-                    onNextCard={handleNextCard}
+                    deckId={deckId}
+                    last={currentIndex === cards.length - 1}
+                    onPlayAudio={() => playAudio(currentCard.word, currentCard.audioUrl)}
+                    onAccept={() => handleRate(4)}
+                    onSkip={() => currentIndex + 1 < cards.length ? handleNextCard() : navigate(`/app/flashcards/${deckId}`)}
                 />
             )}
         </div>

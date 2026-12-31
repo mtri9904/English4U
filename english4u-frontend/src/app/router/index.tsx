@@ -18,6 +18,7 @@ import {
 import { StudentManagementPage, ProfilePage, ClientProfilePage } from '@/features/students';
 import { AttemptManagementPage } from '@/features/attempts';
 import { NotificationManagementPage } from '@/features/notifications';
+import { VocabularyPage } from '@/features/flashcard/pages/VocabularyPage';
 import { FeedbackManagementPage } from '@/features/feedbacks';
 import { ActivityLogPage } from '@/features/activity-logs';
 import { ProgressPage } from '@/features/gamification';
@@ -180,6 +181,7 @@ export const appRouter = createBrowserRouter([
                 path: 'notifications',
                 element: <NotificationManagementPage />,
             },
+            { path: 'vocabulary', element: <VocabularyPage /> },
             {
                 path: 'feedbacks',
                 element: <FeedbackManagementPage />,

@@ -1,4 +1,7 @@
 import { WordDrop } from '../components/WordDrop';
+import { DeckUpdates } from '../components/DeckUpdates';
+import { WordLibrary } from '../components/WordLibrary';
+import { Tabs } from 'antd';
 import { AppDrawer } from '@/components/AppDrawer';
 import React, { useState } from 'react';
 import {
@@ -205,6 +208,7 @@ export const FlashcardDeckListPage: React.FC = () => {
     };
 
     const [dueOnly, setDueOnly] = useState(false);
+    const [tab, setTab] = useState('mine');
     const visibleDecks = dueOnly ? decks.filter(deck => deck.dueCards > 0) : decks;
 
     return (
@@ -225,8 +229,15 @@ export const FlashcardDeckListPage: React.FC = () => {
                     </Button>
                 </Space>
             </header>
+            <div id="library-start" className="scroll-mt-20">
+                <Tabs activeKey={tab} onChange={setTab} items={[
+                    { key: 'mine', label: 'Bộ thẻ của tôi' },
+                    { key: 'library', label: 'Thư viện English4U' },
+                ]} />
+            </div>
+            {tab === 'library' ? <WordLibrary /> : <>
             <div className="practice-tools">
-                <h2>Bộ thẻ của tôi</h2>
+                <h2>Danh sách bộ thẻ</h2>
                 <Segmented aria-label="Lọc bộ thẻ" value={dueOnly ? 'Cần ôn' : 'Tất cả'}
                     options={['Tất cả', 'Cần ôn']} onChange={value => setDueOnly(value === 'Cần ôn')} />
             </div>
@@ -269,6 +280,7 @@ export const FlashcardDeckListPage: React.FC = () => {
                                 </Popconfirm>
                             </div>
                             <h3>{deck.title}</h3>
+                            {deck.icon?.startsWith('library:') && <DeckUpdates deckId={deck.id} />}
                             <Paragraph ellipsis={{rows: 2}}>{deck.description || 'Chưa có mô tả'}</Paragraph>
                             <div className="practice-tools">
                                 <span>{deck.totalCards} thẻ</span>
@@ -282,6 +294,7 @@ export const FlashcardDeckListPage: React.FC = () => {
                 </div>
             )}
 
+            </>}
             <AppDrawer
                 title={<Flex align="center" gap={12}>
                     <BookOutlined style={{ padding: 10, background: '#dcecff', color: '#1756c9', borderRadius: 12 }} />

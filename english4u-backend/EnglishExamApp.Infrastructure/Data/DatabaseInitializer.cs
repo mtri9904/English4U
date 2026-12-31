@@ -83,67 +83,6 @@ public static class DatabaseInitializer
             }
         }
 
-        if (!isSqlite)
-        {
-            try
-            {
-                var connection = context.Database.GetDbConnection();
-                var shouldClose = false;
-                if (connection.State != System.Data.ConnectionState.Open)
-                {
-                    await connection.OpenAsync();
-                    shouldClose = true;
-                }
-
-                using var checkCmd = connection.CreateCommand();
-                checkCmd.CommandText = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exams';";
-                var examsCount = Convert.ToInt64(await checkCmd.ExecuteScalarAsync());
-
-                if (examsCount == 0)
-                {
-                    using var dropFkCmd = connection.CreateCommand();
-                    dropFkCmd.CommandText = "SET FOREIGN_KEY_CHECKS = 0;";
-                    await dropFkCmd.ExecuteNonQueryAsync();
-
-                    var tableNames = new List<string>();
-                    using (var listCmd = connection.CreateCommand())
-                    {
-                        listCmd.CommandText = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE();";
-                        using var reader = await listCmd.ExecuteReaderAsync();
-                        while (await reader.ReadAsync())
-                        {
-                            tableNames.Add(reader.GetString(0));
-                        }
-                    }
-
-                    foreach (var tbl in tableNames)
-                    {
-                        using var dropTableCmd = connection.CreateCommand();
-                        dropTableCmd.CommandText = "DROP TABLE IF EXISTS `" + tbl + "`;";
-                        await dropTableCmd.ExecuteNonQueryAsync();
-                    }
-
-                    using var reenableFkCmd = connection.CreateCommand();
-                    reenableFkCmd.CommandText = "SET FOREIGN_KEY_CHECKS = 1;";
-                    await reenableFkCmd.ExecuteNonQueryAsync();
-
-                    if (tableNames.Count > 0)
-                    {
-                        logger.LogInformation("[*] Reset {Count} partial tables in Cloud Database for clean schema initialization.", tableNames.Count);
-                    }
-                }
-
-                if (shouldClose)
-                {
-                    await connection.CloseAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "[!] Schema check warning: {Message}", ex.Message);
-            }
-        }
-
         var creator = context.Database.GetService<IDatabaseCreator>() as RelationalDatabaseCreator;
         if (creator != null)
         {
@@ -497,6 +436,10 @@ public static class DatabaseInitializer
 
 
 
+        await VocabularySeed.InitializeAsync(context);
+        logger.LogInformation("Vocabulary ready ({Provider}): {Topics} topics, {Words} words, {Visible} public words",
+            context.Database.ProviderName, await context.VocabularyTopics.CountAsync(),
+            await context.VocabularyWords.CountAsync(), await context.VocabularyWords.CountAsync(w => !w.Hidden));
         // 1. Seed Roles
         var seedRoles = new[] { "Admin", "Student", "Teacher", "ContentCreator" };
         var roleEntities = new Dictionary<string, Role>(StringComparer.OrdinalIgnoreCase);

@@ -67,6 +67,7 @@ export const ApiRouters = {
 
     FLASHCARD: {
         DECKS: '/flashcard/decks',
+        LIBRARY: '/flashcard/library',
         DECK_BY_ID: (id: string | number) => `/flashcard/decks/${id}`,
         DECK_CARDS: (deckId: string | number) => `/flashcard/decks/${deckId}/cards`,
         DECK_STUDY: (deckId: string | number) => `/flashcard/decks/${deckId}/study`,

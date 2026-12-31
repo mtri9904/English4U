@@ -36,6 +36,9 @@ public interface IApplicationDbContext
     DbSet<ExamTag> ExamTags { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<FlashcardDeck> FlashcardDecks { get; }
+    DbSet<VocabularyWord> VocabularyWords { get; }
+    DbSet<VocabularyTopic> VocabularyTopics { get; }
+    DbSet<VocabularyLink> VocabularyLinks { get; }
     DbSet<FlashcardItem> FlashcardItems { get; }
     DbSet<UserFeedback> Feedbacks { get; }
     DbSet<FeedbackActivityLog> FeedbackActivityLogs { get; }

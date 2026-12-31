@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using EnglishExamApp.Application.DTOs.Flashcard;
 using EnglishExamApp.Application.Interfaces;
+using EnglishExamApp.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,6 +23,42 @@ public class FlashcardController(
     }
 
     #region Decks
+
+    [HttpPost("decks/{deckId:guid}/items/{itemId:guid}/pronunciation")]
+    [RequestSizeLimit(2_100_000)]
+    public async Task<IActionResult> Pronunciation(Guid deckId, Guid itemId, IFormFile audio,
+        [FromServices] IHttpClientFactory clients, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
+        if (audio.Length is <= 0 or > 2_000_000) return BadRequest();
+        var cards = await flashcardService.GetCardsInDeckAsync(deckId, userId, cancellationToken);
+        var card = cards.FirstOrDefault(x => x.Id == itemId);
+        if (card is null) return NotFound();
+        using var client = clients.CreateClient("flashcard-pronunciation");
+        client.Timeout = TimeSpan.FromSeconds(45);
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(card.Word), "word" },
+            { new StreamContent(audio.OpenReadStream()), "audio", "recording" }
+        };
+        try
+        {
+            using var response = await client.PostAsync("api/ai/flashcard-pronunciation", form, cancellationToken);
+            if (!response.IsSuccessStatusCode) return StatusCode((int)response.StatusCode);
+            return Ok(await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return StatusCode(504); }
+        catch (HttpRequestException) { return StatusCode(503); }
+    }
+
+
+    [HttpPost("library/study")]
+    public async Task<IActionResult> StudyTopic([FromQuery] string topic, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
+        var id = await flashcardService.StudyTopicAsync(userId, topic, cancellationToken);
+        return id.HasValue ? Ok(new { id }) : NotFound();
+    }
 
     [HttpGet("decks")]
     public async Task<IActionResult> GetDecks(CancellationToken cancellationToken)

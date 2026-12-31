@@ -1,3 +1,4 @@
+import { ReadOutlined as VocabularyIcon } from '@ant-design/icons';
 import { UserAvatar } from '@/components/UserAvatar';
 import './admin-layout.css';
 import './notification-inbox.css';
@@ -232,6 +233,7 @@ export const AdminLayout: React.FC = () => {
         ] },
         { label: 'Tương tác', items: [
             { path: '/admin/notifications', icon: BellOutlined, label: 'Thông báo hệ thống' },
+            { path: '/admin/vocabulary', icon: VocabularyIcon, label: 'Thư viện từ vựng' },
             { path: '/admin/feedbacks', icon: BugOutlined, label: 'Phản hồi và báo lỗi' },
         ] },
         { label: 'Hệ thống', items: [

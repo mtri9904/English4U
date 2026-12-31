@@ -35,6 +35,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ExamTag> ExamTags => Set<ExamTag>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<FlashcardDeck> FlashcardDecks => Set<FlashcardDeck>();
+    public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();
+    public DbSet<VocabularyTopic> VocabularyTopics => Set<VocabularyTopic>();
+    public DbSet<VocabularyLink> VocabularyLinks => Set<VocabularyLink>();
     public DbSet<FlashcardItem> FlashcardItems => Set<FlashcardItem>();
     public DbSet<UserFeedback> Feedbacks => Set<UserFeedback>();
     public DbSet<FeedbackActivityLog> FeedbackActivityLogs => Set<FeedbackActivityLog>();
@@ -442,6 +445,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasOne(e => e.User).WithMany(u => u.Notifications).HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<VocabularyTopic>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<VocabularyWord>().HasIndex(x => new { x.TopicId, x.Word }).IsUnique();
+        modelBuilder.Entity<VocabularyLink>().HasKey(x => new { x.DeckId, x.WordId });
+        modelBuilder.Entity<VocabularyLink>().HasIndex(x => x.ItemId).IsUnique();
         modelBuilder.Entity<FlashcardDeck>(entity =>
         {
             entity.ToTable("flashcard_decks");

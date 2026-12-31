@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <EmbeddedResource Include="Data\library.json" LogicalName="Flashcards.Library.json" />
+    <EmbeddedResource Include="Data\phonetics.json" LogicalName="Flashcards.Phonetics.json" />
+    <EmbeddedResource Include="Data\word-details.json" LogicalName="Flashcards.Details.json" />
+    <None Update="Data\WordNet-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Data\examples.json" LogicalName="Flashcards.Examples.json" />
+    <None Update="Data\CMUDICT-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Data\vocabulary.json" LogicalName="Flashcards.Vocabulary.json" />
     <ProjectReference Include="..\EnglishExamApp.Domain\EnglishExamApp.Domain.csproj" />
   </ItemGroup>
 
