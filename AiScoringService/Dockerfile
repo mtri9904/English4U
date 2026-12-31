@@ -34,6 +34,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pre-download Allosaurus English model
 RUN python -m allosaurus.bin.download_model -m eng2102
 
+# Fetch weights at build time for offline background warmup at startup.
+ENV FLASHCARD_WAV2VEC_DIR=/opt/flashcard-w2v
+RUN python -c "import os; from huggingface_hub import snapshot_download; snapshot_download('vitouphy/wav2vec2-xls-r-300m-phoneme', revision='bf9913bf096d133cf4eca64ed75981ebf0545c9d', local_dir=os.environ['FLASHCARD_WAV2VEC_DIR'], allow_patterns=['config.json','vocab.json','model.safetensors','preprocessor_config.json'])"
+
 # Copy the application source code
 COPY . .
 RUN chmod -R 777 /code

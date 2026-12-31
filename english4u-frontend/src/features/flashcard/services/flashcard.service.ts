@@ -22,6 +22,8 @@ export const flashcardService = {
         form.append('audio', blob, 'speech');
         return callApi<{
             transcript: string; matched: boolean; phonesAvailable: boolean;
+            status?: 'correct' | 'close' | 'incorrect' | 'retry' | 'word_only';
+            score?: number | null;
             sounds: { ipa: string; detected: boolean }[];
         }>(ApiRouters.FLASHCARD.DECK_BY_ID(deckId) + '/items/' + itemId + '/pronunciation',
             form, 'post', undefined, { signal, timeout: 50000 });

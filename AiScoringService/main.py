@@ -84,6 +84,9 @@ async def lifespan(app: FastAPI):
         compute_type="int8",
     )
     gemini_client = google_genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+    if SPEAKING_ENABLE_ALLOSAURUS:
+        from speaking.flashcard_wav2vec import start_warmup
+        start_warmup()
     yield
     speaking_whisper_model = None
     listening_whisper_model = None

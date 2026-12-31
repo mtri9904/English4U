@@ -15,8 +15,18 @@ type Props = {
 };
 
 function tip(sound: string) {
+    if (['b', 'p'].includes(sound)) return 'Khép hai môi rồi mở nhanh. Bật hơi rõ với /p/, rung nhẹ cổ họng với /b/.';
+    if (['d', 't'].includes(sound)) return 'Chạm đầu lưỡi vào lợi trên rồi nhả nhẹ. Giữ âm cuối gọn, tránh thêm âm “ờ”.';
+    if (['ɡ', 'k'].includes(sound)) return 'Nâng phần sau của lưỡi chạm vòm mềm rồi nhả ra. Giữ âm cuối gọn, tránh thêm âm “ờ”.';
+    if (sound === 'l') return 'Đặt đầu lưỡi ngay sau răng trên, cho hơi đi qua hai bên lưỡi.';
+    if (sound === 'ʃ') return 'Hơi tròn môi, lùi lưỡi một chút so với khi nói /s/ và đẩy hơi đều.';
+    if (sound === 'i') return 'Nâng phần trước của lưỡi, kéo nhẹ khóe môi sang hai bên và giữ âm đều.';
+    if (['s', 'z'].includes(sound)) return 'Đưa đầu lưỡi sát lợi trên, giữ khe hẹp để hơi đi qua. Chỉ rung cổ họng khi đọc /z/.';
+    if (['f', 'v'].includes(sound)) return 'Chạm nhẹ răng trên vào môi dưới và đẩy hơi ra. Với /v/, hãy rung cổ họng.';
+    if (sound === 'ɹ') return 'Hơi tròn môi, kéo đầu lưỡi về sau và tránh chạm vòm miệng.';
+    if (sound === 'ə') return 'Thả lỏng hàm và đọc âm “ơ” thật nhẹ, ngắn.';
+    if (sound === 'ɪ') return 'Thả lỏng môi, nâng nhẹ phần trước lưỡi và đọc ngắn hơn âm /i/.';
     if (['θ', 'ð'].includes(sound)) return 'Đặt nhẹ đầu lưỡi giữa hai hàm răng rồi đẩy hơi ra.';
-    if (['p', 't', 'k'].includes(sound)) return 'Chặn luồng hơi rồi nhả nhẹ, tránh thêm âm “ờ” phía sau.';
     if (sound === 'eɪ') return 'Bắt đầu ở âm /e/ rồi lướt nhẹ sang /ɪ/.';
     if (sound === 'æ') return 'Mở hàm, đưa lưỡi ra trước và giữ môi hơi bè.';
     return 'Nghe mẫu chậm, tập riêng âm này rồi đọc lại cả từ.';
@@ -86,9 +96,20 @@ export function FlashcardPronounceMode({ currentCard, deckId, last, onPlayAudio,
     const busy = phase !== 'idle';
     const sounds = result?.sounds ?? [];
     const uncertain = sounds.find(s => !s.detected);
-    // Sparse matches cannot reliably locate an individual pronunciation issue.
-    const canCompare = result?.matched && result.phonesAvailable && sounds.length > 0 &&
+    const canCompare = (result?.matched || result?.status === 'close') && result?.phonesAvailable && sounds.length > 0 &&
         sounds.filter(s => s.detected).length >= Math.ceil(sounds.length / 2);
+    const verdict = result?.status ?? (result?.matched ? 'word_only' : result?.transcript ? 'incorrect' : 'retry');
+    const score = result?.score;
+    const heading = score != null
+        ? score >= 90 ? 'Phát âm rất tốt' : score >= 80 ? 'Phát âm tốt'
+            : score >= 65 ? 'Gần đúng, hãy luyện thêm' : score >= 40 ? 'Cần luyện thêm' : 'Chưa chính xác'
+        : {
+        correct: 'Bạn đọc đúng từ rồi!',
+        close: 'Gần đúng rồi, hãy thử lại',
+        incorrect: 'Chưa khớp với từ trên thẻ',
+        retry: 'Chưa nghe rõ, hãy đọc lại',
+        word_only: 'Máy nghe đúng từ trên thẻ',
+    }[verdict];
     return <Card className="text-center">
         <h2 className="mb-3 break-words text-3xl font-bold">{currentCard.word}</h2>
         <p>{currentCard.phonetic}</p>
@@ -105,15 +126,22 @@ export function FlashcardPronounceMode({ currentCard, deckId, last, onPlayAudio,
         <div aria-live="polite">
             {error && <p className="mt-4 text-red-700">{error}</p>}
             {result && <div className="mx-auto my-5 max-w-lg rounded-xl bg-slate-50 p-4 text-left">
-                <strong>{result.matched ? 'Máy nghe đúng từ trên thẻ' : result.transcript ? 'Chưa khớp với thẻ' : 'Chưa nghe rõ. Hãy đọc lại gần micro hơn.'}</strong>
-                {result.transcript && <p className="my-2">Máy nghe được “{result.transcript}”</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className={result.matched ? 'text-emerald-800' : 'text-amber-800'}>{heading}</strong>
+                    {result.score != null && <span className="text-sm text-slate-600">Điểm tham khảo <b className="text-lg text-blue-700">{result.score}/100</b></span>}
+                </div>
+                {result.transcript && <p className="my-2 break-words">Máy nghe được “{result.transcript}”</p>}
                 {canCompare ? <>
-                    <p className="mb-2">Âm tham khảo theo cách đọc Mỹ</p>
+                    <p className="mb-2">Các âm trong từ hoặc cụm từ</p>
                     {result.sounds.map(({ ipa, detected }, i) => <Tag key={i} color={detected ? 'green' : 'orange'}>
                         /{ipa}/ · {detected ? 'Đã nghe' : 'Chưa rõ'}
                     </Tag>)}
                     {uncertain && <p className="mt-3">Thử lại /{uncertain.ipa}/. {tip(uncertain.ipa)}</p>}
-                </> : result.transcript && <p>Chưa đủ dữ liệu để nhận xét từng âm. Bạn có thể nghe mẫu và đọc lại.</p>}
+                    {!result.matched && <p className="mt-2">Nghe lại giọng mẫu rồi đọc lại để ghi nhận thẻ.</p>}
+                </> : <p className="mt-2">{verdict === 'retry'
+                    ? 'Chưa đủ chắc chắn để chấm điểm. Hãy đọc riêng từ trên thẻ ở nơi yên tĩnh.'
+                    : !result.matched ? 'Nghe lại giọng mẫu và thử đọc chậm cả từ.'
+                    : 'Chưa đủ dữ liệu để chấm từng âm. Bạn vẫn có thể ghi nhận từ này.'}</p>}
             </div>}
         </div>
         {result?.matched && <Button type="primary" loading={phase === 'saving'} disabled={busy}
